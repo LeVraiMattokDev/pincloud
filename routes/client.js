@@ -5,8 +5,9 @@ const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
 const { deployServer } = require("../lib/deploy");
 const { getContentValue } = require("../lib/content");
-const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode } = require("../lib/billing");
+const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid } = require("../lib/billing");
 const { generateInvoicePdf } = require("../lib/pdf");
+const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
 
 const router = express.Router();
@@ -727,6 +728,135 @@ router.get(
             res.setHeader("Content-Type", "application/pdf");
             res.setHeader("Content-Disposition", `attachment; filename="${invoice.invoice_number}.pdf"`);
             res.send(pdfBuffer);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// ---------------------- STRIPE PAYMENT ----------------------
+
+// Helper : récupère la facture si elle appartient à l'utilisateur courant
+async function getOwnInvoice(req, res) {
+    const invoice = await getInvoiceById(req.params.id);
+    if (!invoice || invoice.user_id !== req.session.userId) {
+        res.status(404).render("error", {
+            title: "Facture non trouvée",
+            message: "Cette facture n'existe pas ou ne t'appartient pas.",
+            user: res.locals.user,
+        });
+        return null;
+    }
+    return invoice;
+}
+
+// POST /invoices/:id/pay : crée une session Stripe Checkout et redirige
+router.post(
+    "/invoices/:id/pay",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/invoices");
+        }
+
+        try {
+            const invoice = await getOwnInvoice(req, res);
+            if (!invoice) return;
+
+            if (invoice.status !== "unpaid") {
+                req.session.flash = { type: "error", message: "Cette facture n'est pas payable." };
+                return res.redirect(`/invoices/${invoice.id}`);
+            }
+
+            await stripeLib.ensureConfig();
+            if (!stripeLib.isConfigured()) {
+                req.session.flash = { type: "error", message: "Le paiement en ligne n'est pas configuré." };
+                return res.redirect(`/invoices/${invoice.id}`);
+            }
+
+            const baseUrl = `${req.protocol}://${req.get("host")}`;
+            const session = await stripeLib.createCheckoutSession({
+                invoice,
+                user: { email: invoice.user_email, name: invoice.user_name },
+                successUrl: `${baseUrl}/invoices/${invoice.id}/success?session_id={CHECKOUT_SESSION_ID}`,
+                cancelUrl: `${baseUrl}/invoices/${invoice.id}/cancel`,
+            });
+
+            return res.redirect(303, session.url);
+        } catch (err) {
+            console.error("Stripe checkout error", err);
+            req.session.flash = { type: "error", message: "Impossible de créer la session de paiement." };
+            return res.redirect(`/invoices/${req.params.id}`);
+        }
+    }
+);
+
+// GET /invoices/:id/success : confirmation après paiement Stripe
+router.get(
+    "/invoices/:id/success",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/invoices");
+        }
+
+        try {
+            let invoice = await getOwnInvoice(req, res);
+            if (!invoice) return;
+
+            // Si la facture est encore impayée, on confirme le paiement auprès de Stripe
+            // (le webhook fait foi en production ; ceci couvre le délai du webhook).
+            const sessionId = typeof req.query.session_id === "string" ? req.query.session_id : "";
+            await stripeLib.ensureConfig();
+            if (invoice.status === "unpaid" && sessionId && stripeLib.isConfigured()) {
+                try {
+                    const session = await stripeLib.retrieveCheckoutSession(sessionId);
+                    if (
+                        session.payment_status === "paid" &&
+                        session.metadata &&
+                        String(session.metadata.invoice_id) === String(invoice.id)
+                    ) {
+                        const updated = await markInvoicePaid(invoice.id);
+                        if (updated) invoice = updated;
+                    }
+                } catch (e) {
+                    console.error("Stripe session retrieve error", e);
+                }
+            }
+
+            res.render("payment-success", {
+                title: `Paiement confirmé - Facture ${invoice.invoice_number}`,
+                invoice,
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// GET /invoices/:id/cancel : annulation du paiement Stripe
+router.get(
+    "/invoices/:id/cancel",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/invoices");
+        }
+
+        try {
+            const invoice = await getOwnInvoice(req, res);
+            if (!invoice) return;
+
+            res.render("payment-cancel", {
+                title: `Paiement annulé - Facture ${invoice.invoice_number}`,
+                invoice,
+            });
         } catch (err) {
             next(err);
         }

@@ -86,8 +86,14 @@
                     <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">par mois</div>
                 </div>
                 <% if (invoice.status === 'unpaid') { %>
-                    <div class="mt-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest text-center font-label-sm text-label-sm uppercase text-on-surface-variant">
-                        Paiement via virement ou bulletin
+                    <form action="/invoices/<%= invoice.id %>/pay" method="POST" class="mt-6">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-4 brutal-border brutal-shadow brutal-button-hover transition-all">
+                            Payer par carte
+                        </button>
+                    </form>
+                    <div class="mt-4 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest text-center font-label-sm text-label-sm uppercase text-on-surface-variant">
+                        Paiement sécurisé via Stripe, virement ou bulletin
                     </div>
                 <% } %>
             </div>

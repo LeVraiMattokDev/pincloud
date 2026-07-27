@@ -9,6 +9,7 @@ const { deployServer } = require("../lib/deploy");
 const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoicePreviewHtml } = require("../lib/pdf");
 const { getSettings, setSetting } = require("../lib/settings");
 const ptero = require("../lib/pterodactyl");
+const stripeLib = require("../lib/stripe");
 const discord = require("../lib/discord");
 
 const router = express.Router();
@@ -2122,6 +2123,10 @@ const SETTINGS_KEYS = [
     "PTERODACTYL_DEFAULT_NEST_ID",
     "PTERODACTYL_DEFAULT_EGG_ID",
     "PTERODACTYL_DEFAULT_LOCATION_ID",
+    "STRIPE_PUBLISHABLE_KEY",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+    "STRIPE_CURRENCY",
 ];
 
 // GET /admin/settings
@@ -2152,6 +2157,7 @@ router.post("/settings", async (req, res, next) => {
             await setSetting(key, value);
         }
         await ptero.refreshConfig();
+        await stripeLib.refreshConfig();
         req.session.flash = { type: "success", message: "Paramètres enregistrés." };
         res.redirect("/admin/settings");
     } catch (err) {

@@ -2,7 +2,7 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
     <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Paramètres</h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Configuration de l'intégration Pterodactyl. Les valeurs sont stockées en base de données et remplacent le fichier .env.</p>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Configuration des intégrations Pterodactyl et Stripe. Les valeurs sont stockées en base de données et remplacent le fichier .env.</p>
 </header>
 
 <% if (flash && flash.message) { %>
@@ -43,6 +43,32 @@
             </div>
         </div>
         <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Un champ vide retombe sur la variable d'environnement correspondante du .env.</p>
+
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Stripe (paiement en ligne)</h3>
+        <div>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Clé publique</label>
+            <input type="text" name="STRIPE_PUBLISHABLE_KEY" value="<%= values.STRIPE_PUBLISHABLE_KEY %>" placeholder="pk_live_..."
+                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+        </div>
+        <div>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Clé secrète</label>
+            <input type="password" name="STRIPE_SECRET_KEY" value="<%= values.STRIPE_SECRET_KEY %>" placeholder="sk_live_..." autocomplete="new-password"
+                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Secret du webhook</label>
+                <input type="password" name="STRIPE_WEBHOOK_SECRET" value="<%= values.STRIPE_WEBHOOK_SECRET %>" placeholder="whsec_..." autocomplete="new-password"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise</label>
+                <input type="text" name="STRIPE_CURRENCY" value="<%= values.STRIPE_CURRENCY %>" placeholder="chf"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">URL du webhook à configurer dans Stripe : /webhooks/stripe (événement checkout.session.completed).</p>
+
         <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
             Enregistrer
         </button>

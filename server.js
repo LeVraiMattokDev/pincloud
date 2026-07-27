@@ -13,6 +13,7 @@ const { csrfProtection } = require("./middleware/csrf");
 
 const authRoutes = require("./routes/auth");
 const publicRoutes = require("./routes/public");
+const webhookRoutes = require("./routes/webhooks");
 const clientRoutes = require("./routes/client");
 const supportRoutes = require("./routes/support");
 const apiRoutes = require("./routes/api");
@@ -44,6 +45,10 @@ app.use(helmet({
         },
     },
 }));
+
+// Webhook Stripe : monté AVANT les body parsers globaux et la protection CSRF,
+// car Stripe envoie un corps brut signé (express.raw requis pour la vérification).
+app.use("/webhooks", express.raw({ type: "application/json" }), webhookRoutes);
 
 // Body parsing
 app.use(express.urlencoded({ extended: true }));
