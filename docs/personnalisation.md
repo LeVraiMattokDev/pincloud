@@ -167,3 +167,5 @@ Le renderer PDF comprend uniquement : `div`, `p`, `h1`-`h3`, `span`, `strong`/`b
 Les variables `{{company_*}}` et le taux de TVA (7.7 %) sont définis en haut du
 fichier **`lib/pdf.js`** (constantes `COMPANY` et `VAT_RATE`). Modifie-les pour
 mettre tes vraies coordonnées de société.
+
+Actuellement configuré pour : PinStudio — Suisse — contact@mattok.ch.

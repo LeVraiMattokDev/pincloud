@@ -2,6 +2,8 @@
 
 Hébergeur suisse néo-brutaliste avec backend Node.js/Express, authentification, panel client et panel admin paramétrable.
 
+**Propriétaire** : PinStudio — Mathys Cerdeira — contact@mattok.ch
+
 ## Stack
 
 - Node.js + Express

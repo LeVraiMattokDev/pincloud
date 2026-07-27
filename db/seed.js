@@ -416,7 +416,7 @@ async function seed() {
             ["configurer.extras.backups.label", "Sauvegardes automatiques", "Label extra backups", "text"],
             ["configurer.extras.backups.description", "Snapshots quotidiens conservés 7 jours.", "Description extra backups", "textarea"],
             ["configurer.extras.backups.price", "5", "Prix extra backups (CHF)", "text"],
-            ["global.footer.copyright", "© 2026 PinCloud AG. Hébergé en Suisse.", "Copyright footer", "text"],
+            ["global.footer.copyright", "© 2026 PinStudio. Hébergé en Suisse.", "Copyright footer", "text"],
         ];
 
         for (const [key, value, label, type] of contentBlocks) {
