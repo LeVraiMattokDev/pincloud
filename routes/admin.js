@@ -1073,11 +1073,19 @@ function parseOfferBody(body, existingSlug = null) {
         return Number.isNaN(parsed) ? null : parsed;
     };
 
-    const locationIds = Array.isArray(body.locations)
-        ? body.locations.map((id) => parseInt(id, 10)).filter((id) => !Number.isNaN(id))
-        : body.locations
-            ? [parseInt(body.locations, 10)].filter((id) => !Number.isNaN(id))
-            : [];
+    const locationIds = (() => {
+        if (Array.isArray(body.locations)) {
+            // Handle comma-separated values in a single array element
+            if (body.locations.length === 1 && typeof body.locations[0] === "string" && body.locations[0].includes(",")) {
+                return body.locations[0].split(",").map((id) => parseInt(id.trim(), 10)).filter((id) => !Number.isNaN(id));
+            }
+            return body.locations.map((id) => parseInt(id, 10)).filter((id) => !Number.isNaN(id));
+        }
+        if (body.locations && typeof body.locations === "string" && body.locations.includes(",")) {
+            return body.locations.split(",").map((id) => parseInt(id.trim(), 10)).filter((id) => !Number.isNaN(id));
+        }
+        return body.locations ? [parseInt(body.locations, 10)].filter((id) => !Number.isNaN(id)) : [];
+    })();
 
     return {
         slug: existingSlug || (body.slug ? body.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-") : ""),
