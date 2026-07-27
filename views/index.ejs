@@ -58,28 +58,52 @@
                 <h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4"><%= content['home.pricing.title'] %></h2>
                 <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl"><%= content['home.pricing.description'] %></p>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <% offers.forEach((offer, index) => { %>
-                    <div class="<%= offer.featured ? 'bg-primary border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg md:-translate-y-4 flex flex-col h-full' : 'bg-surface-container-lowest border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow flex flex-col h-full hover:-translate-y-1 md:hover:-translate-y-2 transition-transform duration-300' %>">
-                        <div class="flex justify-between items-start mb-2">
-                            <div class="font-label-sm text-label-sm uppercase <%= offer.featured ? 'text-on-primary' : 'text-on-surface-variant' %>"><%= offer.category_name %></div>
-                            <% if (offer.featured) { %>
-                                <div class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-2 py-1 border-border-width-thin border-on-surface">Le plus populaire</div>
-                            <% } %>
+
+            <!-- Offres recommandées -->
+            <div class="mb-8">
+                <h3 class="font-headline-md text-headline-md uppercase text-on-surface-variant mb-6 text-center">Offres recommandées</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <% const featuredOffers = offers.filter(o => o.featured); %>
+                    <% if (featuredOffers.length === 0) { %>
+                        <div class="md:col-span-3 text-center py-8">
+                            <p class="font-body-md text-body-md text-on-surface-variant">Aucune offre recommandée pour le moment.</p>
                         </div>
-                        <h3 class="font-headline-md text-headline-md <%= offer.featured ? 'text-on-primary' : 'text-on-surface' %> uppercase mb-4"><%= offer.name %></h3>
-                        <div class="text-[40px] md:text-[48px] font-headline-md <%= offer.featured ? 'text-on-primary' : 'text-on-surface' %> mb-8 font-black"><%= offer.price %> <%= offer.currency %><span class="text-[18px] md:text-[20px] <%= offer.featured ? 'text-on-primary opacity-80' : 'text-on-surface-variant' %>">/mois</span></div>
-                        <ul class="flex flex-col gap-4 mb-8 flex-grow border-t-border-width-thin <%= offer.featured ? 'border-on-primary' : 'border-on-surface' %> pt-6">
-                            <% offer.features.forEach(feature => { %>
-                                <li class="flex items-center gap-3 font-body-md text-body-md <%= offer.featured ? 'text-on-primary' : '' %>">
-                                    <span class="material-symbols-outlined <%= offer.featured ? 'text-secondary-container' : 'text-primary' %>">check_circle</span>
-                                    <%= feature %>
-                                </li>
-                            <% }) %>
-                        </ul>
-                        <a href="/configurer" class="w-full text-center <%= offer.featured ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-highest text-on-surface' %> font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all mt-auto">Déployer <%= offer.name %></a>
-                    </div>
-                <% }) %>
+                    <% } %>
+                    <% featuredOffers.forEach((offer) => { %>
+                        <div class="bg-primary border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg flex flex-col h-full">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="font-label-sm text-label-sm uppercase text-on-primary"><%= offer.category_name %></div>
+                                <div class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-2 py-1 border-border-width-thin border-on-surface">Le plus populaire</div>
+                            </div>
+                            <h3 class="font-headline-md text-headline-md text-on-primary uppercase mb-4"><%= offer.name %></h3>
+                            <div class="text-[40px] md:text-[48px] font-headline-md text-on-primary mb-8 font-black"><%= offer.price %> <%= offer.currency %><span class="text-[18px] md:text-[20px] text-on-primary opacity-80">/mois</span></div>
+                            <ul class="flex flex-col gap-4 mb-8 flex-grow border-t-border-width-thin border-on-primary pt-6">
+                                <% offer.features.forEach(feature => { %>
+                                    <li class="flex items-center gap-3 font-body-md text-body-md text-on-primary">
+                                        <span class="material-symbols-outlined text-secondary-container">check_circle</span>
+                                        <%= feature %>
+                                    </li>
+                                <% }) %>
+                            </ul>
+                            <a href="/configurer" class="w-full text-center bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all mt-auto">Déployer <%= offer.name %></a>
+                        </div>
+                    <% }) %>
+                </div>
+            </div>
+
+            <!-- Bouton Découvrir -->
+            <div class="text-center mb-12">
+                <a href="/configurer" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2 justify-center">
+                    <span class="material-symbols-outlined">explore</span> Découvrir toutes les offres
+                </a>
+            </div>
+
+            <!-- Offre custom -->
+            <div class="bg-surface-container-lowest border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow text-center">
+                <span class="material-symbols-outlined text-[48px] text-primary mb-4">support_agent</span>
+                <h3 class="font-headline-md text-headline-md uppercase mb-2">Besoin d'une offre custom ?</h3>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6 max-w-md mx-auto">Tu as des besoins spécifiques ? Notre équipe peut te créer une offre sur mesure adaptée à ton projet.</p>
+                <a href="/support/new" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Contacte-nous</a>
             </div>
         </div>
     </section>
