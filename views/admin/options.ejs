@@ -1,0 +1,65 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Options supplémentaires</h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les options payantes proposées pour chaque offre (backups, addons…).</p>
+    </div>
+    <a href="/admin/options/new" class="bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface px-6 py-3 font-label-sm text-label-sm uppercase flex items-center gap-2 neo-shadow neo-hover neo-active transition-all">
+        <span class="material-symbols-outlined">add</span> Ajouter
+    </a>
+</header>
+
+<% if (flash && flash.message) { %>
+    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+        <%= flash.message %>
+    </div>
+<% } %>
+
+<div class="bg-surface-container-lowest border-border-width-thick border-on-surface overflow-x-auto neo-shadow mb-gutter">
+    <table class="w-full text-left whitespace-nowrap">
+        <thead>
+            <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Nom</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Offre</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Type</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Prix/mois</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">État</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Actions</th>
+            </tr>
+        </thead>
+        <tbody class="font-body-md text-body-md">
+            <% if (options.length === 0) { %>
+                <tr>
+                    <td colspan="6" class="p-4 text-on-surface-variant">Aucune option pour le moment.</td>
+                </tr>
+            <% } %>
+            <% options.forEach(opt => { %>
+                <tr class="border-b-border-width-thin border-on-surface hover:bg-primary hover:text-on-primary transition-colors group">
+                    <td class="p-4 font-bold"><%= opt.name %></td>
+                    <td class="p-4"><%= opt.offer_name %></td>
+                    <td class="p-4 uppercase font-label-sm text-label-sm"><%= opt.type %></td>
+                    <td class="p-4"><%= parseFloat(opt.price).toFixed(2) %> CHF</td>
+                    <td class="p-4">
+                        <span class="inline-block border-border-width-thin border-on-surface <%= opt.active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface' %> px-2 py-1 font-label-sm text-label-sm uppercase">
+                            <%= opt.active ? 'Actif' : 'Inactif' %>
+                        </span>
+                    </td>
+                    <td class="p-4 text-right">
+                        <div class="flex justify-end gap-2">
+                            <a href="/admin/options/<%= opt.id %>/edit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
+                                Modifier
+                            </a>
+                            <form action="/admin/options/<%= opt.id %>/delete" method="POST" class="inline" onsubmit="return confirm('Supprimer cette option ?');">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
+                                    Supprimer
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            <% }) %>
+        </tbody>
+    </table>
+</div>

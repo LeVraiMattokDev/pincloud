@@ -4,8 +4,8 @@ const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireAdmin, requireStaffOrAdmin } = require("../middleware/auth");
 const { getContentBlocks } = require("../lib/content");
-const { getAllInvoices, getInvoiceById, markInvoicePaid, cancelInvoice, createInvoice } = require("../lib/billing");
-const { deployServer } = require("../lib/deploy");
+const { getAllInvoices, getInvoiceById, getInvoiceByServerId, markInvoicePaid, cancelInvoice, createInvoice } = require("../lib/billing");
+const { deployServer, buildDeploymentInvoice } = require("../lib/deploy");
 const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoicePreviewHtml } = require("../lib/pdf");
 const { getSettings, setSetting } = require("../lib/settings");
 const ptero = require("../lib/pterodactyl");
@@ -545,7 +545,7 @@ router.get(
         }
 
         try {
-            const [serverResult, invoicesResult] = await Promise.all([
+            const [serverResult, invoicesResult, periodsResult] = await Promise.all([
                 query(
                     `SELECT s.*,
                             u.name AS user_name, u.email AS user_email,
@@ -559,6 +559,7 @@ router.get(
                     [req.params.id]
                 ),
                 query("SELECT * FROM invoices WHERE server_id = $1 ORDER BY created_at DESC", [req.params.id]),
+                query("SELECT * FROM billing_periods WHERE active = true ORDER BY order_index, months"),
             ]);
 
             if (serverResult.rows.length === 0) {
@@ -572,12 +573,104 @@ router.get(
                 active: "servers",
                 server: serverResult.rows[0],
                 invoices: invoicesResult.rows,
+                billingPeriods: periodsResult.rows,
                 panelUrl: serverResult.rows[0].pterodactyl_uuid
                     ? ptero.getPanelUrl(serverResult.rows[0].pterodactyl_uuid)
                     : null,
                 flash: req.session.flash,
             });
             delete req.session.flash;
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/servers/:id/update-period : modifie la durée de facturation du serveur
+router.post(
+    "/servers/:id/update-period",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("months").isInt({ min: 1 }).withMessage("Durée invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/servers/${req.params.id}`);
+        }
+
+        const months = parseInt(req.body.months, 10);
+        try {
+            const serverResult = await query("SELECT * FROM servers WHERE id = $1", [req.params.id]);
+            const server = serverResult.rows[0];
+            if (!server) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/servers");
+            }
+
+            // La nouvelle période doit exister et être active dans billing_periods
+            const periodResult = await query(
+                "SELECT * FROM billing_periods WHERE months = $1 AND active = true",
+                [months]
+            );
+            if (periodResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Durée de facturation invalide." };
+                return res.redirect(`/admin/servers/${server.id}`);
+            }
+            const period = periodResult.rows[0];
+
+            await query("UPDATE servers SET months = $1 WHERE id = $2", [period.months, server.id]);
+
+            // Recalcule la facture : on annule l'éventuelle facture impayée et on en
+            // crée une nouvelle pour la nouvelle durée (sans code promo).
+            const offerResult = await query("SELECT * FROM offers WHERE slug = $1", [server.offer_slug]);
+            const offer = offerResult.rows[0];
+            const lastInvoice = await getInvoiceByServerId(server.id);
+
+            if (offer && lastInvoice) {
+                // Extras mensuels reconstruits depuis la dernière facture
+                const lastItems = Array.isArray(lastInvoice.items) ? lastInvoice.items : [];
+                const extras = lastItems
+                    .filter((item) => item.type === "extra")
+                    .map((item) => {
+                        const itemMonths = parseInt(item.months, 10) || 1;
+                        return {
+                            type: "extra",
+                            name: (item.name || "Option").replace(/\s*\(\d+\s*mois\)\s*$/, ""),
+                            price: Math.round(((parseFloat(item.price) || 0) / itemMonths) * 100) / 100,
+                        };
+                    });
+
+                if (lastInvoice.status === "unpaid") {
+                    await cancelInvoice(lastInvoice.id);
+                }
+
+                const pricing = await buildDeploymentInvoice({
+                    offer,
+                    extras,
+                    months: period.months,
+                    durationDiscountPercent: parseFloat(period.discount_percent),
+                });
+
+                const newInvoice = await createInvoice({
+                    userId: server.user_id,
+                    serverId: server.id,
+                    amount: pricing.amount,
+                    currency: pricing.currency,
+                    description: pricing.description,
+                    items: pricing.items,
+                    dueDays: 14,
+                });
+
+                req.session.flash = {
+                    type: "success",
+                    message: `Durée passée à ${period.name}. Nouvelle facture ${newInvoice.invoice_number} créée (${parseFloat(newInvoice.amount).toFixed(2)} ${newInvoice.currency}).`,
+                };
+            } else {
+                req.session.flash = { type: "success", message: `Durée passée à ${period.name}.` };
+            }
+            return res.redirect(`/admin/servers/${server.id}`);
         } catch (err) {
             next(err);
         }
@@ -1313,6 +1406,171 @@ router.post("/offers/:id/delete", async (req, res, next) => {
         await query("DELETE FROM offers WHERE id = $1", [req.params.id]);
         req.session.flash = { type: "success", message: "Offre supprimée." };
         res.redirect("/admin/offers");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------- OFFER OPTIONS ----------------------
+
+// GET /admin/options
+router.get("/options", async (req, res, next) => {
+    try {
+        const result = await query(`
+            SELECT oo.*, o.name AS offer_name, o.slug AS offer_slug
+            FROM offer_options oo
+            JOIN offers o ON o.id = oo.offer_id
+            ORDER BY o.order_index, o.name, oo.order_index, oo.id
+        `);
+        res.render("admin/options", {
+            title: "Options - Admin",
+            active: "options",
+            options: result.rows,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/options/new
+router.get("/options/new", async (req, res, next) => {
+    try {
+        const offers = await query("SELECT id, name, slug FROM offers ORDER BY order_index, name");
+        res.render("admin/option-form", {
+            title: "Nouvelle option - Admin",
+            active: "options",
+            option: null,
+            error: null,
+            values: { offer_id: req.query.offer_id || "" },
+            offers: offers.rows,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/options/:id/edit
+router.get("/options/:id/edit", async (req, res, next) => {
+    try {
+        const [optionResult, offers] = await Promise.all([
+            query("SELECT * FROM offer_options WHERE id = $1", [req.params.id]),
+            query("SELECT id, name, slug FROM offers ORDER BY order_index, name"),
+        ]);
+        if (optionResult.rows.length === 0) {
+            req.session.flash = { type: "error", message: "Option introuvable." };
+            return res.redirect("/admin/options");
+        }
+        res.render("admin/option-form", {
+            title: "Modifier option - Admin",
+            active: "options",
+            option: optionResult.rows[0],
+            error: null,
+            values: optionResult.rows[0],
+            offers: offers.rows,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+function parseOptionBody(body) {
+    return {
+        offer_id: parseInt(body.offer_id, 10) || null,
+        name: body.name.trim(),
+        description: body.description ? body.description.trim() : "",
+        price: Math.max(parseFloat(body.price) || 0, 0),
+        type: body.type === "backup" ? "backup" : "addon",
+        order_index: parseInt(body.order_index, 10) || 0,
+        active: !!body.active,
+    };
+}
+
+// POST /admin/options
+router.post(
+    "/options",
+    [
+        body("offer_id").isInt().withMessage("Une offre est requise."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        const loadOffers = async () => (await query("SELECT id, name, slug FROM offers ORDER BY order_index, name")).rows;
+
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/option-form", {
+                title: "Nouvelle option - Admin",
+                active: "options",
+                option: null,
+                error: errors.array()[0].msg,
+                values: req.body,
+                offers: await loadOffers(),
+            });
+        }
+
+        const data = parseOptionBody(req.body);
+        try {
+            await query(
+                `INSERT INTO offer_options (offer_id, name, description, price, type, active, order_index)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                [data.offer_id, data.name, data.description, data.price, data.type, data.active, data.order_index]
+            );
+            req.session.flash = { type: "success", message: "Option créée." };
+            res.redirect("/admin/options");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/options/:id
+router.post(
+    "/options/:id",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("offer_id").isInt().withMessage("Une offre est requise."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        const id = parseInt(req.params.id, 10);
+        const loadOffers = async () => (await query("SELECT id, name, slug FROM offers ORDER BY order_index, name")).rows;
+
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/option-form", {
+                title: "Modifier option - Admin",
+                active: "options",
+                option: { id },
+                error: errors.array()[0].msg,
+                values: req.body,
+                offers: await loadOffers(),
+            });
+        }
+
+        const data = parseOptionBody(req.body);
+        try {
+            await query(
+                `UPDATE offer_options SET offer_id=$1, name=$2, description=$3, price=$4, type=$5, active=$6, order_index=$7
+                 WHERE id=$8`,
+                [data.offer_id, data.name, data.description, data.price, data.type, data.active, data.order_index, id]
+            );
+            req.session.flash = { type: "success", message: "Option mise à jour." };
+            res.redirect("/admin/options");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/options/:id/delete
+router.post("/options/:id/delete", async (req, res, next) => {
+    try {
+        await query("DELETE FROM offer_options WHERE id = $1", [req.params.id]);
+        req.session.flash = { type: "success", message: "Option supprimée." };
+        res.redirect("/admin/options");
     } catch (err) {
         next(err);
     }

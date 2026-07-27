@@ -11,6 +11,7 @@ DROP TABLE IF EXISTS invoices CASCADE;
 DROP TABLE IF EXISTS content_blocks CASCADE;
 DROP TABLE IF EXISTS offer_locations CASCADE;
 DROP TABLE IF EXISTS offer_eggs CASCADE;
+DROP TABLE IF EXISTS offer_options CASCADE;
 DROP TABLE IF EXISTS offers CASCADE;
 DROP TABLE IF EXISTS categories CASCADE;
 DROP TABLE IF EXISTS locations CASCADE;
@@ -120,6 +121,20 @@ CREATE TABLE offer_eggs (
 CREATE INDEX idx_offer_eggs_offer ON offer_eggs(offer_id);
 CREATE INDEX idx_offer_eggs_order ON offer_eggs(order_index);
 
+CREATE TABLE offer_options (
+    id SERIAL PRIMARY KEY,
+    offer_id INTEGER NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    price DECIMAL(10,2) NOT NULL DEFAULT 0,
+    type VARCHAR(20) NOT NULL DEFAULT 'addon',
+    active BOOLEAN NOT NULL DEFAULT true,
+    order_index INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX idx_offer_options_offer ON offer_options(offer_id);
+CREATE INDEX idx_offer_options_active ON offer_options(active);
+
 CREATE TABLE content_blocks (
     id SERIAL PRIMARY KEY,
     key VARCHAR(100) UNIQUE NOT NULL,
@@ -142,6 +157,7 @@ CREATE TABLE servers (
     pterodactyl_server_id VARCHAR(50),
     pterodactyl_uuid VARCHAR(50),
     pterodactyl_allocation_id INTEGER,
+    months INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 

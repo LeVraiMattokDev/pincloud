@@ -262,13 +262,28 @@ router.post(
                 });
             }
 
-            await stripeLib.ensureConfig();
-            if (!stripeLib.isConfigured()) {
-                req.session.flash = { type: "error", message: "Le paiement en ligne n'est pas configuré." };
-                return res.redirect("/configurer");
+            // Options supplémentaires de l'offre : seules les options actives de cette
+            // offre sont retenues, et le prix vient de la base (jamais du client).
+            const optionIds = [].concat(req.body.option_ids || [])
+                .map((v) => parseInt(v, 10))
+                .filter((v) => Number.isInteger(v) && v > 0);
+            if (optionIds.length > 0) {
+                const optionsResult = await query(
+                    "SELECT * FROM offer_options WHERE offer_id = $1 AND active = true AND id = ANY($2::int[]) ORDER BY order_index, id",
+                    [offer.id, optionIds]
+                );
+                for (const opt of optionsResult.rows) {
+                    extras.push({
+                        type: opt.type || "addon",
+                        name: opt.name,
+                        price: parseFloat(opt.price) || 0,
+                    });
+                }
             }
 
-            // Calcule le montant exact qui sera payé (remises durée + promo incluses)
+            // Calcule le montant exact qui sera payé (remises durée + promo incluses).
+            // Tout est recalculé côté serveur : période validée via billing_periods,
+            // code promo via promo_codes, options via offer_options.
             const pricing = await buildDeploymentInvoice({
                 offer,
                 extras,
@@ -276,6 +291,50 @@ router.post(
                 durationDiscountPercent: parseFloat(period.discount_percent),
                 promoCode,
             });
+
+            // Paiement gratuit : le montant calculé côté serveur est 0, on crée la
+            // facture directement payée et on déploie, sans aucune session Stripe.
+            if (pricing.amount <= 0) {
+                const invoice = await createInvoice({
+                    userId: req.session.userId,
+                    amount: pricing.amount,
+                    currency: pricing.currency,
+                    description: pricing.description,
+                    items: pricing.items,
+                    dueDays: 14,
+                    pendingDeployment: {
+                        offer_slug: offer.slug,
+                        location_id: location.id,
+                        server_name,
+                        months: period.months,
+                        extras,
+                        promo_code: promoCode,
+                    },
+                });
+
+                const paidInvoice = await markInvoicePaid(invoice.id);
+                try {
+                    await fulfillPendingDeployment(paidInvoice || invoice);
+                    req.session.flash = {
+                        type: "success",
+                        message: "Ton serveur est déployé. Facture à 0 CHF, aucun paiement requis.",
+                    };
+                    return res.redirect("/dashboard");
+                } catch (deployErr) {
+                    console.error("Free deploy error", deployErr);
+                    req.session.flash = {
+                        type: "error",
+                        message: "Le déploiement a échoué. Contacte le support avec ta facture.",
+                    };
+                    return res.redirect(`/invoices/${invoice.id}`);
+                }
+            }
+
+            await stripeLib.ensureConfig();
+            if (!stripeLib.isConfigured()) {
+                req.session.flash = { type: "error", message: "Le paiement en ligne n'est pas configuré." };
+                return res.redirect("/configurer");
+            }
 
             // Facture en attente de paiement, avec les données nécessaires au déploiement
             const invoice = await createInvoice({

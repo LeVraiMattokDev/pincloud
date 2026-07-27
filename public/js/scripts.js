@@ -55,6 +55,17 @@
                 firstVisibleInput.checked = true;
             }
         }
+
+        // Options supplémentaires : n'afficher que celles de l'offre sélectionnée
+        document.querySelectorAll(".offer-option").forEach(function (option) {
+            const input = option.querySelector("input[name='option_ids']");
+            if (option.dataset.offerSlug === offerSlug) {
+                option.classList.remove("hidden");
+            } else {
+                option.classList.add("hidden");
+                if (input) input.checked = false;
+            }
+        });
     }
 
     function applyPlanStyles() {

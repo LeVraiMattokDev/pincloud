@@ -133,6 +133,26 @@
                                 </div>
                                 <div class="font-label-sm text-label-sm uppercase font-bold">+<%= content['configurer.extras.backups.price'] %> CHF/mois</div>
                             </label>
+                            <% categories.forEach(category => { %>
+                                <% category.offers.forEach(offer => { %>
+                                    <% (offer.options || []).forEach(opt => { %>
+                                        <label class="offer-option offer-option-<%= offer.slug %> flex items-center p-4 border-border-width-thin border-on-surface bg-surface neo-shadow hover:bg-surface-variant cursor-pointer group <%= defaultOffer && defaultOffer.slug === offer.slug ? '' : 'hidden' %>"
+                                               data-offer-slug="<%= offer.slug %>">
+                                            <div class="relative flex items-center justify-center w-6 h-6 border-border-width-thin border-on-surface mr-4 group-has-[:checked]:bg-primary group-has-[:checked]:border-primary transition-colors">
+                                                <input name="option_ids" value="<%= opt.id %>" data-extra data-name="<%= opt.name %>" data-price="<%= parseFloat(opt.price).toFixed(2) %>" class="sr-only peer" type="checkbox"/>
+                                                <span class="material-symbols-outlined text-on-primary text-[18px] opacity-0 peer-checked:opacity-100 font-bold" style="font-variation-settings: 'FILL' 1;">check</span>
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="font-body-lg text-body-lg font-bold"><%= opt.name %></div>
+                                                <% if (opt.description) { %>
+                                                    <div class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= opt.description %></div>
+                                                <% } %>
+                                            </div>
+                                            <div class="font-label-sm text-label-sm uppercase font-bold">+<%= parseFloat(opt.price).toFixed(2) %> CHF/mois</div>
+                                        </label>
+                                    <% }) %>
+                                <% }) %>
+                            <% }) %>
                         </div>
                     </section>
 

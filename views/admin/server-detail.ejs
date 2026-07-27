@@ -41,6 +41,10 @@
                 <span class="font-bold"><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                <span class="text-on-surface-variant">Durée de facturation</span>
+                <span class="font-bold"><%= server.months || 1 %> mois</span>
+            </div>
+            <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                 <span class="text-on-surface-variant">Adresse IP</span>
                 <span class="font-bold"><%= server.ip_address || '—' %></span>
             </div>
@@ -55,6 +59,24 @@
         </div>
 
         <% if (user.role === 'admin') { %>
+            <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Modifier la durée</h4>
+                <form action="/admin/servers/<%= server.id %>/update-period" method="POST" class="flex flex-col sm:flex-row gap-4" onsubmit="return confirm('Changer la durée ? Une nouvelle facture sera créée et la facture impayée éventuelle annulée.');">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <select name="months" class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                        <% (billingPeriods || []).forEach(period => { %>
+                            <option value="<%= period.months %>" <%= parseInt(server.months || 1, 10) === period.months ? 'selected' : '' %>>
+                                <%= period.name %><% if (parseFloat(period.discount_percent) > 0) { %> (-<%= parseFloat(period.discount_percent) %>%)<% } %>
+                            </option>
+                        <% }) %>
+                    </select>
+                    <button type="submit" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        Mettre à jour
+                    </button>
+                </form>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">La facture impayée actuelle sera annulée et remplacée par une nouvelle facture recalculée.</p>
+            </div>
+
             <div class="flex flex-col sm:flex-row gap-4 mt-8">
                 <% if (server.status === 'suspended') { %>
                     <form action="/admin/servers/<%= server.id %>/unsuspend" method="POST" class="flex-1">

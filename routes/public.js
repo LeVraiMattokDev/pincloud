@@ -31,7 +31,7 @@ router.get("/", async (req, res, next) => {
 // GET /configurer
 router.get("/configurer", async (req, res, next) => {
     try {
-        const [content, categoriesResult, offersResult, locationsResult, periodsResult] = await Promise.all([
+        const [content, categoriesResult, offersResult, locationsResult, periodsResult, optionsResult] = await Promise.all([
             getAllContent(),
             query("SELECT * FROM categories WHERE active = true ORDER BY order_index, name"),
             query(`
@@ -49,6 +49,13 @@ router.get("/configurer", async (req, res, next) => {
                 ORDER BY l.order_index, l.name
             `),
             query("SELECT * FROM billing_periods WHERE active = true ORDER BY order_index, months"),
+            query(`
+                SELECT oo.id, oo.offer_id, oo.name, oo.description, oo.price, oo.type
+                FROM offer_options oo
+                JOIN offers o ON o.id = oo.offer_id
+                WHERE oo.active = true AND o.active = true
+                ORDER BY oo.order_index, oo.id
+            `),
         ]);
 
         // Build catalogue: categories with their offers and locations per offer
@@ -58,6 +65,7 @@ router.get("/configurer", async (req, res, next) => {
                 offersByCategory[offer.category_id] = [];
             }
             offer.locations = [];
+            offer.options = [];
             offersByCategory[offer.category_id].push(offer);
         }
 
@@ -75,9 +83,24 @@ router.get("/configurer", async (req, res, next) => {
             });
         }
 
+        const offerOptions = {};
+        for (const row of optionsResult.rows) {
+            if (!offerOptions[row.offer_id]) {
+                offerOptions[row.offer_id] = [];
+            }
+            offerOptions[row.offer_id].push({
+                id: row.id,
+                name: row.name,
+                description: row.description,
+                price: parseFloat(row.price),
+                type: row.type,
+            });
+        }
+
         for (const categoryId in offersByCategory) {
             for (const offer of offersByCategory[categoryId]) {
                 offer.locations = offerLocations[offer.id] || [];
+                offer.options = offerOptions[offer.id] || [];
             }
         }
 
