@@ -107,31 +107,38 @@
                 <% if (pteroStatus && pteroStatus.resources) { %>
                     <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
                         <% const resources = pteroStatus.resources; %>
+                        <% const cpuPercent = Math.min(resources.cpu_absolute || 0, 100); %>
+                        <% const ramUsed = resources.memory_bytes ? (resources.memory_bytes / 1024 / 1024).toFixed(0) : 0; %>
+                        <% const ramLimit = offerLimits && offerLimits.memory_mb ? offerLimits.memory_mb : 1024; %>
+                        <% const ramPercent = Math.min((ramUsed / ramLimit) * 100, 100); %>
+                        <% const diskUsed = resources.disk_bytes ? (resources.disk_bytes / 1024 / 1024).toFixed(0) : 0; %>
+                        <% const diskLimit = offerLimits && offerLimits.disk_mb ? offerLimits.disk_mb : 10240; %>
+                        <% const diskPercent = Math.min((diskUsed / diskLimit) * 100, 100); %>
                         <div>
                             <div class="flex justify-between items-end mb-2">
                                 <span class="font-label-sm text-label-sm uppercase text-on-surface">CPU</span>
                                 <span class="font-headline-md text-headline-md text-primary"><%= resources.cpu_absolute ? resources.cpu_absolute.toFixed(1) : '0' %>%</span>
                             </div>
                             <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
-                                <div class="h-full bg-primary brutal-border-r" style="width: <%= Math.min(resources.cpu_absolute || 0, 100) %>"></div>
+                                <div class="h-full bg-primary brutal-border-r" style="width: <%= cpuPercent %>"></div>
                             </div>
                         </div>
                         <div>
                             <div class="flex justify-between items-end mb-2">
                                 <span class="font-label-sm text-label-sm uppercase text-on-surface">RAM</span>
-                                <span class="font-headline-md text-headline-md text-primary"><%= resources.memory_bytes ? (resources.memory_bytes / 1024 / 1024).toFixed(0) : '0' %> Mo</span>
+                                <span class="font-headline-md text-headline-md text-primary"><%= ramUsed %> Mo / <%= ramLimit %> Mo</span>
                             </div>
                             <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
-                                <div class="h-full bg-primary brutal-border-r" style="width: 50%"></div>
+                                <div class="h-full bg-primary brutal-border-r" style="width: <%= ramPercent %>"></div>
                             </div>
                         </div>
                         <div>
                             <div class="flex justify-between items-end mb-2">
                                 <span class="font-label-sm text-label-sm uppercase text-on-surface">Disque</span>
-                                <span class="font-headline-md text-headline-md text-primary"><%= resources.disk_bytes ? (resources.disk_bytes / 1024 / 1024).toFixed(0) : '0' %> Mo</span>
+                                <span class="font-headline-md text-headline-md text-primary"><%= diskUsed %> Mo / <%= diskLimit %> Mo</span>
                             </div>
                             <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
-                                <div class="h-full bg-primary brutal-border-r" style="width: 30%"></div>
+                                <div class="h-full bg-primary brutal-border-r" style="width: <%= diskPercent %>"></div>
                             </div>
                         </div>
                     </div>

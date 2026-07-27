@@ -155,7 +155,20 @@
                         <a href="/servers/<%= server.id %>" data-server-id="<%= server.id %>" class="server-card relative block cursor-pointer bg-surface brutal-border brutal-shadow p-5 neo-hover transition-all group">
                             <div class="flex justify-between items-start mb-4">
                                 <h3 class="font-headline-md text-headline-md uppercase"><%= server.name %></h3>
-                                <span class="inline-block border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container px-2 py-1 font-label-sm text-label-sm uppercase"><%= server.status %></span>
+                                <%
+                                    const status = server.ptero_status || server.status;
+                                    const statusColors = {
+                                        running: 'bg-secondary-container text-on-secondary-container',
+                                        online: 'bg-secondary-container text-on-secondary-container',
+                                        offline: 'bg-error-container text-on-error-container',
+                                        stopped: 'bg-error-container text-on-error-container',
+                                        suspended: 'bg-error-container text-on-error-container',
+                                        starting: 'bg-primary text-on-primary',
+                                        stopping: 'bg-primary text-on-primary',
+                                    };
+                                    const statusClass = statusColors[status] || 'bg-surface-variant text-on-surface';
+                                %>
+                                <span class="inline-block border-border-width-thin border-on-surface <%= statusClass %> px-2 py-1 font-label-sm text-label-sm uppercase"><%= status %></span>
                             </div>
                             <div class="space-y-2 font-label-sm text-label-sm uppercase">
                                 <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
@@ -166,10 +179,21 @@
                                     <span class="text-on-surface-variant">Adresse</span>
                                     <span class="truncate max-w-[140px]"><%= server.ip_address || '—' %></span>
                                 </div>
-                                <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
-                                    <span class="text-on-surface-variant">Offre</span>
-                                    <span><%= server.offer_slug %></span>
-                                </div>
+                                <% if (server.ptero_resources) { %>
+                                    <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
+                                        <span class="text-on-surface-variant">CPU</span>
+                                        <span><%= server.ptero_resources.cpu_absolute ? server.ptero_resources.cpu_absolute.toFixed(1) + '%' : '—' %></span>
+                                    </div>
+                                    <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
+                                        <span class="text-on-surface-variant">RAM</span>
+                                        <span><%= server.ptero_resources.memory_bytes ? (server.ptero_resources.memory_bytes / 1024 / 1024).toFixed(0) + ' Mo' : '—' %></span>
+                                    </div>
+                                <% } else { %>
+                                    <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
+                                        <span class="text-on-surface-variant">Offre</span>
+                                        <span><%= server.offer_slug %></span>
+                                    </div>
+                                <% } %>
                                 <div class="flex justify-between items-center pt-2">
                                     <span class="text-on-surface-variant">Déployé le</span>
                                     <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
@@ -177,22 +201,6 @@
                             </div>
                         </a>
                     <% }) %>
-                </div>
-
-                <!-- Live Console -->
-                <div class="bg-on-surface brutal-border-thick brutal-shadow p-0 flex flex-col h-72 md:h-96">
-                    <div class="bg-surface-container-highest border-b-4 border-on-surface p-2 flex gap-2 items-center">
-                        <div class="w-4 h-4 rounded-full bg-error brutal-border"></div>
-                        <div class="w-4 h-4 rounded-full bg-secondary-container brutal-border"></div>
-                        <div class="w-4 h-4 rounded-full bg-primary brutal-border"></div>
-                        <span class="font-label-sm text-label-sm uppercase text-on-surface ml-4">root@pincloud-node:~</span>
-                    </div>
-                    <div id="console-output" class="p-4 flex-grow overflow-y-auto font-label-sm text-label-sm text-on-primary font-mono space-y-2">
-                        <div class="flex items-center gap-2 mt-4 animate-pulse">
-                            <span class="text-secondary-fixed">root@pincloud-node:~#</span>
-                            <div class="w-2 h-4 bg-on-primary"></div>
-                        </div>
-                    </div>
                 </div>
             <% } %>
         </section>

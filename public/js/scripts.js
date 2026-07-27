@@ -191,31 +191,4 @@
         });
     }
 
-    // Simulate console typing effect on dashboard
-    const consoleContainer = document.getElementById("console-output");
-    if (consoleContainer) {
-        const lines = [
-            { text: "Connexion établie. Dernière connexion : Mar 25 Juil 14:42:11 2026 depuis 185.x.x.x", color: "text-secondary-fixed" },
-            { text: "root@swiss-node-04:~# systemctl status pincloud-daemon", color: "" },
-            { text: "● pincloud-daemon.service - PinCloud Node Agent\n   Loaded: loaded (/etc/systemd/system/pincloud-daemon.service; enabled)\n   Active: active (running) depuis Mar 2026-07-25 13:00:08 UTC; 1h 42min", color: "text-primary-fixed" },
-            { text: "root@swiss-node-04:~# tail -f /var/log/pincloud/agent.log", color: "" },
-            { text: "[INFO] 14:42:12 Sync terminé — 0 tâches en attente", color: "opacity-75" },
-            { text: "[INFO] 14:42:15 Métriques envoyées vers Zurich (ZRH1)", color: "opacity-75" },
-        ];
-
-        let index = 0;
-        function typeLine() {
-            if (index >= lines.length) return;
-            const line = lines[index];
-            const p = document.createElement("p");
-            if (line.color) p.className = line.color;
-            p.textContent = line.text;
-            consoleContainer.appendChild(p);
-            consoleContainer.scrollTop = consoleContainer.scrollHeight;
-            index++;
-            setTimeout(typeLine, 800);
-        }
-        // Delay slightly to let DOM settle
-        setTimeout(typeLine, 600);
-    }
 })();

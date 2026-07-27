@@ -25,9 +25,29 @@ router.get("/dashboard", async (req, res, next) => {
              ORDER BY s.created_at DESC`,
             [req.session.userId]
         );
+
+        // Fetch real Pterodactyl status for each server (parallel)
+        const servers = await Promise.all(
+            serversResult.rows.map(async (server) => {
+                if (ptero.isConfigured() && server.pterodactyl_uuid) {
+                    try {
+                        const status = await ptero.getServerStatus(server.pterodactyl_uuid);
+                        return {
+                            ...server,
+                            ptero_status: status.current_state,
+                            ptero_resources: status.resources,
+                        };
+                    } catch (e) {
+                        return { ...server, ptero_status: null, ptero_resources: null };
+                    }
+                }
+                return { ...server, ptero_status: null, ptero_resources: null };
+            })
+        );
+
         res.render("dashboard", {
             title: "PinCloud - Tableau de bord",
-            servers: serversResult.rows,
+            servers,
         });
     } catch (err) {
         next(err);
@@ -433,6 +453,16 @@ router.get(
                 eggsError = e.message;
             }
 
+            let offerLimits = null;
+            try {
+                const offerResult = await query("SELECT memory_mb, disk_mb FROM offers WHERE slug = $1", [server.offer_slug]);
+                if (offerResult.rows.length > 0) {
+                    offerLimits = offerResult.rows[0];
+                }
+            } catch (e) {
+                console.error("Offer limits load error", e);
+            }
+
             await ptero.ensureConfig();
             if (ptero.isConfigured() && server.pterodactyl_uuid) {
                 try {
@@ -450,6 +480,7 @@ router.get(
                 pteroError,
                 eggs,
                 eggsError,
+                offerLimits,
                 panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
             });
         } catch (err) {
