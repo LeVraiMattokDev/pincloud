@@ -177,18 +177,18 @@
             <div class="mb-6 border-border-width-thin border-on-surface bg-surface-container-low p-4 neo-shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-4 mb-3">
                     <h4 class="font-label-sm text-label-sm uppercase text-on-surface-variant">Eggs du serveur Pterodactyl</h4>
-                    <form action="<%= _fetchEggsUrl %>" method="GET" class="flex flex-wrap items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
                         <% if (_fetchedNests.length > 0) { %>
-                            <select name="nest_id"
+                            <select id="fetch-eggs-nest"
                                     class="bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                                 <% _fetchedNests.forEach(nest => { %>
                                     <option value="<%= nest.id %>" <%= _fetchedNestId === nest.id ? 'selected' : '' %>>Nest #<%= nest.id %> — <%= nest.name %></option>
                                 <% }) %>
                             </select>
                         <% } %>
-                        <button type="submit" <%= !_pteroConfigured ? 'disabled' : '' %>
-                                class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all <%= !_pteroConfigured ? 'opacity-50 cursor-not-allowed' : '' %>">Récupérer les eggs Pterodactyl</button>
-                    </form>
+                        <a href="<%= _fetchEggsUrl %>" id="fetch-eggs-btn"
+                           class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all <%= !_pteroConfigured ? 'opacity-50 cursor-not-allowed pointer-events-none' : '' %>">Récupérer les eggs Pterodactyl</a>
+                    </div>
                 </div>
                 <% if (!_pteroConfigured) { %>
                     <p class="font-label-sm text-label-sm text-on-surface-variant">Pterodactyl n'est pas configuré. Renseigne l'URL et la clé API dans <a href="/admin/settings" class="underline font-bold">les paramètres</a>, ou ajoute les eggs manuellement ci-dessous.</p>
@@ -227,6 +227,20 @@
 
 <script>
 (function () {
+    // Handle nest selection for fetch eggs link
+    const fetchEggsBtn = document.getElementById('fetch-eggs-btn');
+    const fetchEggsNest = document.getElementById('fetch-eggs-nest');
+    if (fetchEggsBtn && fetchEggsNest) {
+        fetchEggsBtn.addEventListener('click', function (event) {
+            const nestId = fetchEggsNest.value;
+            if (nestId) {
+                const url = new URL(fetchEggsBtn.href, window.location.origin);
+                url.searchParams.set('nest_id', nestId);
+                fetchEggsBtn.href = url.toString();
+            }
+        });
+    }
+
     const initialEggs = <%- JSON.stringify(eggs || []).replace(/</g, '\\u003c') %>;
     const fetchedEggs = <%- JSON.stringify(_fetchedEggs).replace(/</g, '\\u003c') %>;
     const eggsList = document.getElementById('eggs-list');
