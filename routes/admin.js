@@ -9,6 +9,7 @@ const { deployServer } = require("../lib/deploy");
 const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoicePreviewHtml } = require("../lib/pdf");
 const { getSettings, setSetting } = require("../lib/settings");
 const ptero = require("../lib/pterodactyl");
+const discord = require("../lib/discord");
 
 const router = express.Router();
 router.use(requireStaffOrAdmin);
@@ -206,6 +207,13 @@ router.post(
             const newStatus = !isInternal && ticketResult.rows[0].status === "open" ? "in_progress" : ticketResult.rows[0].status;
             await query("UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2", [newStatus, req.params.id]);
 
+            // Notification Discord (seulement pour les réponses publiques, pas les notes internes)
+            if (!isInternal) {
+                const ticket = { id: req.params.id, subject: ticketResult.rows[0].subject || "Ticket", priority: ticketResult.rows[0].priority || "normal", status: newStatus };
+                const user = { name: req.session.userName, email: req.session.userEmail };
+                discord.notifyTicketReplied(ticket, user, req.body.message.trim(), true).catch((e) => console.error("Discord notify error", e));
+            }
+
             req.session.flash = { type: "success", message: isInternal ? "Note interne ajoutée." : "Réponse envoyée." };
             res.redirect(`/admin/tickets/${req.params.id}`);
         } catch (err) {
@@ -229,10 +237,30 @@ router.post(
         }
 
         try {
+            const oldTicketResult = await query("SELECT status, subject, priority FROM tickets WHERE id = $1", [req.params.id]);
+            const oldStatus = oldTicketResult.rows[0] ? oldTicketResult.rows[0].status : "unknown";
+
             const result = await query(
                 "UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING id",
                 [req.body.status, req.params.id]
             );
+
+            // Notification Discord
+            if (result.rows.length > 0) {
+                const ticket = {
+                    id: req.params.id,
+                    subject: oldTicketResult.rows[0].subject || "Ticket",
+                    priority: oldTicketResult.rows[0].priority || "normal",
+                    status: req.body.status,
+                };
+                const user = { name: req.session.userName, email: req.session.userEmail };
+                if (req.body.status === "closed") {
+                    discord.notifyTicketClosed(ticket, user).catch((e) => console.error("Discord notify error", e));
+                } else {
+                    discord.notifyTicketUpdated(ticket, user, oldStatus).catch((e) => console.error("Discord notify error", e));
+                }
+            }
+
             req.session.flash = result.rows.length > 0
                 ? { type: "success", message: "Statut mis à jour." }
                 : { type: "error", message: "Ticket introuvable." };
@@ -1094,6 +1122,7 @@ router.post(
             const formData = await loadFormData();
             return res.status(400).render("admin/offer-form", {
                 title: "Nouvelle offre - Admin",
+                active: "offers",
                 offer: null,
                 error: errors.array()[0].msg,
                 values: req.body,
@@ -1110,6 +1139,7 @@ router.post(
             const formData = await loadFormData();
             return res.status(400).render("admin/offer-form", {
                 title: "Nouvelle offre - Admin",
+                active: "offers",
                 offer: null,
                 error: eggsError,
                 values: req.body,
@@ -1194,6 +1224,7 @@ router.post(
             const formData = await loadFormData();
             return res.status(400).render("admin/offer-form", {
                 title: "Modifier offre - Admin",
+                active: "offers",
                 offer: { id },
                 error: errors.array()[0].msg,
                 values: req.body,
@@ -1216,6 +1247,7 @@ router.post(
                 const formData = await loadFormData();
                 return res.status(400).render("admin/offer-form", {
                     title: "Modifier offre - Admin",
+                    active: "offers",
                     offer: { id },
                     error: eggsError,
                     values: req.body,
@@ -1339,6 +1371,7 @@ router.post(
         if (!errors.isEmpty()) {
             return res.status(400).render("admin/location-form", {
                 title: "Nouvelle localisation - Admin",
+                active: "locations",
                 location: null,
                 error: errors.array()[0].msg,
                 values: req.body,
@@ -1358,6 +1391,7 @@ router.post(
             if (err.code === "23505") {
                 return res.status(400).render("admin/location-form", {
                     title: "Nouvelle localisation - Admin",
+                    active: "locations",
                     location: null,
                     error: "Ce code est déjà utilisé.",
                     values: req.body,
@@ -1380,6 +1414,7 @@ router.post(
         if (!errors.isEmpty()) {
             return res.status(400).render("admin/location-form", {
                 title: "Modifier localisation - Admin",
+                active: "locations",
                 location: { id: req.params.id },
                 error: errors.array()[0].msg,
                 values: req.body,
@@ -1482,6 +1517,7 @@ router.post(
         if (!errors.isEmpty()) {
             return res.status(400).render("admin/category-form", {
                 title: "Nouvelle catégorie - Admin",
+                active: "categories",
                 category: null,
                 error: errors.array()[0].msg,
                 values: req.body,
@@ -1501,6 +1537,7 @@ router.post(
             if (err.code === "23505") {
                 return res.status(400).render("admin/category-form", {
                     title: "Nouvelle catégorie - Admin",
+                    active: "categories",
                     category: null,
                     error: "Ce slug est déjà utilisé.",
                     values: req.body,
@@ -1523,6 +1560,7 @@ router.post(
         if (!errors.isEmpty()) {
             return res.status(400).render("admin/category-form", {
                 title: "Modifier catégorie - Admin",
+                active: "categories",
                 category: { id: req.params.id },
                 error: errors.array()[0].msg,
                 values: req.body,

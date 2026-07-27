@@ -2,6 +2,7 @@ const express = require("express");
 const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
+const discord = require("../lib/discord");
 
 const router = express.Router();
 router.use("/support", requireAuth);
@@ -67,6 +68,11 @@ router.post(
                 "INSERT INTO ticket_messages (ticket_id, user_id, message, is_internal) VALUES ($1, $2, $3, false)",
                 [ticketId, req.session.userId, message.trim()]
             );
+
+            // Notification Discord
+            const ticket = { id: ticketId, subject: subject.trim(), priority, status: "open" };
+            const user = { name: req.session.userName, email: req.session.userEmail };
+            discord.notifyTicketCreated(ticket, user).catch((e) => console.error("Discord notify error", e));
 
             req.session.flash = { type: "success", message: "Ticket créé. Notre équipe te répondra rapidement." };
             res.redirect(`/support/${ticketId}`);
@@ -158,6 +164,11 @@ router.post(
             // Une réponse du client rouvre un ticket résolu
             const newStatus = ticketResult.rows[0].status === "resolved" ? "open" : ticketResult.rows[0].status;
             await query("UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2", [newStatus, req.params.id]);
+
+            // Notification Discord
+            const ticket = { id: req.params.id, subject: ticketResult.rows[0].subject || "Ticket", priority: ticketResult.rows[0].priority || "normal", status: newStatus };
+            const user = { name: req.session.userName, email: req.session.userEmail };
+            discord.notifyTicketReplied(ticket, user, req.body.message.trim(), false).catch((e) => console.error("Discord notify error", e));
 
             req.session.flash = { type: "success", message: "Message envoyé." };
             res.redirect(`/support/${req.params.id}`);
