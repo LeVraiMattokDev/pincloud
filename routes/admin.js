@@ -995,7 +995,16 @@ router.get("/offers/:id/edit", async (req, res, next) => {
 });
 
 function parseOfferEggs(body) {
-    const toArray = (value) => (Array.isArray(value) ? value : value ? [value] : []);
+    const toArray = (value) => {
+        if (Array.isArray(value)) {
+            // Handle case where Express parses multiple values as a single comma-separated string
+            if (value.length === 1 && typeof value[0] === "string" && value[0].includes(",")) {
+                return value[0].split(",").map((v) => v.trim());
+            }
+            return value;
+        }
+        return value ? [value] : [];
+    };
     const nullableInt = (value) => {
         const parsed = parseInt(value, 10);
         return Number.isNaN(parsed) ? null : parsed;
