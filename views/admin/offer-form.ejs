@@ -116,44 +116,44 @@
             <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
                 <div>
                     <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">RAM (Mo)</label>
-                    <input type="number" name="memory_mb" min="0" required value="<%= values.memory_mb || 1024 %>"
+                    <input type="number" name="memory_mb" min="0" value="<%= values.memory_mb || 1024 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
                     <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">CPU (%)</label>
-                    <input type="number" name="cpu_limit" min="0" required value="<%= values.cpu_limit || 100 %>"
+                    <input type="number" name="cpu_limit" min="0" value="<%= values.cpu_limit || 100 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
                     <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Disque (Mo)</label>
-                    <input type="number" name="disk_mb" min="0" required value="<%= values.disk_mb || 10240 %>"
+                    <input type="number" name="disk_mb" min="0" value="<%= values.disk_mb || 10240 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
                     <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Swap (Mo)</label>
-                    <input type="number" name="swap_mb" min="0" required value="<%= values.swap_mb || 0 %>"
+                    <input type="number" name="swap_mb" min="0" value="<%= values.swap_mb || 0 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
                     <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">IO</label>
-                    <input type="number" name="io" min="0" required value="<%= values.io || 500 %>"
+                    <input type="number" name="io" min="0" value="<%= values.io || 500 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div>
                     <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Bases de données</label>
-                    <input type="number" name="databases" min="0" required value="<%= values.databases || 0 %>"
+                    <input type="number" name="databases" min="0" value="<%= values.databases || 0 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
                     <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Sauvegardes</label>
-                    <input type="number" name="backups" min="0" required value="<%= values.backups || 1 %>"
+                    <input type="number" name="backups" min="0" value="<%= values.backups || 1 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
                     <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Allocations</label>
-                    <input type="number" name="allocations" min="1" required value="<%= values.allocations || 1 %>"
+                    <input type="number" name="allocations" min="1" value="<%= values.allocations || 1 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
             </div>
@@ -261,7 +261,7 @@
                 '</div>' +
                 '<div>' +
                     '<label class="' + labelClass + '">Egg ID Pterodactyl</label>' +
-                    '<input type="number" name="egg_id[]" value="' + escapeHtml(egg.egg_id) + '" class="' + inputClass + '">' +
+                    '<input type="text" name="egg_id[]" value="' + escapeHtml(egg.egg_id) + '" class="' + inputClass + '">' +
                 '</div>' +
             '</div>' +
             '<div>' +
