@@ -78,11 +78,13 @@
             }
         }
 
-        // Options supplémentaires (sliders) : n'afficher que celles de l'offre
-        // sélectionnée ; les sliders masqués sont remis à leur minimum.
+        // Options supplémentaires (sliders) : n'afficher que celles de la
+        // catégorie de l'offre sélectionnée ; les sliders masqués sont remis
+        // à leur minimum.
+        const categoryId = selectedPlan.closest("[data-plan]").dataset.categoryId;
         document.querySelectorAll(".offer-option").forEach(function (option) {
             const slider = option.querySelector("[data-extra-slider]");
-            if (option.dataset.offerSlug === offerSlug) {
+            if (option.dataset.categoryId === categoryId) {
                 option.classList.remove("hidden");
             } else {
                 option.classList.add("hidden");

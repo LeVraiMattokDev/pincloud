@@ -16,13 +16,14 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Offre</label>
-                <select name="offer_id" required class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                    <option value="">— Choisir une offre —</option>
-                    <% offers.forEach(o => { %>
-                        <option value="<%= o.id %>" <%= parseInt(values.offer_id, 10) === o.id ? 'selected' : '' %>><%= o.name %></option>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Catégorie</label>
+                <select name="category_id" required class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                    <option value="">— Choisir une catégorie —</option>
+                    <% categories.forEach(c => { %>
+                        <option value="<%= c.id %>" <%= parseInt(values.category_id, 10) === c.id ? 'selected' : '' %>><%= c.name %></option>
                     <% }) %>
                 </select>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">L'option s'applique à toutes les offres de la catégorie.</p>
             </div>
             <div>
                 <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>

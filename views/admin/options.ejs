@@ -3,7 +3,7 @@
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
         <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Options supplémentaires</h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les ressources supplémentaires proposées sous forme de sliders pour chaque offre (RAM, stockage, CPU, backups…), facturées par unité.</p>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les ressources supplémentaires proposées sous forme de sliders pour chaque catégorie (RAM, stockage, CPU, backups…), facturées par unité.</p>
     </div>
     <a href="/admin/options/new" class="bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface px-6 py-3 font-label-sm text-label-sm uppercase flex items-center gap-2 neo-shadow neo-hover neo-active transition-all">
         <span class="material-symbols-outlined">add</span> Ajouter
@@ -21,7 +21,7 @@
         <thead>
             <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Nom</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Offre</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Catégorie</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Ressource (min – max)</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Prix/unité/mois</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">État</th>
@@ -37,7 +37,7 @@
             <% options.forEach(opt => { %>
                 <tr class="border-b-border-width-thin border-on-surface hover:bg-primary hover:text-on-primary transition-colors group">
                     <td class="p-4 font-bold"><%= opt.name %></td>
-                    <td class="p-4"><%= opt.offer_name %></td>
+                    <td class="p-4"><%= opt.category_name %></td>
                     <td class="p-4 uppercase font-label-sm text-label-sm">
                         <%
                             const minV = parseInt(opt.min_value, 10) || 0;

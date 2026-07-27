@@ -273,12 +273,13 @@ router.post(
                 });
             }
 
-            // Options supplémentaires de l'offre (sliders) : chaque option active de
-            // l'offre peut recevoir une valeur via le champ option_<id>. La valeur est
-            // validée (min/max/step) et le prix recalculé depuis la base (jamais du client).
+            // Options supplémentaires de la catégorie de l'offre (sliders) : chaque
+            // option active de la catégorie peut recevoir une valeur via le champ
+            // option_<id>. La valeur est validée (min/max/step) et le prix
+            // recalculé depuis la base (jamais du client).
             const optionsResult = await query(
-                "SELECT * FROM offer_options WHERE offer_id = $1 AND active = true ORDER BY order_index, id",
-                [offer.id]
+                "SELECT * FROM offer_options WHERE category_id = $1 AND active = true ORDER BY order_index, id",
+                [offer.category_id]
             );
             for (const opt of optionsResult.rows) {
                 const raw = req.body["option_" + opt.id];

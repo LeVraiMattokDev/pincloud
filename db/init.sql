@@ -123,7 +123,7 @@ CREATE INDEX idx_offer_eggs_order ON offer_eggs(order_index);
 
 CREATE TABLE offer_options (
     id SERIAL PRIMARY KEY,
-    offer_id INTEGER NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
     name VARCHAR(100) NOT NULL,
     description TEXT,
     price DECIMAL(10,2) NOT NULL DEFAULT 0,
@@ -137,7 +137,7 @@ CREATE TABLE offer_options (
     order_index INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_offer_options_offer ON offer_options(offer_id);
+CREATE INDEX idx_offer_options_category ON offer_options(category_id);
 CREATE INDEX idx_offer_options_active ON offer_options(active);
 
 CREATE TABLE content_blocks (

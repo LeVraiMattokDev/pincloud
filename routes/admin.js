@@ -1417,10 +1417,10 @@ router.post("/offers/:id/delete", async (req, res, next) => {
 router.get("/options", async (req, res, next) => {
     try {
         const result = await query(`
-            SELECT oo.*, o.name AS offer_name, o.slug AS offer_slug
+            SELECT oo.*, c.name AS category_name, c.slug AS category_slug
             FROM offer_options oo
-            JOIN offers o ON o.id = oo.offer_id
-            ORDER BY o.order_index, o.name, oo.order_index, oo.id
+            JOIN categories c ON c.id = oo.category_id
+            ORDER BY c.order_index, c.name, oo.order_index, oo.id
         `);
         res.render("admin/options", {
             title: "Options - Admin",
@@ -1437,14 +1437,14 @@ router.get("/options", async (req, res, next) => {
 // GET /admin/options/new
 router.get("/options/new", async (req, res, next) => {
     try {
-        const offers = await query("SELECT id, name, slug FROM offers ORDER BY order_index, name");
+        const categories = await query("SELECT id, name, slug FROM categories ORDER BY order_index, name");
         res.render("admin/option-form", {
             title: "Nouvelle option - Admin",
             active: "options",
             option: null,
             error: null,
-            values: { offer_id: req.query.offer_id || "" },
-            offers: offers.rows,
+            values: { category_id: req.query.category_id || "" },
+            categories: categories.rows,
         });
     } catch (err) {
         next(err);
@@ -1454,9 +1454,9 @@ router.get("/options/new", async (req, res, next) => {
 // GET /admin/options/:id/edit
 router.get("/options/:id/edit", async (req, res, next) => {
     try {
-        const [optionResult, offers] = await Promise.all([
+        const [optionResult, categories] = await Promise.all([
             query("SELECT * FROM offer_options WHERE id = $1", [req.params.id]),
-            query("SELECT id, name, slug FROM offers ORDER BY order_index, name"),
+            query("SELECT id, name, slug FROM categories ORDER BY order_index, name"),
         ]);
         if (optionResult.rows.length === 0) {
             req.session.flash = { type: "error", message: "Option introuvable." };
@@ -1468,7 +1468,7 @@ router.get("/options/:id/edit", async (req, res, next) => {
             option: optionResult.rows[0],
             error: null,
             values: optionResult.rows[0],
-            offers: offers.rows,
+            categories: categories.rows,
         });
     } catch (err) {
         next(err);
@@ -1482,7 +1482,7 @@ function parseOptionBody(body) {
     const minValue = Math.max(parseInt(body.min_value, 10) || 0, 0);
     const maxValue = Math.max(parseInt(body.max_value, 10) || 0, minValue);
     return {
-        offer_id: parseInt(body.offer_id, 10) || null,
+        category_id: parseInt(body.category_id, 10) || null,
         name: body.name.trim(),
         description: body.description ? body.description.trim() : "",
         resource_type: resourceType,
@@ -1499,7 +1499,7 @@ function parseOptionBody(body) {
 router.post(
     "/options",
     [
-        body("offer_id").isInt().withMessage("Une offre est requise."),
+        body("category_id").isInt().withMessage("Une catégorie est requise."),
         body("name").trim().notEmpty().withMessage("Le nom est requis."),
         body("price_per_unit").isFloat({ min: 0 }).withMessage("Prix par unité invalide."),
         body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
@@ -1509,7 +1509,7 @@ router.post(
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
-        const loadOffers = async () => (await query("SELECT id, name, slug FROM offers ORDER BY order_index, name")).rows;
+        const loadCategories = async () => (await query("SELECT id, name, slug FROM categories ORDER BY order_index, name")).rows;
 
         if (!errors.isEmpty()) {
             return res.status(400).render("admin/option-form", {
@@ -1518,16 +1518,16 @@ router.post(
                 option: null,
                 error: errors.array()[0].msg,
                 values: req.body,
-                offers: await loadOffers(),
+                categories: await loadCategories(),
             });
         }
 
         const data = parseOptionBody(req.body);
         try {
             await query(
-                `INSERT INTO offer_options (offer_id, name, description, resource_type, min_value, max_value, step_value, price_per_unit, active, order_index)
+                `INSERT INTO offer_options (category_id, name, description, resource_type, min_value, max_value, step_value, price_per_unit, active, order_index)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-                [data.offer_id, data.name, data.description, data.resource_type, data.min_value, data.max_value, data.step_value, data.price_per_unit, data.active, data.order_index]
+                [data.category_id, data.name, data.description, data.resource_type, data.min_value, data.max_value, data.step_value, data.price_per_unit, data.active, data.order_index]
             );
             req.session.flash = { type: "success", message: "Option créée." };
             res.redirect("/admin/options");
@@ -1542,7 +1542,7 @@ router.post(
     "/options/:id",
     [
         param("id").isInt().withMessage("ID invalide."),
-        body("offer_id").isInt().withMessage("Une offre est requise."),
+        body("category_id").isInt().withMessage("Une catégorie est requise."),
         body("name").trim().notEmpty().withMessage("Le nom est requis."),
         body("price_per_unit").isFloat({ min: 0 }).withMessage("Prix par unité invalide."),
         body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
@@ -1553,7 +1553,7 @@ router.post(
     async (req, res, next) => {
         const errors = validationResult(req);
         const id = parseInt(req.params.id, 10);
-        const loadOffers = async () => (await query("SELECT id, name, slug FROM offers ORDER BY order_index, name")).rows;
+        const loadCategories = async () => (await query("SELECT id, name, slug FROM categories ORDER BY order_index, name")).rows;
 
         if (!errors.isEmpty()) {
             return res.status(400).render("admin/option-form", {
@@ -1562,16 +1562,16 @@ router.post(
                 option: { id },
                 error: errors.array()[0].msg,
                 values: req.body,
-                offers: await loadOffers(),
+                categories: await loadCategories(),
             });
         }
 
         const data = parseOptionBody(req.body);
         try {
             await query(
-                `UPDATE offer_options SET offer_id=$1, name=$2, description=$3, resource_type=$4, min_value=$5, max_value=$6, step_value=$7, price_per_unit=$8, active=$9, order_index=$10
+                `UPDATE offer_options SET category_id=$1, name=$2, description=$3, resource_type=$4, min_value=$5, max_value=$6, step_value=$7, price_per_unit=$8, active=$9, order_index=$10
                  WHERE id=$11`,
-                [data.offer_id, data.name, data.description, data.resource_type, data.min_value, data.max_value, data.step_value, data.price_per_unit, data.active, data.order_index, id]
+                [data.category_id, data.name, data.description, data.resource_type, data.min_value, data.max_value, data.step_value, data.price_per_unit, data.active, data.order_index, id]
             );
             req.session.flash = { type: "success", message: "Option mise à jour." };
             res.redirect("/admin/options");
