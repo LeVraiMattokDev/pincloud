@@ -3,9 +3,9 @@ const bcrypt = require("bcryptjs");
 const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
-const { deployServer } = require("../lib/deploy");
+const { buildDeploymentInvoice, fulfillPendingDeployment } = require("../lib/deploy");
 const { getContentValue } = require("../lib/content");
-const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid } = require("../lib/billing");
+const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid, createInvoice, cancelInvoice } = require("../lib/billing");
 const { generateInvoicePdf } = require("../lib/pdf");
 const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
@@ -170,7 +170,7 @@ router.post(
     }
 );
 
-// POST /deploy
+// POST /deploy : crée la facture + session Stripe, le serveur n'est créé qu'après paiement
 router.post(
     "/deploy",
     [
@@ -223,8 +223,9 @@ router.post(
             }
             const location = locationResult.rows[0];
 
-            if (promo_code && promo_code.trim()) {
-                const promo = await getActivePromoCode(promo_code, offer.slug);
+            const promoCode = promo_code && promo_code.trim() ? promo_code.trim() : null;
+            if (promoCode) {
+                const promo = await getActivePromoCode(promoCode, offer.slug);
                 if (!promo) {
                     req.session.flash = { type: "error", message: "Code promo invalide, expiré ou non applicable à cette offre." };
                     return res.redirect("/configurer");
@@ -241,18 +242,48 @@ router.post(
                 });
             }
 
-            await deployServer({
-                userId: req.session.userId,
-                serverName: server_name,
+            await stripeLib.ensureConfig();
+            if (!stripeLib.isConfigured()) {
+                req.session.flash = { type: "error", message: "Le paiement en ligne n'est pas configuré." };
+                return res.redirect("/configurer");
+            }
+
+            // Calcule le montant exact qui sera payé (remises durée + promo incluses)
+            const pricing = await buildDeploymentInvoice({
                 offer,
-                location,
                 extras,
-                promoCode: promo_code && promo_code.trim() ? promo_code.trim() : null,
-                duration: { months: period.months, discountPercent: parseFloat(period.discount_percent) },
+                months: period.months,
+                durationDiscountPercent: parseFloat(period.discount_percent),
+                promoCode,
             });
 
-            req.session.flash = { type: "success", message: `Serveur "${server_name}" déployé avec succès.` };
-            return res.redirect("/dashboard");
+            // Facture en attente de paiement, avec les données nécessaires au déploiement
+            const invoice = await createInvoice({
+                userId: req.session.userId,
+                amount: pricing.amount,
+                currency: pricing.currency,
+                description: pricing.description,
+                items: pricing.items,
+                dueDays: 14,
+                pendingDeployment: {
+                    offer_slug: offer.slug,
+                    location_id: location.id,
+                    server_name,
+                    months: period.months,
+                    extras,
+                    promo_code: promoCode,
+                },
+            });
+
+            const baseUrl = `${req.protocol}://${req.get("host")}`;
+            const session = await stripeLib.createCheckoutSession({
+                invoice,
+                user: { email: req.session.userEmail, name: req.session.userName },
+                successUrl: `${baseUrl}/deploy/success?invoice_id=${invoice.id}&session_id={CHECKOUT_SESSION_ID}`,
+                cancelUrl: `${baseUrl}/deploy/cancel?invoice_id=${invoice.id}`,
+            });
+
+            return res.redirect(303, session.url);
         } catch (err) {
             console.error("Deploy error", err);
             req.session.flash = { type: "error", message: err.message || "Erreur lors du déploiement." };
@@ -260,6 +291,93 @@ router.post(
         }
     }
 );
+
+// GET /deploy/success : confirmation après paiement Stripe, déclenche le déploiement
+router.get("/deploy/success", async (req, res, next) => {
+    const invoiceId = parseInt(req.query.invoice_id, 10);
+    if (!Number.isInteger(invoiceId)) {
+        req.session.flash = { type: "error", message: "Facture invalide." };
+        return res.redirect("/invoices");
+    }
+
+    try {
+        let invoice = await getInvoiceById(invoiceId);
+        if (!invoice || invoice.user_id !== req.session.userId) {
+            return res.status(404).render("error", {
+                title: "Facture non trouvée",
+                message: "Cette facture n'existe pas ou ne t'appartient pas.",
+                user: res.locals.user,
+            });
+        }
+
+        // Le webhook fait foi en production ; cette vérification couvre son délai.
+        const sessionId = typeof req.query.session_id === "string" ? req.query.session_id : "";
+        await stripeLib.ensureConfig();
+        if (invoice.status === "unpaid" && sessionId && stripeLib.isConfigured()) {
+            try {
+                const session = await stripeLib.retrieveCheckoutSession(sessionId);
+                if (
+                    session.payment_status === "paid" &&
+                    session.metadata &&
+                    String(session.metadata.invoice_id) === String(invoice.id)
+                ) {
+                    const updated = await markInvoicePaid(invoice.id);
+                    if (updated) invoice = updated;
+                }
+            } catch (e) {
+                console.error("Stripe session retrieve error", e);
+            }
+        }
+
+        if (invoice.status === "paid") {
+            if (invoice.server_id) {
+                req.session.flash = { type: "success", message: "Paiement confirmé, ton serveur est déjà déployé." };
+                return res.redirect("/dashboard");
+            }
+            try {
+                await fulfillPendingDeployment(invoice);
+                req.session.flash = { type: "success", message: "Paiement confirmé, ton serveur est en cours de déploiement." };
+                return res.redirect("/dashboard");
+            } catch (deployErr) {
+                console.error("Deploy after payment error", deployErr);
+                req.session.flash = {
+                    type: "error",
+                    message: "Paiement confirmé, mais le déploiement a échoué. Contacte le support avec ta facture.",
+                };
+                return res.redirect(`/invoices/${invoice.id}`);
+            }
+        }
+
+        // Paiement pas encore confirmé : on attend le webhook
+        req.session.flash = {
+            type: "info",
+            message: "Ton paiement est en cours de confirmation. Le serveur sera déployé dès validation.",
+        };
+        return res.redirect(`/invoices/${invoice.id}`);
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /deploy/cancel : annulation du paiement Stripe, la facture est annulée
+router.get("/deploy/cancel", async (req, res, next) => {
+    const invoiceId = parseInt(req.query.invoice_id, 10);
+    if (!Number.isInteger(invoiceId)) {
+        req.session.flash = { type: "error", message: "Facture invalide." };
+        return res.redirect("/configurer");
+    }
+
+    try {
+        const invoice = await getInvoiceById(invoiceId);
+        if (invoice && invoice.user_id === req.session.userId && invoice.status === "unpaid") {
+            await cancelInvoice(invoice.id);
+        }
+        req.session.flash = { type: "info", message: "Paiement annulé. Tu peux recommencer quand tu veux." };
+        return res.redirect("/configurer");
+    } catch (err) {
+        next(err);
+    }
+});
 
 // GET /servers/:id
 router.get(
@@ -825,6 +943,16 @@ router.get(
                     }
                 } catch (e) {
                     console.error("Stripe session retrieve error", e);
+                }
+            }
+
+            // Facture liée à un déploiement en attente : on déploie si pas déjà fait
+            // (idempotent grâce au claim atomique dans fulfillPendingDeployment).
+            if (invoice.status === "paid" && !invoice.server_id && invoice.pending_deployment) {
+                try {
+                    await fulfillPendingDeployment(invoice);
+                } catch (e) {
+                    console.error("Deploy after payment error", e);
                 }
             }
 

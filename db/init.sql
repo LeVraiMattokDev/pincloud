@@ -159,7 +159,10 @@ CREATE TABLE invoices (
     items JSONB NOT NULL DEFAULT '[]'::jsonb,
     due_date DATE NOT NULL,
     paid_at TIMESTAMP,
-    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    -- Données de déploiement en attente (flux "paiement avant déploiement") :
+    -- { offer_slug, location_id, server_name, months, extras, promo_code }
+    pending_deployment JSONB DEFAULT NULL
 );
 
 CREATE INDEX idx_invoices_user ON invoices(user_id);

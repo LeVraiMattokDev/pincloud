@@ -1,6 +1,7 @@
 const express = require("express");
 const stripeLib = require("../lib/stripe");
-const { markInvoicePaid } = require("../lib/billing");
+const { markInvoicePaid, getInvoiceById } = require("../lib/billing");
+const { fulfillPendingDeployment } = require("../lib/deploy");
 
 const router = express.Router();
 
@@ -28,6 +29,15 @@ router.post("/stripe", async (req, res) => {
             if (invoiceId) {
                 await markInvoicePaid(invoiceId);
                 console.log(`[Stripe webhook] Facture ${invoiceId} marquée comme payée (session ${session.id}).`);
+
+                // Déploiement différé : le serveur n'est créé qu'après paiement confirmé.
+                // fulfillPendingDeployment est idempotent (claim atomique) : si la page
+                // /deploy/success a déjà déployé, cet appel ne fait rien.
+                const invoice = await getInvoiceById(invoiceId);
+                if (invoice && invoice.status === "paid" && !invoice.server_id && invoice.pending_deployment) {
+                    await fulfillPendingDeployment(invoice);
+                    console.log(`[Stripe webhook] Serveur déployé pour la facture ${invoiceId}.`);
+                }
             } else {
                 console.warn(`[Stripe webhook] checkout.session.completed sans invoice_id (session ${session.id}).`);
             }
@@ -36,6 +46,7 @@ router.post("/stripe", async (req, res) => {
         return res.status(200).json({ received: true });
     } catch (err) {
         console.error("[Stripe webhook] Erreur de traitement :", err);
+        // 500 : Stripe retentera, ce qui permet de rejouer un déploiement échoué
         return res.status(500).send("Erreur interne du webhook.");
     }
 });
