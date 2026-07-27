@@ -658,6 +658,7 @@ router.get("/offers/new", async (req, res, next) => {
             query("SELECT * FROM categories WHERE active = true ORDER BY order_index, name"),
             query("SELECT * FROM locations WHERE active = true ORDER BY order_index, name"),
         ]);
+        await ptero.ensureConfig();
         res.render("admin/offer-form", {
             title: "Nouvelle offre - Admin",
             active: "offers",
@@ -668,11 +669,107 @@ router.get("/offers/new", async (req, res, next) => {
             locations: locations.rows,
             selected_location_ids: [],
             eggs: [],
+            pteroConfigured: ptero.isConfigured(),
+            ...consumeFetchedEggs(req, null),
         });
     } catch (err) {
         next(err);
     }
 });
+
+// Récupère les eggs disponibles sur le serveur Pterodactyl et les stocke
+// en session pour les afficher sous forme de cases à cocher dans le formulaire.
+async function fetchEggsHandler(req, res, next) {
+    const offerId = req.params.id ? parseInt(req.params.id, 10) : null;
+    const redirectTo = offerId ? `/admin/offers/${offerId}/edit` : "/admin/offers/new";
+    try {
+        await ptero.ensureConfig();
+        if (!ptero.isConfigured()) {
+            req.session.flash = {
+                type: "error",
+                message: "Pterodactyl n'est pas configuré. Renseigne l'URL et la clé API dans les paramètres, ou ajoute les eggs manuellement.",
+            };
+            return res.redirect(redirectTo);
+        }
+
+        if (offerId) {
+            const offerResult = await query("SELECT id FROM offers WHERE id = $1", [offerId]);
+            if (offerResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Offre introuvable." };
+                return res.redirect("/admin/offers");
+            }
+        }
+
+        const nests = await ptero.listNests();
+        if (nests.length === 0) {
+            req.session.flash = { type: "error", message: "Aucun nest trouvé sur le serveur Pterodactyl." };
+            return res.redirect(redirectTo);
+        }
+
+        // Nest demandé en query, sinon nest de l'offre, sinon nest par défaut, sinon premier nest
+        let nestId = parseInt(req.query.nest_id, 10);
+        if (Number.isNaN(nestId) && offerId) {
+            const offerResult = await query("SELECT pterodactyl_nest_id FROM offers WHERE id = $1", [offerId]);
+            nestId = offerResult.rows[0] ? offerResult.rows[0].pterodactyl_nest_id : NaN;
+        }
+        if (Number.isNaN(nestId) || !nests.some((nest) => nest.id === nestId)) {
+            const defaultNestId = ptero.getDefaultNestId();
+            nestId = nests.some((nest) => nest.id === defaultNestId) ? defaultNestId : nests[0].id;
+        }
+
+        const eggs = await ptero.getNestEggsWithDetails(nestId);
+        req.session.fetchedEggs = {
+            offerId,
+            nestId,
+            nests: nests.map((nest) => ({ id: nest.id, name: nest.name })),
+            eggs,
+        };
+        req.session.flash = {
+            type: "success",
+            message: `${eggs.length} egg(s) récupéré(s) depuis le nest #${nestId}. Coche ceux à associer à l'offre puis enregistre.`,
+        };
+        res.redirect(redirectTo);
+    } catch (err) {
+        console.error("Fetch eggs error", err);
+        req.session.flash = { type: "error", message: err.message || "Erreur lors de la récupération des eggs." };
+        res.redirect(redirectTo);
+    }
+}
+
+// GET /admin/offers/fetch-eggs (nouvelle offre)
+router.get("/offers/fetch-eggs", fetchEggsHandler);
+
+// GET /admin/offers/:id/fetch-eggs (offre existante)
+router.get(
+    "/offers/:id/fetch-eggs",
+    [param("id").isInt().withMessage("ID invalide.")],
+    (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/offers");
+        }
+        next();
+    },
+    fetchEggsHandler
+);
+
+// Consomme les eggs récupérés depuis Pterodactyl (stockés en session par fetch-eggs)
+function consumeFetchedEggs(req, offerId) {
+    const fetched = req.session.fetchedEggs;
+    if (!fetched || (fetched.offerId || null) !== (offerId || null)) {
+        return { fetchedEggs: [], fetchedNests: [], fetchedNestId: null };
+    }
+    delete req.session.fetchedEggs;
+    return {
+        fetchedEggs: (fetched.eggs || []).map((egg) => ({
+            ...egg,
+            environment: JSON.stringify(egg.environment || {}, null, 2),
+        })),
+        fetchedNests: fetched.nests || [],
+        fetchedNestId: fetched.nestId || null,
+    };
+}
 
 // GET /admin/offers/:id/edit
 router.get("/offers/:id/edit", async (req, res, next) => {
@@ -686,6 +783,7 @@ router.get("/offers/:id/edit", async (req, res, next) => {
         ]);
         if (offerResult.rows.length === 0) return res.redirect("/admin/offers");
         const offer = offerResult.rows[0];
+        await ptero.ensureConfig();
         res.render("admin/offer-form", {
             title: "Modifier offre - Admin",
             active: "offers",
@@ -705,6 +803,8 @@ router.get("/offers/:id/edit", async (req, res, next) => {
                     ? JSON.stringify(egg.environment, null, 2)
                     : egg.environment || "",
             })),
+            pteroConfigured: ptero.isConfigured(),
+            ...consumeFetchedEggs(req, offer.id),
         });
     } catch (err) {
         next(err);

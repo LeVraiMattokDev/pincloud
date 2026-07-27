@@ -11,6 +11,11 @@
             <%= error %>
         </div>
     <% } %>
+    <% if (typeof flash !== 'undefined' && flash && flash.message) { %>
+        <div class="mb-6 p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+            <%= flash.message %>
+        </div>
+    <% } %>
 
     <form action="<%= offer ? '/admin/offers/' + offer.id : '/admin/offers' %>" method="POST" class="flex flex-col gap-6">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -161,6 +166,42 @@
                         class="bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">+ Ajouter un egg</button>
             </div>
             <p class="font-label-sm text-label-sm text-on-surface-variant mb-6">Le client pourra choisir l'un de ces eggs lors de la création de son serveur. Le champ « Egg ID » ci-dessus reste l'egg par défaut.</p>
+
+            <%
+                const _pteroConfigured = typeof pteroConfigured !== 'undefined' ? pteroConfigured : false;
+                const _fetchedEggs = typeof fetchedEggs !== 'undefined' ? fetchedEggs : [];
+                const _fetchedNests = typeof fetchedNests !== 'undefined' ? fetchedNests : [];
+                const _fetchedNestId = typeof fetchedNestId !== 'undefined' ? fetchedNestId : null;
+                const _fetchEggsUrl = offer ? '/admin/offers/' + offer.id + '/fetch-eggs' : '/admin/offers/fetch-eggs';
+            %>
+            <div class="mb-6 border-border-width-thin border-on-surface bg-surface-container-low p-4 neo-shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-3">
+                    <h4 class="font-label-sm text-label-sm uppercase text-on-surface-variant">Eggs du serveur Pterodactyl</h4>
+                    <% if (_pteroConfigured) { %>
+                        <form action="<%= _fetchEggsUrl %>" method="GET" class="flex flex-wrap items-center gap-3">
+                            <% if (_fetchedNests.length > 0) { %>
+                                <select name="nest_id"
+                                        class="bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                                    <% _fetchedNests.forEach(nest => { %>
+                                        <option value="<%= nest.id %>" <%= _fetchedNestId === nest.id ? 'selected' : '' %>>Nest #<%= nest.id %> — <%= nest.name %></option>
+                                    <% }) %>
+                                </select>
+                            <% } %>
+                            <button type="submit"
+                                    class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Récupérer les eggs Pterodactyl</button>
+                        </form>
+                    <% } %>
+                </div>
+                <% if (!_pteroConfigured) { %>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant">Pterodactyl n'est pas configuré. Renseigne l'URL et la clé API dans <a href="/admin/settings" class="underline font-bold">les paramètres</a>, ou ajoute les eggs manuellement ci-dessous.</p>
+                <% } else if (_fetchedEggs.length > 0) { %>
+                    <div id="fetched-eggs" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3"></div>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant">Coche un egg pour l'associer à l'offre, décoche-le pour le retirer, puis enregistre l'offre.</p>
+                <% } else { %>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant">Clique sur « Récupérer les eggs Pterodactyl » pour lister les eggs disponibles sur le serveur. Attention : les modifications non enregistrées du formulaire seront perdues.</p>
+                <% } %>
+            </div>
+
             <div id="eggs-list" class="flex flex-col gap-6"></div>
         </div>
 
@@ -189,8 +230,10 @@
 <script>
 (function () {
     const initialEggs = <%- JSON.stringify(eggs || []).replace(/</g, '\\u003c') %>;
+    const fetchedEggs = <%- JSON.stringify(_fetchedEggs).replace(/</g, '\\u003c') %>;
     const eggsList = document.getElementById('eggs-list');
     const addBtn = document.getElementById('add-egg');
+    const fetchedContainer = document.getElementById('fetched-eggs');
 
     const inputClass = 'w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all';
     const labelClass = 'block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2';
@@ -207,6 +250,7 @@
         egg = egg || {};
         const row = document.createElement('div');
         row.className = 'border-border-width-thin border-on-surface bg-surface-container-lowest p-4 neo-shadow-sm flex flex-col gap-4';
+        if (egg.egg_id != null && egg.egg_id !== '') row.dataset.eggId = String(egg.egg_id);
         row.innerHTML =
             '<div class="flex items-center justify-between gap-4">' +
                 '<span class="font-label-sm text-label-sm uppercase text-on-surface-variant">Egg</span>' +
@@ -236,13 +280,67 @@
             '</div>';
         row.querySelector('.remove-egg').addEventListener('click', function () {
             row.remove();
+            syncFetchedCheckboxes();
         });
         eggsList.appendChild(row);
+    }
+
+    function findEggRow(eggId) {
+        const rows = eggsList.querySelectorAll('[data-egg-id]');
+        for (const row of rows) {
+            if (row.dataset.eggId === String(eggId)) return row;
+        }
+        return null;
+    }
+
+    // Coche/décoche les cases selon les eggs actuellement associés dans le formulaire
+    function syncFetchedCheckboxes() {
+        if (!fetchedContainer) return;
+        fetchedContainer.querySelectorAll('input[type="checkbox"][data-egg-id]').forEach(function (checkbox) {
+            checkbox.checked = Boolean(findEggRow(checkbox.dataset.eggId));
+        });
     }
 
     initialEggs.forEach(addEgg);
     addBtn.addEventListener('click', function () {
         addEgg();
     });
+
+    // Liste des eggs récupérés depuis Pterodactyl : cocher ajoute l'egg, décocher le retire
+    if (fetchedContainer) {
+        fetchedEggs.forEach(function (egg) {
+            const label = document.createElement('label');
+            label.className = 'flex items-start gap-3 cursor-pointer p-3 border-border-width-thin border-on-surface bg-surface-container-lowest neo-shadow-sm';
+            const details = [
+                egg.docker_image ? 'Image : ' + egg.docker_image : null,
+                egg.description || null,
+            ].filter(Boolean).join(' — ');
+            label.innerHTML =
+                '<input type="checkbox" data-egg-id="' + escapeHtml(egg.egg_id) + '" class="w-6 h-6 mt-1 border-border-width-thin border-on-surface">' +
+                '<span>' +
+                    '<span class="block font-body-md text-body-md font-bold">' + escapeHtml(egg.name) + ' <span class="font-normal text-on-surface-variant">(#' + escapeHtml(egg.egg_id) + ')</span></span>' +
+                    (details ? '<span class="block font-label-sm text-label-sm text-on-surface-variant break-all">' + escapeHtml(details) + '</span>' : '') +
+                '</span>';
+            const checkbox = label.querySelector('input[type="checkbox"]');
+            checkbox.addEventListener('change', function () {
+                if (checkbox.checked) {
+                    if (!findEggRow(egg.egg_id)) {
+                        addEgg({
+                            name: egg.name,
+                            egg_id: egg.egg_id,
+                            docker_image: egg.docker_image,
+                            startup: egg.startup,
+                            environment: egg.environment,
+                        });
+                    }
+                } else {
+                    const row = findEggRow(egg.egg_id);
+                    if (row) row.remove();
+                }
+            });
+            fetchedContainer.appendChild(label);
+        });
+        syncFetchedCheckboxes();
+    }
 })();
 </script>
