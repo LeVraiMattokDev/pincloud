@@ -1,7 +1,10 @@
 <!-- TopNavBar -->
-<nav class="fixed top-0 w-full z-50 bg-background border-b-border-width-thick border-on-surface shadow-[4px_4px_0px_0px_rgba(27,27,27,1)]">
-    <div class="max-w-[1440px] mx-auto flex justify-between items-center px-margin-mobile md:px-margin-desktop py-4">
-        <a href="/" class="text-headline-md font-headline-md font-extrabold text-on-surface uppercase">PinCloud</a>
+<nav class="fixed top-0 w-full z-50 bg-surface-container-lowest border-b-border-width-thick border-on-surface shadow-[4px_4px_0px_0px_rgba(27,27,27,1)]">
+    <div class="max-w-[1440px] mx-auto flex justify-between items-center px-margin-mobile md:px-margin-desktop py-3 md:py-4">
+        <a href="/" class="flex items-center gap-3 group">
+            <img src="/images/logo.png" alt="PinCloud" class="w-10 h-10 md:w-12 md:h-12 object-contain group-hover:scale-105 transition-transform">
+            <span class="text-headline-md font-headline-md font-extrabold text-on-surface uppercase tracking-tight">PinCloud</span>
+        </a>
         
         <div class="hidden md:flex items-center gap-gutter">
             <a class="<%= active === 'home' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/">Accueil</a>
@@ -30,7 +33,9 @@
                 </form>
             <% } else { %>
                 <a href="/login" class="font-label-sm text-label-sm uppercase text-on-surface hover:text-primary transition-colors px-3 py-2">Connexion</a>
-                <a href="/configurer" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Démarrer</a>
+                <a href="/register" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px]">person_add</span> S'enregistrer
+                </a>
             <% } %>
         </div>
 
@@ -65,7 +70,9 @@
             <% } else { %>
                 <a href="/login" class="w-full text-center font-label-sm text-label-sm uppercase text-on-surface border-border-width-thin border-on-surface bg-surface py-3 neo-shadow">Connexion</a>
             <% } %>
-            <a href="/configurer" class="w-full text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow">Démarrer</a>
+            <a href="/register" class="w-full text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow flex items-center justify-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">person_add</span> S'enregistrer
+            </a>
         </div>
     </div>
 </nav>
