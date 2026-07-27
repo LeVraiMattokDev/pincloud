@@ -63,7 +63,7 @@ function handleValidationErrors(view, title, extraData = {}) {
 router.get("/", async (req, res, next) => {
     try {
         const [users, servers, offers, mrr] = await Promise.all([
-            query("SELECT COUNT(*) AS count FROM users WHERE role = 'client' AND active = true"),
+            query("SELECT COUNT(DISTINCT user_id) AS count FROM servers"),
             query("SELECT COUNT(*) AS count FROM servers"),
             query("SELECT COUNT(*) AS count FROM offers WHERE active = true"),
             query("SELECT COALESCE(SUM(price), 0) AS total FROM offers o JOIN servers s ON o.slug = s.offer_slug"),

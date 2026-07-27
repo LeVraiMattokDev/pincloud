@@ -18,7 +18,10 @@
 
     <!-- Mobile Header -->
     <div class="md:hidden fixed top-0 w-full z-50 bg-surface-container border-b-border-width-thick border-on-surface p-4 flex justify-between items-center">
-        <a href="/" class="text-headline-md font-headline-md font-black text-primary uppercase">PinCloud</a>
+        <div class="flex items-center gap-3">
+            <img src="/images/logo.png" alt="PinCloud" class="w-8 h-8 object-contain">
+            <a href="/" class="text-headline-md font-headline-md font-black text-primary uppercase">PinCloud</a>
+        </div>
         <button id="mobile-menu-btn" class="text-on-surface p-1" aria-label="Ouvrir le menu">
             <span id="menu-icon" class="material-symbols-outlined text-[32px]">menu</span>
         </button>
@@ -77,8 +80,11 @@
 
     <!-- SideNavBar -->
     <nav class="hidden md:flex bg-surface-container h-screen w-64 fixed left-0 top-0 border-r-border-width-thick border-on-surface flex-col p-4 gap-4 z-40">
-        <div class="mb-4">
+        <div class="mb-4 flex items-center gap-3">
+            <img src="/images/logo.png" alt="PinCloud" class="w-10 h-10 object-contain">
             <a href="/" class="text-headline-md font-headline-md font-black text-primary uppercase">PinCloud</a>
+        </div>
+        <div class="mb-4">
             <div class="mt-4 border-border-width-thin border-on-surface p-3 bg-surface-container-lowest flex items-center gap-3 neo-shadow">
                 <div class="w-10 h-10 border-border-width-thin border-on-surface rounded-full bg-inverse-surface flex items-center justify-center text-on-primary font-label-sm text-label-sm"><%= user.name.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase() %></div>
                 <div>
