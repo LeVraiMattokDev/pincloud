@@ -47,7 +47,7 @@
         <div class="flex flex-col gap-4 mb-8">
             <% messages.forEach(message => { %>
                 <% const isStaff = message.user_role === 'admin' || message.user_role === 'staff'; %>
-                <div class="brutal-border brutal-shadow p-5 <%= isStaff ? 'bg-primary-container' : 'bg-surface' %>">
+                <div class="brutal-border brutal-shadow p-5 <%= isStaff ? 'bg-primary-fixed' : 'bg-surface' %>">
                     <div class="flex justify-between items-center mb-3 border-b-2 border-dashed border-outline-variant pb-2">
                         <span class="font-label-sm text-label-sm uppercase font-bold">
                             <%= isStaff ? message.user_name + ' (Support)' : message.user_name %>
