@@ -1475,19 +1475,21 @@ router.get("/options/:id/edit", async (req, res, next) => {
     }
 });
 
-const OPTION_RESOURCE_TYPES = ["ram", "storage", "cpu", "backup", "addon"];
+const OPTION_RESOURCE_TYPES = ["ram", "storage", "cpu", "backup"];
 
 function parseOptionBody(body) {
-    const resourceType = OPTION_RESOURCE_TYPES.includes(body.resource_type) ? body.resource_type : "addon";
+    const resourceType = OPTION_RESOURCE_TYPES.includes(body.resource_type) ? body.resource_type : "ram";
+    const minValue = Math.max(parseInt(body.min_value, 10) || 0, 0);
+    const maxValue = Math.max(parseInt(body.max_value, 10) || 0, minValue);
     return {
         offer_id: parseInt(body.offer_id, 10) || null,
         name: body.name.trim(),
         description: body.description ? body.description.trim() : "",
-        price: Math.max(parseFloat(body.price) || 0, 0),
-        // Colonne historique conservée pour compatibilité
-        type: resourceType === "backup" ? "backup" : "addon",
         resource_type: resourceType,
-        resource_value: Math.max(parseInt(body.resource_value, 10) || 0, 0),
+        min_value: minValue,
+        max_value: maxValue,
+        step_value: Math.max(parseInt(body.step_value, 10) || 1, 1),
+        price_per_unit: Math.max(parseFloat(body.price_per_unit) || 0, 0),
         order_index: parseInt(body.order_index, 10) || 0,
         active: !!body.active,
     };
@@ -1499,9 +1501,11 @@ router.post(
     [
         body("offer_id").isInt().withMessage("Une offre est requise."),
         body("name").trim().notEmpty().withMessage("Le nom est requis."),
-        body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+        body("price_per_unit").isFloat({ min: 0 }).withMessage("Prix par unité invalide."),
         body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
-        body("resource_value").isInt({ min: 0 }).withMessage("Valeur de ressource invalide."),
+        body("min_value").isInt({ min: 0 }).withMessage("Valeur minimale invalide."),
+        body("max_value").isInt({ min: 0 }).withMessage("Valeur maximale invalide."),
+        body("step_value").isInt({ min: 1 }).withMessage("Pas invalide."),
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -1521,9 +1525,9 @@ router.post(
         const data = parseOptionBody(req.body);
         try {
             await query(
-                `INSERT INTO offer_options (offer_id, name, description, price, type, resource_type, resource_value, active, order_index)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-                [data.offer_id, data.name, data.description, data.price, data.type, data.resource_type, data.resource_value, data.active, data.order_index]
+                `INSERT INTO offer_options (offer_id, name, description, resource_type, min_value, max_value, step_value, price_per_unit, active, order_index)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                [data.offer_id, data.name, data.description, data.resource_type, data.min_value, data.max_value, data.step_value, data.price_per_unit, data.active, data.order_index]
             );
             req.session.flash = { type: "success", message: "Option créée." };
             res.redirect("/admin/options");
@@ -1540,9 +1544,11 @@ router.post(
         param("id").isInt().withMessage("ID invalide."),
         body("offer_id").isInt().withMessage("Une offre est requise."),
         body("name").trim().notEmpty().withMessage("Le nom est requis."),
-        body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+        body("price_per_unit").isFloat({ min: 0 }).withMessage("Prix par unité invalide."),
         body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
-        body("resource_value").isInt({ min: 0 }).withMessage("Valeur de ressource invalide."),
+        body("min_value").isInt({ min: 0 }).withMessage("Valeur minimale invalide."),
+        body("max_value").isInt({ min: 0 }).withMessage("Valeur maximale invalide."),
+        body("step_value").isInt({ min: 1 }).withMessage("Pas invalide."),
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -1563,9 +1569,9 @@ router.post(
         const data = parseOptionBody(req.body);
         try {
             await query(
-                `UPDATE offer_options SET offer_id=$1, name=$2, description=$3, price=$4, type=$5, resource_type=$6, resource_value=$7, active=$8, order_index=$9
-                 WHERE id=$10`,
-                [data.offer_id, data.name, data.description, data.price, data.type, data.resource_type, data.resource_value, data.active, data.order_index, id]
+                `UPDATE offer_options SET offer_id=$1, name=$2, description=$3, resource_type=$4, min_value=$5, max_value=$6, step_value=$7, price_per_unit=$8, active=$9, order_index=$10
+                 WHERE id=$11`,
+                [data.offer_id, data.name, data.description, data.resource_type, data.min_value, data.max_value, data.step_value, data.price_per_unit, data.active, data.order_index, id]
             );
             req.session.flash = { type: "success", message: "Option mise à jour." };
             res.redirect("/admin/options");

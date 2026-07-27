@@ -25,6 +25,28 @@
         });
     }
 
+    // Libellé d'unité d'un slider d'option (RAM/stockage en Go)
+    function optionUnitLabel(type, v) {
+        switch (type) {
+            case "ram": return "Go RAM";
+            case "storage": return "Go stockage";
+            case "cpu": return "% CPU";
+            case "backup": return v > 1 ? "backups" : "backup";
+            default: return v > 1 ? "unités" : "unité";
+        }
+    }
+
+    // Met à jour la valeur et le prix affichés d'un slider d'option
+    function updateSliderDisplay(slider) {
+        const value = parseInt(slider.value, 10) || 0;
+        const pricePerUnit = parseFloat(slider.dataset.pricePerUnit || "0");
+        const price = Math.round(value * pricePerUnit * 100) / 100;
+        const valueEl = document.getElementById("option-value-" + slider.dataset.optionId);
+        const priceEl = document.getElementById("option-price-" + slider.dataset.optionId);
+        if (valueEl) valueEl.textContent = "+" + value + " " + optionUnitLabel(slider.dataset.resourceType, value);
+        if (priceEl) priceEl.textContent = price.toFixed(2) + " CHF/mois";
+    }
+
     // Plan selection on config page
     const planRadios = document.querySelectorAll("input[name='offer_slug']");
 
@@ -56,14 +78,18 @@
             }
         }
 
-        // Options supplémentaires : n'afficher que celles de l'offre sélectionnée
+        // Options supplémentaires (sliders) : n'afficher que celles de l'offre
+        // sélectionnée ; les sliders masqués sont remis à leur minimum.
         document.querySelectorAll(".offer-option").forEach(function (option) {
-            const input = option.querySelector("input[name='option_ids']");
+            const slider = option.querySelector("[data-extra-slider]");
             if (option.dataset.offerSlug === offerSlug) {
                 option.classList.remove("hidden");
             } else {
                 option.classList.add("hidden");
-                if (input) input.checked = false;
+                if (slider) {
+                    slider.value = slider.min;
+                    updateSliderDisplay(slider);
+                }
             }
         });
     }
@@ -117,6 +143,18 @@
         updateSummary();
     }
 
+    // Sliders d'options : valeur et prix mis à jour en temps réel
+    const optionSliders = document.querySelectorAll("[data-extra-slider]");
+    if (optionSliders.length > 0) {
+        optionSliders.forEach(function (slider) {
+            slider.addEventListener("input", function () {
+                updateSliderDisplay(slider);
+                updateSummary();
+            });
+            updateSliderDisplay(slider);
+        });
+    }
+
     function updateSummary() {
         const plan = document.querySelector(".selected-plan");
         if (!plan) return;
@@ -132,6 +170,22 @@
             const name = el.dataset.name || "";
             extrasTotal += price;
             extrasList.push(name + " (" + (price > 0 ? "+" : "") + price.toFixed(2) + " CHF)");
+        });
+
+        // Sliders d'options visibles : prix = valeur × prix par unité
+        document.querySelectorAll("[data-extra-slider]").forEach(function (el) {
+            const wrapper = el.closest(".offer-option");
+            if (wrapper && wrapper.classList.contains("hidden")) return;
+            const value = parseInt(el.value, 10) || 0;
+            if (value <= 0) return;
+            const price = Math.round(value * parseFloat(el.dataset.pricePerUnit || "0") * 100) / 100;
+            if (price <= 0) return;
+            const name = el.dataset.name || "";
+            extrasTotal += price;
+            extrasList.push(
+                name + " +" + value + " " + optionUnitLabel(el.dataset.resourceType, value) +
+                " (+" + price.toFixed(2) + " CHF)"
+            );
         });
 
         const locationEl = document.querySelector("input[name='location_id']:checked");

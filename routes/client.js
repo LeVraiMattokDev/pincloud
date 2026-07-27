@@ -14,6 +14,17 @@ const router = express.Router();
 // requireAuth limité aux préfixes privés pour ne pas intercepter les 404 publiques
 router.use(["/dashboard", "/profile", "/deploy", "/servers", "/invoices"], requireAuth);
 
+// Libellé d'unité d'une option-slider (les sliders RAM/stockage sont en Go)
+function optionUnitLabel(resourceType, value) {
+    switch (resourceType) {
+        case "ram": return "Go RAM";
+        case "storage": return "Go stockage";
+        case "cpu": return "% CPU";
+        case "backup": return value > 1 ? "backups" : "backup";
+        default: return "unité" + (value > 1 ? "s" : "");
+    }
+}
+
 // GET /dashboard
 router.get("/dashboard", async (req, res, next) => {
     try {
@@ -262,25 +273,41 @@ router.post(
                 });
             }
 
-            // Options supplémentaires de l'offre : seules les options actives de cette
-            // offre sont retenues, et le prix vient de la base (jamais du client).
-            const optionIds = [].concat(req.body.option_ids || [])
-                .map((v) => parseInt(v, 10))
-                .filter((v) => Number.isInteger(v) && v > 0);
-            if (optionIds.length > 0) {
-                const optionsResult = await query(
-                    "SELECT * FROM offer_options WHERE offer_id = $1 AND active = true AND id = ANY($2::int[]) ORDER BY order_index, id",
-                    [offer.id, optionIds]
-                );
-                for (const opt of optionsResult.rows) {
-                    extras.push({
-                        type: opt.type || "addon",
-                        name: opt.name,
-                        price: parseFloat(opt.price) || 0,
-                        resource_type: opt.resource_type || "addon",
-                        resource_value: parseInt(opt.resource_value, 10) || 0,
-                    });
+            // Options supplémentaires de l'offre (sliders) : chaque option active de
+            // l'offre peut recevoir une valeur via le champ option_<id>. La valeur est
+            // validée (min/max/step) et le prix recalculé depuis la base (jamais du client).
+            const optionsResult = await query(
+                "SELECT * FROM offer_options WHERE offer_id = $1 AND active = true ORDER BY order_index, id",
+                [offer.id]
+            );
+            for (const opt of optionsResult.rows) {
+                const raw = req.body["option_" + opt.id];
+                if (raw === undefined || raw === null || raw === "") continue;
+
+                const value = parseInt(raw, 10);
+                const min = parseInt(opt.min_value, 10) || 0;
+                const max = parseInt(opt.max_value, 10) || 0;
+                const step = parseInt(opt.step_value, 10) || 1;
+                if (
+                    !Number.isInteger(value) ||
+                    value < min ||
+                    value > max ||
+                    (value - min) % step !== 0
+                ) {
+                    req.session.flash = { type: "error", message: `Valeur invalide pour l'option "${opt.name}".` };
+                    return res.redirect("/configurer");
                 }
+                if (value === 0) continue;
+
+                const pricePerUnit = parseFloat(opt.price_per_unit) || 0;
+                const price = Math.round(value * pricePerUnit * 100) / 100;
+                extras.push({
+                    type: opt.type || "addon",
+                    name: `${opt.name} (+${value} ${optionUnitLabel(opt.resource_type, value)})`,
+                    price,
+                    resource_type: opt.resource_type || "addon",
+                    value,
+                });
             }
 
             // Ressources supplémentaires (RAM, stockage, CPU, backups) ajoutées

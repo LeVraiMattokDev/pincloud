@@ -128,8 +128,11 @@ CREATE TABLE offer_options (
     description TEXT,
     price DECIMAL(10,2) NOT NULL DEFAULT 0,
     type VARCHAR(20) NOT NULL DEFAULT 'addon',
-    resource_type VARCHAR(20) NOT NULL DEFAULT 'addon',
-    resource_value INTEGER NOT NULL DEFAULT 0,
+    resource_type VARCHAR(20) NOT NULL DEFAULT 'ram',
+    min_value INTEGER NOT NULL DEFAULT 0,
+    max_value INTEGER NOT NULL DEFAULT 0,
+    step_value INTEGER NOT NULL DEFAULT 1,
+    price_per_unit DECIMAL(10,2) NOT NULL DEFAULT 0,
     active BOOLEAN NOT NULL DEFAULT true,
     order_index INTEGER NOT NULL DEFAULT 0
 );
