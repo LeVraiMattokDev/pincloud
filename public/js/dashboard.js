@@ -5,6 +5,7 @@
 (function () {
     "use strict";
 
+    try {
     const csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
 
     // ---------- Helpers DOM ----------
@@ -139,14 +140,20 @@
     tabLinks.forEach(function (link) {
         link.addEventListener("click", function (event) {
             event.preventDefault();
-            switchTab(link.dataset.tab);
-            // Referme le menu mobile si ouvert
-            const mobileMenu = document.getElementById("mobile-menu");
-            if (mobileMenu && mobileMenu.classList.contains("open-menu")) {
-                mobileMenu.classList.remove("open-menu");
-                mobileMenu.classList.add("hidden-menu");
-                const menuIcon = document.getElementById("menu-icon");
-                if (menuIcon) menuIcon.textContent = "menu";
+            try {
+                switchTab(link.dataset.tab);
+                // Referme le menu mobile si ouvert
+                const mobileMenu = document.getElementById("mobile-menu");
+                if (mobileMenu && mobileMenu.classList.contains("open-menu")) {
+                    mobileMenu.classList.remove("open-menu");
+                    mobileMenu.classList.add("hidden-menu");
+                    const menuIcon = document.getElementById("menu-icon");
+                    if (menuIcon) menuIcon.textContent = "menu";
+                }
+            } catch (err) {
+                console.error("Tab switch error:", err);
+                // Fallback: navigate to the link's href
+                window.location.href = link.href;
             }
         });
     });
@@ -770,5 +777,8 @@
 
         box.appendChild(form);
         profileContainer.appendChild(box);
+    }
+    } catch (err) {
+        console.error("Dashboard JS error:", err);
     }
 })();

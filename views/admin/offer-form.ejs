@@ -17,7 +17,7 @@
         </div>
     <% } %>
 
-    <form action="<%= offer ? '/admin/offers/' + offer.id : '/admin/offers' %>" method="POST" class="flex flex-col gap-6">
+    <form action="<%= offer ? '/admin/offers/' + offer.id : '/admin/offers' %>" method="POST" class="flex flex-col gap-6" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
