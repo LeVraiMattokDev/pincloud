@@ -1475,7 +1475,7 @@ router.get("/options/:id/edit", async (req, res, next) => {
     }
 });
 
-const OPTION_RESOURCE_TYPES = ["ram", "storage", "cpu", "backup"];
+const OPTION_RESOURCE_TYPES = ["ram", "storage", "cpu", "backup", "database"];
 
 function parseOptionBody(body) {
     const resourceType = OPTION_RESOURCE_TYPES.includes(body.resource_type) ? body.resource_type : "ram";

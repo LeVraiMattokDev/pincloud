@@ -2,7 +2,7 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
     <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= option ? 'Modifier l\'option' : 'Nouvelle option' %></h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis une ressource supplémentaire (RAM, stockage, CPU, backup) proposée sous forme de slider et facturée par unité.</p>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis une ressource supplémentaire (RAM, stockage, CPU, backup, base de données) proposée sous forme de slider et facturée par unité.</p>
 </header>
 
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
@@ -38,7 +38,8 @@
                     <option value="ram" <%= values.resource_type === 'ram' ? 'selected' : '' %>>RAM (Go)</option>
                     <option value="storage" <%= values.resource_type === 'storage' ? 'selected' : '' %>>Stockage (Go)</option>
                     <option value="cpu" <%= values.resource_type === 'cpu' ? 'selected' : '' %>>CPU (%)</option>
-                    <option value="backup" <%= values.resource_type === 'backup' ? 'selected' : '' %>>Backup (nombre)</option>
+                    <option value="backup" <%= values.resource_type === 'backup' ? 'selected' : '' %>>Slots de backup (nombre)</option>
+                    <option value="database" <%= values.resource_type === 'database' ? 'selected' : '' %>>Slots de base de données (nombre)</option>
                 </select>
             </div>
             <div>
@@ -91,7 +92,7 @@
     (function () {
         const select = document.getElementById("resource_type");
         if (!select) return;
-        const units = { ram: "(Go)", storage: "(Go)", cpu: "(%)", backup: "(nombre)" };
+        const units = { ram: "(Go)", storage: "(Go)", cpu: "(%)", backup: "(nombre)", database: "(nombre)" };
         const update = () => {
             document.querySelectorAll("#resource-unit, .resource-unit").forEach((el) => {
                 el.textContent = units[select.value] || "";

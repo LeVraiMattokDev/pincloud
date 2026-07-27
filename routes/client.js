@@ -20,7 +20,8 @@ function optionUnitLabel(resourceType, value) {
         case "ram": return "Go RAM";
         case "storage": return "Go stockage";
         case "cpu": return "% CPU";
-        case "backup": return value > 1 ? "backups" : "backup";
+        case "backup": return value > 1 ? "slots de backup" : "slot de backup";
+        case "database": return value > 1 ? "slots de base de données" : "slot de base de données";
         default: return "unité" + (value > 1 ? "s" : "");
     }
 }
@@ -264,14 +265,6 @@ router.post(
             }
 
             const extras = [];
-            if (req.body.backup) {
-                const backupPrice = parseFloat(await getContentValue("configurer.extras.backups.price", "5")) || 5;
-                extras.push({
-                    type: "backup",
-                    name: await getContentValue("configurer.extras.backups.label", "Sauvegardes automatiques"),
-                    price: backupPrice,
-                });
-            }
 
             // Options supplémentaires de la catégorie de l'offre (sliders) : chaque
             // option active de la catégorie peut recevoir une valeur via le champ
