@@ -1,0 +1,69 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Tickets</h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Demandes de support des clients.</p>
+</header>
+
+<% if (flash && flash.message) { %>
+    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+        <%= flash.message %>
+    </div>
+<% } %>
+
+<%
+    const statusLabels = { open: 'Ouvert', in_progress: 'En cours', resolved: 'Résolu', closed: 'Fermé' };
+    const statusClasses = {
+        open: 'bg-error-container text-on-error-container',
+        in_progress: 'bg-primary-fixed text-on-primary-fixed',
+        resolved: 'bg-secondary-container text-on-secondary-container',
+        closed: 'bg-surface-variant text-on-surface',
+    };
+    const priorityLabels = { low: 'Basse', normal: 'Normale', high: 'Haute', urgent: 'Urgente' };
+%>
+
+<% if (tickets.length === 0) { %>
+    <div class="bg-surface-container-lowest border-border-width-thick border-on-surface neo-shadow p-8 text-center">
+        <h3 class="font-headline-md text-headline-md uppercase mb-4">Aucun ticket</h3>
+        <p class="font-body-md text-body-md text-on-surface-variant">Aucune demande de support pour le moment.</p>
+    </div>
+<% } else { %>
+    <div class="bg-surface-container-lowest border-border-width-thick border-on-surface overflow-x-auto neo-shadow">
+        <table class="w-full text-left whitespace-nowrap">
+            <thead>
+                <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
+                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">#</th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Client</th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Sujet</th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Priorité</th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Assigné à</th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Mis à jour</th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Action</th>
+                </tr>
+            </thead>
+            <tbody class="font-body-md text-body-md">
+                <% tickets.forEach(ticket => { %>
+                    <tr class="border-b-border-width-thin border-on-surface hover:bg-primary hover:text-on-primary transition-colors group">
+                        <td class="p-4 font-bold">#<%= ticket.id %></td>
+                        <td class="p-4"><%= ticket.user_name %><br><span class="font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary"><%= ticket.user_email %></span></td>
+                        <td class="p-4"><%= ticket.subject %> <span class="font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary">(<%= ticket.message_count %> msg)</span></td>
+                        <td class="p-4 uppercase font-label-sm text-label-sm"><%= priorityLabels[ticket.priority] || ticket.priority %></td>
+                        <td class="p-4">
+                            <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase <%= statusClasses[ticket.status] || '' %>">
+                                <%= statusLabels[ticket.status] || ticket.status %>
+                            </span>
+                        </td>
+                        <td class="p-4 hidden md:table-cell"><%= ticket.assigned_to_name || '—' %></td>
+                        <td class="p-4 hidden md:table-cell"><%= new Date(ticket.updated_at).toLocaleDateString('fr-CH') %></td>
+                        <td class="p-4 text-right">
+                            <a href="/admin/tickets/<%= ticket.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
+                                Voir
+                            </a>
+                        </td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+<% } %>

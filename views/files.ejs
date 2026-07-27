@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('partials/head') %>
+    <style>
+        .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
+        .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
+        .brutal-border { border: 2px solid #1b1b1b; }
+        .brutal-border-thick { border: 4px solid #1b1b1b; }
+        .brutal-button-hover:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0px 0px #1b1b1b; }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('partials/nav', { active: 'dashboard' }) %>
+
+    <main class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+            <div>
+                <a href="/servers/<%= server.id %>" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au serveur</a>
+                <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight mt-2"><%= server.name %></h1>
+                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gestionnaire de fichiers Pterodactyl.</p>
+            </div>
+            <a href="<%= panelUrl %>" target="_blank" rel="noopener" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                <span class="material-symbols-outlined">open_in_new</span> Ouvrir Pterodactyl
+            </a>
+        </header>
+
+        <% if (flash && flash.message) { %>
+            <div class="mb-6 p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+                <%= flash.message %>
+            </div>
+        <% } %>
+
+        <% if (filesError) { %>
+            <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
+                Erreur fichiers : <%= filesError %>
+            </div>
+        <% } %>
+
+        <% if (editFile) { %>
+            <div class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Éditer <%= editFile %></h2>
+                <form action="/servers/<%= server.id %>/files/save" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="file_path" value="<%= editFile %>">
+                    <input type="hidden" name="dir" value="<%= directory %>">
+                    <textarea name="content" rows="20" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-4 font-mono text-sm focus:outline-none focus:border-primary mb-4"><%= fileContent %></textarea>
+                    <div class="flex gap-4">
+                        <a href="/servers/<%= server.id %>/files?dir=<%= encodeURIComponent(directory) %>" class="flex-1 md:flex-none text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
+                        <button type="submit" class="flex-1 md:flex-none bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center justify-center gap-2">
+                            <span class="material-symbols-outlined">save</span> Sauvegarder
+                        </button>
+                    </div>
+                </form>
+            </div>
+        <% } else { %>
+            <div class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 border-b-2 border-on-surface pb-4">
+                    <h2 class="font-headline-md text-headline-md uppercase">Dossier : <%= directory %></h2>
+                    <div class="flex flex-wrap gap-2">
+                        <form action="/servers/<%= server.id %>/files/mkdir" method="POST" class="flex gap-2">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="dir" value="<%= directory %>">
+                            <input type="text" name="name" placeholder="Nouveau dossier" class="bg-surface-container-lowest border-border-width-thin border-on-surface px-3 py-2 font-body-md text-body-md focus:outline-none focus:border-primary">
+                            <button type="submit" class="bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover transition-all">Créer</button>
+                        </form>
+                        <form action="/servers/<%= server.id %>/files/pull" method="POST" class="flex gap-2">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="dir" value="<%= directory %>">
+                            <input type="url" name="url" placeholder="https://..." class="bg-surface-container-lowest border-border-width-thin border-on-surface px-3 py-2 font-body-md text-body-md focus:outline-none focus:border-primary w-40">
+                            <input type="text" name="file_name" placeholder="nom.ext" class="bg-surface-container-lowest border-border-width-thin border-on-surface px-3 py-2 font-body-md text-body-md focus:outline-none focus:border-primary w-32">
+                            <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover transition-all">Télécharger</button>
+                        </form>
+                    </div>
+                </div>
+
+                <% if (directory !== '/') { %>
+                    <div class="mb-4">
+                        <% const parent = directory.split('/').slice(0, -1).join('/') || '/'; %>
+                        <a href="/servers/<%= server.id %>/files?dir=<%= encodeURIComponent(parent) %>" class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">
+                            <span class="material-symbols-outlined">arrow_upward</span> Dossier parent
+                        </a>
+                    </div>
+                <% } %>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="border-b-border-width-thick border-on-surface bg-surface-container font-label-sm text-label-sm uppercase">
+                                <th class="p-3">Nom</th>
+                                <th class="p-3">Taille</th>
+                                <th class="p-3">Modifié</th>
+                                <th class="p-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="font-body-md text-body-md">
+                            <% files.forEach(file => { %>
+                                <tr class="border-b border-on-surface hover:bg-surface-variant transition-colors">
+                                    <td class="p-3">
+                                        <% if (file.is_file) { %>
+                                            <div class="flex items-center gap-2">
+                                                <span class="material-symbols-outlined text-primary">description</span>
+                                                <%= file.name %>
+                                            </div>
+                                        <% } else { %>
+                                            <a href="/servers/<%= server.id %>/files?dir=<%= encodeURIComponent(directory === '/' ? '/' + file.name : directory + '/' + file.name) %>" class="flex items-center gap-2 text-primary font-bold hover:underline">
+                                                <span class="material-symbols-outlined">folder</span>
+                                                <%= file.name %>
+                                            </a>
+                                        <% } %>
+                                    </td>
+                                    <td class="p-3"><%= file.is_file ? (file.size ? file.size + ' B' : '—') : '—' %></td>
+                                    <td class="p-3"><%= file.modified_at ? new Date(file.modified_at).toLocaleString('fr-CH') : '—' %></td>
+                                    <td class="p-3 text-right">
+                                        <div class="flex justify-end gap-2">
+                                            <% if (file.is_file) { %>
+                                                <a href="/servers/<%= server.id %>/files/edit?file=<%= encodeURIComponent(directory === '/' ? file.name : directory + '/' + file.name) %>&dir=<%= encodeURIComponent(directory) %>" class="bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-3 py-2 border-border-width-thin border-on-surface neo-shadow-sm hover:bg-primary hover:text-on-primary transition-colors">
+                                                    Éditer
+                                                </a>
+                                            <% } %>
+                                            <form action="/servers/<%= server.id %>/files/delete" method="POST" class="inline" onsubmit="return confirm('Supprimer <%= file.name %> ?');">
+                                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                <input type="hidden" name="dir" value="<%= directory %>">
+                                                <input type="hidden" name="file" value="<%= file.name %>">
+                                                <button type="submit" class="bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-3 py-2 border-border-width-thin border-error neo-shadow-sm hover:bg-error hover:text-on-error transition-colors">Supprimer</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+
+                <% if (files.length === 0 && !filesError) { %>
+                    <div class="text-center py-12 text-on-surface-variant font-body-md text-body-md">
+                        Ce dossier est vide.
+                    </div>
+                <% } %>
+            </div>
+        <% } %>
+    </main>
+
+    <%- include('partials/footer', { content: {} }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('partials/head') %>
+</head>
+<body class="font-body-md text-body-md antialiased pt-[72px] md:pt-[88px] selection:bg-secondary-container selection:text-on-secondary-container">
+
+    <%- include('partials/nav', { active: 'home' }) %>
+
+    <!-- Hero Section -->
+    <header class="relative w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-16 md:py-32 grid md:grid-cols-2 gap-gutter items-center">
+        <div class="flex flex-col gap-6 z-10">
+            <div class="inline-flex items-center gap-2 border-border-width-thin border-on-surface px-4 py-2 bg-secondary-container text-on-secondary-container w-fit font-label-sm text-label-sm uppercase">
+                <span class="material-symbols-outlined text-[18px]">verified</span>
+                <%= content['home.hero.badge'] %>
+            </div>
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase">
+                <%- content['home.hero.title'] %>
+            </h1>
+            <p class="font-body-lg text-body-lg text-on-surface-variant max-w-md">
+                <%= content['home.hero.description'] %>
+            </p>
+            <div class="flex flex-col sm:flex-row gap-4 mt-4">
+                <a href="/configurer" class="text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= content['home.hero.primary_cta'] %></a>
+                <a href="#features" class="text-center bg-surface-container-lowest text-on-surface font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= content['home.hero.secondary_cta'] %></a>
+            </div>
+        </div>
+        <div class="relative h-[320px] md:h-[500px] border-border-width-thick border-on-surface neo-shadow-lg bg-surface-container-highest overflow-hidden">
+            <img class="object-cover w-full h-full grayscale contrast-125" src="https://images.unsplash.com/photo-1558494949-ef526b0042a0?auto=format&fit=crop&w=1200&q=80" alt="Infrastructure serveur en Suisse"/>
+            <div class="absolute top-4 right-4 bg-secondary-container border-border-width-thin border-on-surface p-2 font-label-sm text-label-sm uppercase neo-shadow">Ping : 12 ms</div>
+            <div class="absolute bottom-4 left-4 bg-primary text-on-primary border-border-width-thin border-on-surface p-2 font-label-sm text-label-sm uppercase neo-shadow">Uptime : 99,99 %</div>
+        </div>
+    </header>
+
+    <!-- Features Section -->
+    <section id="features" class="bg-surface-container border-y-border-width-thick border-on-surface py-16 md:py-24">
+        <div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop">
+            <div class="flex flex-col items-center mb-12 md:mb-16 text-center">
+                <h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4"><%= content['home.features.title'] %></h2>
+                <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl"><%= content['home.features.description'] %></p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter">
+                <% for (let i = 1; i <= 4; i++) { %>
+                    <div class="bg-surface-container-lowest border-border-width-thin border-on-surface p-6 neo-shadow neo-hover transition-all">
+                        <span class="material-symbols-outlined text-[40px] text-primary mb-4"><%= content['home.features.' + i + '.icon'] %></span>
+                        <h3 class="font-headline-md text-headline-md uppercase mb-2"><%= content['home.features.' + i + '.title'] %></h3>
+                        <p class="font-body-md text-body-md text-on-surface-variant"><%= content['home.features.' + i + '.description'] %></p>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section class="py-16 md:py-24">
+        <div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop">
+            <div class="flex flex-col items-center mb-12 md:mb-16 text-center">
+                <h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4"><%= content['home.pricing.title'] %></h2>
+                <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl"><%= content['home.pricing.description'] %></p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <% offers.forEach((offer, index) => { %>
+                    <div class="<%= offer.featured ? 'bg-primary border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg md:-translate-y-4 flex flex-col h-full' : 'bg-surface-container-lowest border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow flex flex-col h-full hover:-translate-y-1 md:hover:-translate-y-2 transition-transform duration-300' %>">
+                        <div class="flex justify-between items-start mb-2">
+                            <div class="font-label-sm text-label-sm uppercase <%= offer.featured ? 'text-on-primary' : 'text-on-surface-variant' %>"><%= offer.category_name %></div>
+                            <% if (offer.featured) { %>
+                                <div class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-2 py-1 border-border-width-thin border-on-surface">Le plus populaire</div>
+                            <% } %>
+                        </div>
+                        <h3 class="font-headline-md text-headline-md <%= offer.featured ? 'text-on-primary' : 'text-on-surface' %> uppercase mb-4"><%= offer.name %></h3>
+                        <div class="text-[40px] md:text-[48px] font-headline-md <%= offer.featured ? 'text-on-primary' : 'text-on-surface' %> mb-8 font-black"><%= offer.price %> <%= offer.currency %><span class="text-[18px] md:text-[20px] <%= offer.featured ? 'text-on-primary opacity-80' : 'text-on-surface-variant' %>">/mois</span></div>
+                        <ul class="flex flex-col gap-4 mb-8 flex-grow border-t-border-width-thin <%= offer.featured ? 'border-on-primary' : 'border-on-surface' %> pt-6">
+                            <% offer.features.forEach(feature => { %>
+                                <li class="flex items-center gap-3 font-body-md text-body-md <%= offer.featured ? 'text-on-primary' : '' %>">
+                                    <span class="material-symbols-outlined <%= offer.featured ? 'text-secondary-container' : 'text-primary' %>">check_circle</span>
+                                    <%= feature %>
+                                </li>
+                            <% }) %>
+                        </ul>
+                        <a href="/configurer" class="w-full text-center <%= offer.featured ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-highest text-on-surface' %> font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all mt-auto">Déployer <%= offer.name %></a>
+                    </div>
+                <% }) %>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="bg-primary border-y-border-width-thick border-on-surface py-16 md:py-24">
+        <div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop text-center">
+            <h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-primary uppercase mb-4"><%= content['home.cta.title'] %></h2>
+            <p class="font-body-lg text-body-lg text-on-primary opacity-90 max-w-2xl mx-auto mb-8"><%= content['home.cta.description'] %></p>
+            <a href="/configurer" class="inline-block bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= content['home.cta.button'] %></a>
+        </div>
+    </section>
+
+    <%- include('partials/footer', { content }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

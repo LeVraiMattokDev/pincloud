@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('partials/head') %>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('partials/nav', { active: 'dashboard' }) %>
+
+    <main class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6">
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Mon profil</h1>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les informations de ton compte.</p>
+        </header>
+
+        <% if (error) { %>
+            <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
+                <%= error %>
+            </div>
+        <% } %>
+        <% if (success) { %>
+            <div class="mb-6 p-4 border-border-width-thick bg-secondary-container text-on-secondary-container border-on-surface neo-shadow">
+                <%= success %>
+            </div>
+        <% } %>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+            <!-- Profile info -->
+            <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Informations</h2>
+                <form action="/profile" method="POST" class="flex flex-col gap-6">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                            <input type="text" disabled value="<%= account.name %>"
+                                   class="w-full bg-surface-container-highest border-border-width-thin border-on-surface p-3 font-body-md text-body-md text-on-surface-variant cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de compte</label>
+                            <input type="text" disabled value="<%= account.role %>"
+                                   class="w-full bg-surface-container-highest border-border-width-thin border-on-surface p-3 font-body-md text-body-md text-on-surface-variant cursor-not-allowed uppercase">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Téléphone</label>
+                        <input type="tel" name="phone" required value="<%= account.phone || '' %>"
+                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                    </div>
+                    <div>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse</label>
+                        <input type="text" name="address" required value="<%= account.address || '' %>"
+                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ville</label>
+                            <input type="text" name="city" required value="<%= account.city || '' %>"
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        </div>
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Code postal</label>
+                            <input type="text" name="postal_code" required value="<%= account.postal_code || '' %>"
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Pays</label>
+                        <input type="text" name="country" required value="<%= account.country || '' %>"
+                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Société (optionnel)</label>
+                            <input type="text" name="company" value="<%= account.company || '' %>"
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        </div>
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">N° TVA (optionnel)</label>
+                            <input type="text" name="vat_number" value="<%= account.vat_number || '' %>"
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        Mettre à jour le profil
+                    </button>
+                </form>
+            </div>
+
+            <!-- Security -->
+            <div class="flex flex-col gap-gutter">
+                <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Changer l'email</h2>
+                    <form action="/profile/email" method="POST" class="flex flex-col gap-6">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nouvel email</label>
+                            <input type="email" name="email" required value="<%= account.email %>"
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        </div>
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe actuel</label>
+                            <input type="password" name="password" required
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        </div>
+                        <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                            Mettre à jour l'email
+                        </button>
+                    </form>
+                </div>
+
+                <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Changer le mot de passe</h2>
+                    <form action="/profile/password" method="POST" class="flex flex-col gap-6">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe actuel</label>
+                            <input type="password" name="current_password" required
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        </div>
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nouveau mot de passe</label>
+                            <input type="password" name="new_password" required minlength="8"
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        </div>
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Confirmer le nouveau mot de passe</label>
+                            <input type="password" name="new_password_confirm" required minlength="8"
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        </div>
+                        <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                            Mettre à jour le mot de passe
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <%- include('partials/footer', { content: {} }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

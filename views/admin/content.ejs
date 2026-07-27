@@ -1,0 +1,57 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Contenu du site</h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Modifie les textes affichés sur les pages publiques.</p>
+    </div>
+</header>
+
+<form action="/admin/content" method="POST" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+    <% 
+    const sections = [
+        { key: 'home.hero', label: 'Hero (accueil)' },
+        { key: 'home.features', label: 'Features (accueil)' },
+        { key: 'home.pricing', label: 'Pricing (accueil)' },
+        { key: 'home.cta', label: 'CTA (accueil)' },
+        { key: 'configurer.header', label: 'Page configurer' },
+        { key: 'configurer.extras', label: 'Extras (configurer)' },
+        { key: 'global.footer', label: 'Footer global' },
+    ];
+    %>
+
+    <div class="space-y-8">
+        <% sections.forEach(section => { 
+            const sectionBlocks = blocks.filter(b => b.key.startsWith(section.key + '.'));
+            if (sectionBlocks.length === 0) return;
+        %>
+            <div>
+                <h3 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4"><%= section.label %></h3>
+                <div class="space-y-4">
+                    <% sectionBlocks.forEach(block => { %>
+                        <div>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= block.label %> <span class="text-on-surface-variant opacity-50">(<%= block.key %>)</span></label>
+                            <% if (block.type === 'textarea') { %>
+                                <textarea name="content[<%= block.key %>]" rows="3"
+                                          class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= block.value %></textarea>
+                            <% } else if (block.type === 'html') { %>
+                                <textarea name="content[<%= block.key %>]" rows="5"
+                                          class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-mono text-sm focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= block.value %></textarea>
+                                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">HTML autorisé.</p>
+                            <% } else { %>
+                                <input type="text" name="content[<%= block.key %>]" value="<%= block.value %>"
+                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                            <% } %>
+                        </div>
+                    <% }) %>
+                </div>
+            </div>
+        <% }) %>
+    </div>
+
+    <div class="mt-8 flex gap-4">
+        <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Sauvegarder les modifications</button>
+    </div>
+</form>

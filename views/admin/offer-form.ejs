@@ -1,0 +1,248 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= offer ? 'Modifier l\'offre' : 'Nouvelle offre' %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis les caractéristiques et le prix de l'offre.</p>
+</header>
+
+<div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+    <% if (error) { %>
+        <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-label-sm text-label-sm uppercase">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <form action="<%= offer ? '/admin/offers/' + offer.id : '/admin/offers' %>" method="POST" class="flex flex-col gap-6">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Slug</label>
+                <input type="text" name="slug" required value="<%= values.slug || '' %>" <%= offer ? 'readonly' : '' %>
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all <%= offer ? 'text-on-surface-variant' : '' %>">
+                <% if (!offer) { %>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Identifiant unique, non modifiable.</p>
+                <% } %>
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                <input type="text" name="name" required value="<%= values.name || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Catégorie</label>
+                <select name="category_id" required
+                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                    <option value="">-- Choisir une catégorie --</option>
+                    <% categories.forEach(category => { %>
+                        <option value="<%= category.id %>" <%= (values.category_id == category.id) ? 'selected' : '' %>><%= category.name %></option>
+                    <% }) %>
+                </select>
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Prix (CHF)</label>
+                <input type="number" name="price" step="0.01" min="0" required value="<%= values.price || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-3">Localisations disponibles</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                <% locations.forEach(location => { %>
+                    <label class="flex items-center gap-3 cursor-pointer p-3 border-border-width-thin border-on-surface bg-surface-container-lowest neo-shadow-sm">
+                        <input type="checkbox" name="locations[]" value="<%= location.id %>"
+                               <%= selected_location_ids.includes(location.id) ? 'checked' : '' %>
+                               class="w-6 h-6 border-border-width-thin border-on-surface">
+                        <span class="font-body-md text-body-md"><%= location.flag ? location.flag + ' ' : '' %><%= location.name %></span>
+                    </label>
+                <% }) %>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">vCPU</label>
+                <input type="number" name="vcpu" min="1" required value="<%= values.vcpu || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">RAM (Go)</label>
+                <input type="number" name="ram_gb" min="1" required value="<%= values.ram_gb || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Stockage (Go)</label>
+                <input type="number" name="storage_gb" min="1" required value="<%= values.storage_gb || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Bande passante</label>
+            <input type="text" name="bandwidth" value="<%= values.bandwidth || '' %>"
+                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+        </div>
+        <div>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Caractéristiques (une par ligne)</label>
+            <textarea name="features" rows="5" required
+                      class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= values.features || '' %></textarea>
+        </div>
+        <div class="border-t-border-width-thin border-on-surface pt-6">
+            <h3 class="font-headline-md text-headline-md uppercase mb-6">Configuration Pterodactyl</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nest ID</label>
+                    <input type="number" name="pterodactyl_nest_id" value="<%= values.pterodactyl_nest_id || '' %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Laisse vide pour utiliser PTERODACTYL_DEFAULT_NEST_ID.</p>
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Egg ID</label>
+                    <input type="number" name="pterodactyl_egg_id" value="<%= values.pterodactyl_egg_id || '' %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Laisse vide pour utiliser PTERODACTYL_DEFAULT_EGG_ID.</p>
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Location ID</label>
+                    <input type="number" name="pterodactyl_location_id" value="<%= values.pterodactyl_location_id || '' %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Laisse vide pour utiliser PTERODACTYL_DEFAULT_LOCATION_ID.</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">RAM (Mo)</label>
+                    <input type="number" name="memory_mb" min="0" required value="<%= values.memory_mb || 1024 %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">CPU (%)</label>
+                    <input type="number" name="cpu_limit" min="0" required value="<%= values.cpu_limit || 100 %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Disque (Mo)</label>
+                    <input type="number" name="disk_mb" min="0" required value="<%= values.disk_mb || 10240 %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Swap (Mo)</label>
+                    <input type="number" name="swap_mb" min="0" required value="<%= values.swap_mb || 0 %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">IO</label>
+                    <input type="number" name="io" min="0" required value="<%= values.io || 500 %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Bases de données</label>
+                    <input type="number" name="databases" min="0" required value="<%= values.databases || 0 %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Sauvegardes</label>
+                    <input type="number" name="backups" min="0" required value="<%= values.backups || 1 %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Allocations</label>
+                    <input type="number" name="allocations" min="1" required value="<%= values.allocations || 1 %>"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                </div>
+            </div>
+        </div>
+
+        <div class="border-t-border-width-thin border-on-surface pt-6">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-2">
+                <h3 class="font-headline-md text-headline-md uppercase">Eggs disponibles</h3>
+                <button type="button" id="add-egg"
+                        class="bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">+ Ajouter un egg</button>
+            </div>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mb-6">Le client pourra choisir l'un de ces eggs lors de la création de son serveur. Le champ « Egg ID » ci-dessus reste l'egg par défaut.</p>
+            <div id="eggs-list" class="flex flex-col gap-6"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ordre d'affichage</label>
+                <input type="number" name="order_index" value="<%= values.order_index || 0 %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" name="featured" value="1" <%= values.featured ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
+                <span class="font-body-md text-body-md font-bold">Offre populaire</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" name="active" value="1" <%= values.active !== false ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
+                <span class="font-body-md text-body-md font-bold">Active</span>
+            </label>
+        </div>
+        <div class="flex gap-4">
+            <a href="/admin/offers" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
+            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Enregistrer</button>
+        </div>
+    </form>
+</div>
+
+<script>
+(function () {
+    const initialEggs = <%- JSON.stringify(eggs || []).replace(/</g, '\\u003c') %>;
+    const eggsList = document.getElementById('eggs-list');
+    const addBtn = document.getElementById('add-egg');
+
+    const inputClass = 'w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all';
+    const labelClass = 'block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2';
+
+    function escapeHtml(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function addEgg(egg) {
+        egg = egg || {};
+        const row = document.createElement('div');
+        row.className = 'border-border-width-thin border-on-surface bg-surface-container-lowest p-4 neo-shadow-sm flex flex-col gap-4';
+        row.innerHTML =
+            '<div class="flex items-center justify-between gap-4">' +
+                '<span class="font-label-sm text-label-sm uppercase text-on-surface-variant">Egg</span>' +
+                '<button type="button" class="remove-egg bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-3 py-1 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all">Retirer</button>' +
+            '</div>' +
+            '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
+                '<div>' +
+                    '<label class="' + labelClass + '">Nom</label>' +
+                    '<input type="text" name="egg_name[]" value="' + escapeHtml(egg.name) + '" class="' + inputClass + '">' +
+                '</div>' +
+                '<div>' +
+                    '<label class="' + labelClass + '">Egg ID Pterodactyl</label>' +
+                    '<input type="number" name="egg_id[]" value="' + escapeHtml(egg.egg_id) + '" class="' + inputClass + '">' +
+                '</div>' +
+            '</div>' +
+            '<div>' +
+                '<label class="' + labelClass + '">Docker image</label>' +
+                '<input type="text" name="egg_docker_image[]" value="' + escapeHtml(egg.docker_image) + '" placeholder="ghcr.io/pterodactyl/yolks:java_17" class="' + inputClass + '">' +
+            '</div>' +
+            '<div>' +
+                '<label class="' + labelClass + '">Commande de démarrage</label>' +
+                '<input type="text" name="egg_startup[]" value="' + escapeHtml(egg.startup) + '" placeholder="java -Xms128M -Xmx{{SERVER_MEMORY}}M -jar {{SERVER_JARFILE}}" class="' + inputClass + '">' +
+            '</div>' +
+            '<div>' +
+                '<label class="' + labelClass + '">Environment (JSON)</label>' +
+                '<textarea name="egg_environment[]" rows="4" placeholder=\'{"SERVER_JARFILE": "server.jar"}\' class="' + inputClass + ' font-mono">' + escapeHtml(egg.environment) + '</textarea>' +
+            '</div>';
+        row.querySelector('.remove-egg').addEventListener('click', function () {
+            row.remove();
+        });
+        eggsList.appendChild(row);
+    }
+
+    initialEggs.forEach(addEgg);
+    addBtn.addEventListener('click', function () {
+        addEgg();
+    });
+})();
+</script>

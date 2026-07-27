@@ -1,0 +1,98 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div>
+        <a href="/admin/invoices" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour aux factures</a>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase mt-2">Facture <%= invoice.invoice_number %></h2>
+    </div>
+    <div class="flex flex-col items-start md:items-end gap-3">
+        <span class="inline-block border-border-width-thin border-on-surface px-3 py-2 font-label-sm text-label-sm uppercase
+            <%= invoice.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : invoice.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-error-container text-on-error-container' %>">
+            <%= invoice.status === 'paid' ? 'Payée' : invoice.status === 'cancelled' ? 'Annulée' : 'Impayée' %>
+        </span>
+        <a href="/admin/invoices/<%= invoice.id %>/pdf" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
+            Télécharger PDF
+        </a>
+    </div>
+</header>
+
+<% if (flash && flash.message) { %>
+    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+        <%= flash.message %>
+    </div>
+<% } %>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter mb-gutter">
+    <div class="lg:col-span-2 bg-surface border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg">
+        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Informations</h3>
+        <div class="space-y-4 font-body-md text-body-md">
+            <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                <span class="text-on-surface-variant">Client</span>
+                <span class="font-bold"><%= invoice.user_name %> (<%= invoice.user_email %>)</span>
+            </div>
+            <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                <span class="text-on-surface-variant">Description</span>
+                <span class="font-bold"><%= invoice.description || '—' %></span>
+            </div>
+            <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                <span class="text-on-surface-variant">Date d'émission</span>
+                <span class="font-bold"><%= new Date(invoice.created_at).toLocaleDateString('fr-CH') %></span>
+            </div>
+            <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                <span class="text-on-surface-variant">Date d'échéance</span>
+                <span class="font-bold"><%= new Date(invoice.due_date).toLocaleDateString('fr-CH') %></span>
+            </div>
+            <% if (invoice.paid_at) { %>
+                <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                    <span class="text-on-surface-variant">Payée le</span>
+                    <span class="font-bold"><%= new Date(invoice.paid_at).toLocaleDateString('fr-CH') %></span>
+                </div>
+            <% } %>
+        </div>
+
+        <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-4 border-b-border-width-thin border-on-surface pb-4">Articles</h3>
+        <div class="bg-surface-container-lowest border-border-width-thick border-on-surface overflow-x-auto neo-shadow mb-gutter">
+            <table class="w-full text-left">
+                <thead>
+                    <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
+                        <th class="p-4 font-label-sm text-label-sm uppercase">Description</th>
+                        <th class="p-4 font-label-sm text-label-sm uppercase text-right">Prix</th>
+                    </tr>
+                </thead>
+                <tbody class="font-body-md text-body-md">
+                    <% (invoice.items || []).forEach(item => { %>
+                        <tr class="border-b-border-width-thin border-on-surface">
+                            <td class="p-4"><%= item.name %></td>
+                            <td class="p-4 text-right font-bold"><%= parseFloat(item.price).toFixed(2) %> <%= invoice.currency %></td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+
+        <% if (invoice.status === 'unpaid' && user.role === 'admin') { %>
+            <div class="flex flex-col sm:flex-row gap-4">
+                <form action="/admin/invoices/<%= invoice.id %>/mark-paid" method="POST" class="flex-1">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        Marquer comme payée
+                    </button>
+                </form>
+                <form action="/admin/invoices/<%= invoice.id %>/cancel" method="POST" class="flex-1">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="w-full bg-surface-variant text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        Annuler la facture
+                    </button>
+                </form>
+            </div>
+        <% } %>
+    </div>
+
+    <div class="bg-surface border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg h-fit">
+        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Total</h3>
+        <div class="text-center py-8">
+            <div class="font-headline-lg text-headline-lg text-primary"><%= parseFloat(invoice.amount).toFixed(2) %> <%= invoice.currency %></div>
+            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">par mois</div>
+        </div>
+    </div>
+</div>

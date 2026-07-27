@@ -1,0 +1,81 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= promoCode ? 'Modifier le code promo' : 'Nouveau code promo' %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis un code de réduction pour les déploiements.</p>
+</header>
+
+<div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+    <% if (error) { %>
+        <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-label-sm text-label-sm uppercase">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <form action="<%= promoCode ? '/admin/promo-codes/' + promoCode.id : '/admin/promo-codes' %>" method="POST" class="flex flex-col gap-6">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Code</label>
+                <input type="text" name="code" required value="<%= values.code || '' %>" <%= promoCode ? 'readonly' : '' %>
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md uppercase focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all <%= promoCode ? 'text-on-surface-variant' : '' %>">
+                <% if (!promoCode) { %>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Identifiant unique, non modifiable (ex : BIENVENUE10).</p>
+                <% } %>
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de réduction</label>
+                <select name="discount_type" required
+                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                    <option value="percent" <%= values.discount_type === 'percent' ? 'selected' : '' %>>Pourcentage (%)</option>
+                    <option value="fixed" <%= values.discount_type === 'fixed' ? 'selected' : '' %>>Montant fixe (CHF)</option>
+                </select>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valeur</label>
+                <input type="number" name="discount_value" required min="0.01" step="0.01" value="<%= values.discount_value || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Ex : 10 pour -10% ou -10 CHF selon le type.</p>
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Utilisations max (optionnel)</label>
+                <input type="number" name="max_uses" min="1" step="1" value="<%= values.max_uses || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valide à partir du (optionnel)</label>
+                <input type="datetime-local" name="valid_from"
+                       value="<%= values.valid_from ? new Date(values.valid_from).toISOString().slice(0, 16) : '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valide jusqu'au (optionnel)</label>
+                <input type="datetime-local" name="valid_to"
+                       value="<%= values.valid_to ? new Date(values.valid_to).toISOString().slice(0, 16) : '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Offre applicable (optionnel)</label>
+            <select name="applicable_offer_slug"
+                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                <option value="" <%= !values.applicable_offer_slug ? 'selected' : '' %>>Toutes les offres</option>
+                <% offers.forEach(offer => { %>
+                    <option value="<%= offer.slug %>" <%= values.applicable_offer_slug === offer.slug ? 'selected' : '' %>><%= offer.name %> (<%= offer.slug %>)</option>
+                <% }) %>
+            </select>
+        </div>
+        <label class="flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" name="active" value="1" <%= values.active !== false ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
+            <span class="font-body-md text-body-md font-bold">Actif</span>
+        </label>
+        <div class="flex gap-4">
+            <a href="/admin/promo-codes" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
+            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Enregistrer</button>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('partials/head') %>
+    <style>
+        .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
+        .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
+        .brutal-border { border: 2px solid #1b1b1b; }
+        .brutal-border-thick { border: 4px solid #1b1b1b; }
+        .brutal-button-hover:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0px 0px #1b1b1b; }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('partials/nav', { active: 'support' }) %>
+
+    <%
+        const statusLabels = { open: 'Ouvert', in_progress: 'En cours', resolved: 'Résolu', closed: 'Fermé' };
+        const statusClasses = {
+            open: 'bg-error-container text-on-error-container',
+            in_progress: 'bg-primary-fixed text-on-primary-fixed',
+            resolved: 'bg-secondary-container text-on-secondary-container',
+            closed: 'bg-surface-variant text-on-surface',
+        };
+    %>
+
+    <main class="max-w-[900px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 border-b-border-width-thick border-on-surface pb-6">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+                <div>
+                    <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Ticket #<%= ticket.id %></h1>
+                    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= ticket.subject %></p>
+                </div>
+                <span class="inline-block border-border-width-thin border-on-surface px-3 py-1 font-label-sm text-label-sm uppercase <%= statusClasses[ticket.status] || '' %>">
+                    <%= statusLabels[ticket.status] || ticket.status %>
+                </span>
+            </div>
+            <a href="/support" class="inline-block mt-4 font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au support</a>
+        </header>
+
+        <% if (flash && flash.message) { %>
+            <div class="mb-6 p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> brutal-shadow">
+                <%= flash.message %>
+            </div>
+        <% } %>
+
+        <div class="flex flex-col gap-4 mb-8">
+            <% messages.forEach(message => { %>
+                <% const isStaff = message.user_role === 'admin' || message.user_role === 'staff'; %>
+                <div class="brutal-border brutal-shadow p-5 <%= isStaff ? 'bg-primary-container' : 'bg-surface' %>">
+                    <div class="flex justify-between items-center mb-3 border-b-2 border-dashed border-outline-variant pb-2">
+                        <span class="font-label-sm text-label-sm uppercase font-bold">
+                            <%= isStaff ? message.user_name + ' (Support)' : message.user_name %>
+                        </span>
+                        <span class="font-label-sm text-label-sm text-on-surface-variant">
+                            <%= new Date(message.created_at).toLocaleString('fr-CH') %>
+                        </span>
+                    </div>
+                    <p class="font-body-md text-body-md whitespace-pre-wrap"><%= message.message %></p>
+                </div>
+            <% }) %>
+        </div>
+
+        <% if (ticket.status !== 'closed') { %>
+            <div class="bg-surface brutal-border-thick brutal-shadow p-6">
+                <h2 class="font-headline-md text-headline-md uppercase mb-4">Répondre</h2>
+                <form action="/support/<%= ticket.id %>/messages" method="POST" class="flex flex-col gap-4">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <textarea name="message" required rows="5" placeholder="Ton message..."
+                              class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm"></textarea>
+                    <button type="submit" class="self-end bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">
+                        Envoyer
+                    </button>
+                </form>
+            </div>
+        <% } else { %>
+            <div class="bg-surface-variant brutal-border brutal-shadow p-6 text-center font-label-sm text-label-sm uppercase">
+                Ce ticket est fermé. <a href="/support/new" class="text-primary underline">Créer un nouveau ticket</a>
+            </div>
+        <% } %>
+    </main>
+
+    <%- include('partials/footer', { content: {} }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

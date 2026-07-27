@@ -1,0 +1,1899 @@
+const express = require("express");
+const bcrypt = require("bcryptjs");
+const { body, param, validationResult } = require("express-validator");
+const { query } = require("../config/database");
+const { requireAdmin, requireStaffOrAdmin } = require("../middleware/auth");
+const { getContentBlocks } = require("../lib/content");
+const { getAllInvoices, getInvoiceById, markInvoicePaid, cancelInvoice, createInvoice } = require("../lib/billing");
+const { deployServer } = require("../lib/deploy");
+const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoicePreviewHtml } = require("../lib/pdf");
+const { getSettings, setSetting } = require("../lib/settings");
+const ptero = require("../lib/pterodactyl");
+
+const router = express.Router();
+router.use(requireStaffOrAdmin);
+
+// Le staff n'a accès qu'aux sections : dashboard, tickets (complet),
+// utilisateurs / factures / serveurs (lecture seule). Tout le reste exige le rôle admin.
+router.use((req, res, next) => {
+    if (req.session.userRole === "admin") return next();
+
+    const path = req.path;
+    const isDashboard = path === "/" || path === "";
+    const isTickets = path === "/tickets" || path.startsWith("/tickets/");
+    const isInvoicesRead = (path === "/invoices" || path.startsWith("/invoices/")) && path !== "/invoices/new";
+    const isUsersRead = (path === "/users" || path.startsWith("/users/")) && path !== "/users/new";
+    const isServersRead = path === "/servers" || path.startsWith("/servers/");
+
+    if (isDashboard || isTickets || (req.method === "GET" && (isInvoicesRead || isUsersRead || isServersRead))) {
+        return next();
+    }
+
+    return res.status(403).render("error", {
+        title: "Accès refusé",
+        message: "Cette section est réservée aux administrateurs.",
+        user: res.locals.user,
+    });
+});
+
+// Helpers
+function handleValidationErrors(view, title, extraData = {}) {
+    return async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            const data = {
+                title,
+                error: errors.array()[0].msg,
+                values: req.body,
+                user: res.locals.user,
+                ...extraData,
+            };
+            if (typeof extraData === "function") {
+                Object.assign(data, await extraData(req));
+            }
+            return res.status(400).render(view, data);
+        }
+        next();
+    };
+}
+
+// GET /admin
+router.get("/", async (req, res, next) => {
+    try {
+        const [users, servers, offers, mrr] = await Promise.all([
+            query("SELECT COUNT(*) AS count FROM users WHERE role = 'client' AND active = true"),
+            query("SELECT COUNT(*) AS count FROM servers"),
+            query("SELECT COUNT(*) AS count FROM offers WHERE active = true"),
+            query("SELECT COALESCE(SUM(price), 0) AS total FROM offers o JOIN servers s ON o.slug = s.offer_slug"),
+        ]);
+
+        res.render("admin/dashboard", {
+            title: "PinCloud - Administration",
+            active: "dashboard",
+            stats: {
+                users: users.rows[0].count,
+                servers: servers.rows[0].count,
+                offers: offers.rows[0].count,
+                mrr: parseFloat(mrr.rows[0].total),
+            },
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------- TICKETS ----------------------
+
+// GET /admin/tickets
+router.get("/tickets", async (req, res, next) => {
+    try {
+        const result = await query(`
+            SELECT t.*, u.name AS user_name, u.email AS user_email,
+                   a.name AS assigned_to_name,
+                   (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id) AS message_count
+            FROM tickets t
+            JOIN users u ON u.id = t.user_id
+            LEFT JOIN users a ON a.id = t.assigned_to_user_id
+            ORDER BY CASE t.status
+                         WHEN 'open' THEN 0
+                         WHEN 'in_progress' THEN 1
+                         WHEN 'resolved' THEN 2
+                         ELSE 3
+                     END,
+                     t.updated_at DESC
+        `);
+        res.render("admin/tickets", {
+            title: "Tickets - Admin",
+            active: "tickets",
+            tickets: result.rows,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+async function loadAdminTicket(req, res) {
+    const ticketResult = await query(
+        `SELECT t.*, u.name AS user_name, u.email AS user_email, a.name AS assigned_to_name
+         FROM tickets t
+         JOIN users u ON u.id = t.user_id
+         LEFT JOIN users a ON a.id = t.assigned_to_user_id
+         WHERE t.id = $1`,
+        [req.params.id]
+    );
+    if (ticketResult.rows.length === 0) {
+        req.session.flash = { type: "error", message: "Ticket introuvable." };
+        res.redirect("/admin/tickets");
+        return null;
+    }
+
+    const [messagesResult, staffResult] = await Promise.all([
+        query(
+            `SELECT m.*, u.name AS user_name, u.role AS user_role
+             FROM ticket_messages m
+             JOIN users u ON u.id = m.user_id
+             WHERE m.ticket_id = $1
+             ORDER BY m.created_at ASC`,
+            [req.params.id]
+        ),
+        query("SELECT id, name, role FROM users WHERE role IN ('admin', 'staff') AND active = true ORDER BY name"),
+    ]);
+
+    return {
+        ticket: ticketResult.rows[0],
+        messages: messagesResult.rows,
+        staffUsers: staffResult.rows,
+    };
+}
+
+// GET /admin/tickets/:id
+router.get(
+    "/tickets/:id",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/tickets");
+        }
+
+        try {
+            const data = await loadAdminTicket(req, res);
+            if (!data) return;
+            res.render("admin/ticket", {
+                title: `Ticket #${data.ticket.id} - Admin`,
+                active: "tickets",
+                ...data,
+                flash: req.session.flash,
+            });
+            delete req.session.flash;
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/tickets/:id/messages
+router.post(
+    "/tickets/:id/messages",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("message").trim().notEmpty().withMessage("Le message est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/tickets/${req.params.id}`);
+        }
+
+        const isInternal = !!req.body.is_internal;
+        try {
+            const ticketResult = await query("SELECT id, status FROM tickets WHERE id = $1", [req.params.id]);
+            if (ticketResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Ticket introuvable." };
+                return res.redirect("/admin/tickets");
+            }
+
+            await query(
+                "INSERT INTO ticket_messages (ticket_id, user_id, message, is_internal) VALUES ($1, $2, $3, $4)",
+                [req.params.id, req.session.userId, req.body.message.trim(), isInternal]
+            );
+
+            // Une réponse publique du staff passe le ticket en cours de traitement
+            const newStatus = !isInternal && ticketResult.rows[0].status === "open" ? "in_progress" : ticketResult.rows[0].status;
+            await query("UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2", [newStatus, req.params.id]);
+
+            req.session.flash = { type: "success", message: isInternal ? "Note interne ajoutée." : "Réponse envoyée." };
+            res.redirect(`/admin/tickets/${req.params.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/tickets/:id/status
+router.post(
+    "/tickets/:id/status",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("status").isIn(["open", "in_progress", "resolved", "closed"]).withMessage("Statut invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/tickets/${req.params.id}`);
+        }
+
+        try {
+            const result = await query(
+                "UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING id",
+                [req.body.status, req.params.id]
+            );
+            req.session.flash = result.rows.length > 0
+                ? { type: "success", message: "Statut mis à jour." }
+                : { type: "error", message: "Ticket introuvable." };
+            res.redirect(`/admin/tickets/${req.params.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/tickets/:id/assign
+router.post(
+    "/tickets/:id/assign",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/tickets");
+        }
+
+        const assignedTo = req.body.assigned_to_user_id ? parseInt(req.body.assigned_to_user_id, 10) : null;
+        try {
+            if (assignedTo) {
+                const staffResult = await query(
+                    "SELECT id FROM users WHERE id = $1 AND role IN ('admin', 'staff') AND active = true",
+                    [assignedTo]
+                );
+                if (staffResult.rows.length === 0) {
+                    req.session.flash = { type: "error", message: "Ce membre de l'équipe est introuvable." };
+                    return res.redirect(`/admin/tickets/${req.params.id}`);
+                }
+            }
+
+            const result = await query(
+                "UPDATE tickets SET assigned_to_user_id = $1, updated_at = NOW() WHERE id = $2 RETURNING id",
+                [assignedTo, req.params.id]
+            );
+            req.session.flash = result.rows.length > 0
+                ? { type: "success", message: "Assignation mise à jour." }
+                : { type: "error", message: "Ticket introuvable." };
+            res.redirect(`/admin/tickets/${req.params.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// ---------------------- USERS ----------------------
+
+// GET /admin/users
+router.get("/users", async (req, res, next) => {
+    try {
+        const result = await query("SELECT * FROM users ORDER BY created_at DESC");
+        res.render("admin/users", {
+            title: "Utilisateurs - Admin",
+            active: "users",
+            users: result.rows,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/users/new
+router.get("/users/new", (req, res) => {
+    res.render("admin/user-form", {
+        title: "Nouvel utilisateur - Admin",
+        active: "users",
+        userEdit: null,
+        error: null,
+        values: {},
+    });
+});
+
+// POST /admin/users
+router.post(
+    "/users",
+    [
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        body("email").isEmail().normalizeEmail().withMessage("Email invalide."),
+        body("phone").trim().notEmpty().withMessage("Le téléphone est requis."),
+        body("address").trim().notEmpty().withMessage("L'adresse est requise."),
+        body("city").trim().notEmpty().withMessage("La ville est requise."),
+        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis."),
+        body("country").trim().notEmpty().withMessage("Le pays est requis."),
+        body("password").isLength({ min: 8 }).withMessage("Mot de passe trop court."),
+        body("role").isIn(["client", "admin", "staff"]).withMessage("Rôle invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/user-form", {
+                title: "Nouvel utilisateur - Admin",
+                active: "users",
+                userEdit: null,
+                error: errors.array()[0].msg,
+                values: req.body,
+                servers: [],
+                invoices: [],
+            });
+        }
+
+        const {
+            name, email, password, role,
+            phone, address, city, postal_code, country, company, vat_number,
+        } = req.body;
+        try {
+            const existing = await query("SELECT id FROM users WHERE email = $1", [email]);
+            if (existing.rows.length > 0) {
+                return res.status(400).render("admin/user-form", {
+                    title: "Nouvel utilisateur - Admin",
+                    active: "users",
+                    userEdit: null,
+                    error: "Cet email est déjà utilisé.",
+                    values: req.body,
+                    servers: [],
+                    invoices: [],
+                });
+            }
+
+            const hash = await bcrypt.hash(password, 12);
+            await query(
+                `INSERT INTO users (
+                    email, password_hash, name, role, active,
+                    phone, address, city, postal_code, country, company, vat_number
+                ) VALUES ($1, $2, $3, $4, true, $5, $6, $7, $8, $9, $10, $11)`,
+                [email, hash, name, role, phone, address, city, postal_code, country, company || null, vat_number || null]
+            );
+
+            req.session.flash = { type: "success", message: "Utilisateur créé." };
+            res.redirect("/admin/users");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// GET /admin/users/:id/edit
+router.get("/users/:id/edit", async (req, res, next) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        const [userResult, serversResult, invoicesResult, offersResult, locationsResult] = await Promise.all([
+            query("SELECT * FROM users WHERE id = $1", [id]),
+            query(`SELECT s.*, l.name AS location_name, l.flag AS location_flag
+                   FROM servers s
+                   LEFT JOIN locations l ON l.id = s.location_id
+                   WHERE s.user_id = $1
+                   ORDER BY s.created_at DESC`, [id]),
+            query(`SELECT * FROM invoices WHERE user_id = $1 ORDER BY created_at DESC`, [id]),
+            query("SELECT * FROM offers WHERE active = true ORDER BY order_index, name"),
+            query("SELECT * FROM locations WHERE active = true ORDER BY order_index, name"),
+        ]);
+        if (userResult.rows.length === 0) {
+            req.session.flash = { type: "error", message: "Utilisateur introuvable." };
+            return res.redirect("/admin/users");
+        }
+        const flash = res.locals.flash;
+        res.render("admin/user-form", {
+            title: "Modifier utilisateur - Admin",
+            active: "users",
+            userEdit: userResult.rows[0],
+            error: flash && flash.type === "error" ? flash.message : null,
+            flash,
+            values: userResult.rows[0],
+            servers: serversResult.rows,
+            invoices: invoicesResult.rows,
+            offers: offersResult.rows,
+            locations: locationsResult.rows,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /admin/users/:id/assign-server
+router.post(
+    "/users/:id/assign-server",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("offer_slug").trim().notEmpty().withMessage("Une offre est requise."),
+        body("location_id").isInt().withMessage("Une localisation est requise."),
+        body("server_name").trim().notEmpty().withMessage("Un nom de serveur est requis."),
+    ],
+    async (req, res, next) => {
+        const id = parseInt(req.params.id, 10);
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/users/${id}/edit`);
+        }
+
+        const { offer_slug, server_name } = req.body;
+        const location_id = parseInt(req.body.location_id, 10);
+
+        try {
+            const userResult = await query("SELECT * FROM users WHERE id = $1", [id]);
+            const targetUser = userResult.rows[0];
+            if (!targetUser || targetUser.role !== "client" || !targetUser.active) {
+                req.session.flash = { type: "error", message: "Utilisateur introuvable ou compte client inactif." };
+                return res.redirect(`/admin/users/${id}/edit`);
+            }
+
+            const offerResult = await query("SELECT * FROM offers WHERE slug = $1 AND active = true", [offer_slug]);
+            if (offerResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Offre invalide." };
+                return res.redirect(`/admin/users/${id}/edit`);
+            }
+            const offer = offerResult.rows[0];
+
+            const locationResult = await query(
+                `SELECT l.* FROM locations l
+                 JOIN offer_locations ol ON ol.location_id = l.id
+                 WHERE ol.offer_id = $1 AND l.id = $2 AND l.active = true`,
+                [offer.id, location_id]
+            );
+            if (locationResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Cette localisation n'est pas disponible pour cette offre." };
+                return res.redirect(`/admin/users/${id}/edit`);
+            }
+            const location = locationResult.rows[0];
+
+            await deployServer({
+                userId: id,
+                serverName: server_name,
+                offer,
+                location,
+            });
+
+            req.session.flash = { type: "success", message: `Serveur "${server_name}" attribué à ${targetUser.name}.` };
+            return res.redirect(`/admin/users/${id}/edit`);
+        } catch (err) {
+            console.error("Assign server error", err);
+            req.session.flash = { type: "error", message: err.message || "Erreur lors de l'attribution." };
+            return res.redirect(`/admin/users/${id}/edit`);
+        }
+    }
+);
+
+// POST /admin/servers/:id/delete
+router.post(
+    "/servers/:id/delete",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/users");
+        }
+
+        try {
+            const serverResult = await query("SELECT * FROM servers WHERE id = $1", [req.params.id]);
+            const server = serverResult.rows[0];
+            if (!server) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/users");
+            }
+
+            if (server.pterodactyl_server_id && ptero.isConfigured()) {
+                try {
+                    await ptero.deleteServer(server.pterodactyl_server_id);
+                } catch (e) {
+                    console.error("Pterodactyl delete error", e);
+                }
+            }
+
+            await query("DELETE FROM servers WHERE id = $1", [req.params.id]);
+            req.session.flash = { type: "success", message: `Serveur "${server.name}" supprimé.` };
+            res.redirect(`/admin/users/${server.user_id}/edit`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/users/:id
+router.post(
+    "/users/:id",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        body("email").isEmail().normalizeEmail().withMessage("Email invalide."),
+        body("phone").trim().notEmpty().withMessage("Le téléphone est requis."),
+        body("address").trim().notEmpty().withMessage("L'adresse est requise."),
+        body("city").trim().notEmpty().withMessage("La ville est requise."),
+        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis."),
+        body("country").trim().notEmpty().withMessage("Le pays est requis."),
+        body("role").isIn(["client", "admin", "staff"]).withMessage("Rôle invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        const id = parseInt(req.params.id, 10);
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/user-form", {
+                title: "Modifier utilisateur - Admin",
+                active: "users",
+                userEdit: { id },
+                error: errors.array()[0].msg,
+                values: req.body,
+                servers: [],
+                invoices: [],
+            });
+        }
+
+        const {
+            name, email, role,
+            phone, address, city, postal_code, country, company, vat_number, password,
+        } = req.body;
+
+        try {
+            const existing = await query("SELECT id FROM users WHERE email = $1 AND id <> $2", [email, id]);
+            if (existing.rows.length > 0) {
+                return res.status(400).render("admin/user-form", {
+                    title: "Modifier utilisateur - Admin",
+                    active: "users",
+                    userEdit: { id },
+                    error: "Cet email est déjà utilisé.",
+                    values: req.body,
+                    servers: [],
+                    invoices: [],
+                });
+            }
+
+            const updateFields = [
+                name, email, role, phone, address, city, postal_code, country, company || null, vat_number || null, id,
+            ];
+            let passwordUpdate = "";
+            if (password && password.length >= 8) {
+                const hash = await bcrypt.hash(password, 12);
+                updateFields.splice(10, 0, hash);
+                passwordUpdate = ", password_hash = $11";
+            }
+
+            await query(
+                `UPDATE users SET
+                    name = $1, email = $2, role = $3,
+                    phone = $4, address = $5, city = $6, postal_code = $7, country = $8,
+                    company = $9, vat_number = $10${passwordUpdate}
+                 WHERE id = $${passwordUpdate ? 12 : 11}`,
+                updateFields
+            );
+
+            req.session.flash = { type: "success", message: "Utilisateur mis à jour." };
+            res.redirect("/admin/users");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/users/:id/toggle
+router.post(
+    "/users/:id/toggle",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/users");
+        }
+
+        const id = parseInt(req.params.id, 10);
+        if (id === req.session.userId) {
+            req.session.flash = { type: "error", message: "Tu ne peux pas suspendre ton propre compte." };
+            return res.redirect("/admin/users");
+        }
+
+        try {
+            await query("UPDATE users SET active = NOT active WHERE id = $1", [id]);
+            req.session.flash = { type: "success", message: "État utilisateur mis à jour." };
+            res.redirect("/admin/users");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// ---------------------- OFFERS ----------------------
+
+// GET /admin/offers
+router.get("/offers", async (req, res, next) => {
+    try {
+        const result = await query(`
+            SELECT
+                o.*,
+                c.name AS category_name,
+                c.slug AS category_slug,
+                COALESCE(
+                    (SELECT ARRAY_AGG(ol.location_id ORDER BY ol.location_id)
+                     FROM offer_locations ol
+                     WHERE ol.offer_id = o.id),
+                    ARRAY[]::INTEGER[]
+                ) AS location_ids,
+                COALESCE(
+                    (SELECT ARRAY_AGG(l.name ORDER BY l.name)
+                     FROM offer_locations ol
+                     JOIN locations l ON l.id = ol.location_id
+                     WHERE ol.offer_id = o.id),
+                    ARRAY[]::VARCHAR[]
+                ) AS location_names
+            FROM offers o
+            JOIN categories c ON c.id = o.category_id
+            ORDER BY o.order_index, o.id
+        `);
+        res.render("admin/offers", {
+            title: "Offres - Admin",
+            active: "offers",
+            offers: result.rows,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/offers/new
+router.get("/offers/new", async (req, res, next) => {
+    try {
+        const [categories, locations] = await Promise.all([
+            query("SELECT * FROM categories WHERE active = true ORDER BY order_index, name"),
+            query("SELECT * FROM locations WHERE active = true ORDER BY order_index, name"),
+        ]);
+        res.render("admin/offer-form", {
+            title: "Nouvelle offre - Admin",
+            active: "offers",
+            offer: null,
+            error: null,
+            values: {},
+            categories: categories.rows,
+            locations: locations.rows,
+            selected_location_ids: [],
+            eggs: [],
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/offers/:id/edit
+router.get("/offers/:id/edit", async (req, res, next) => {
+    try {
+        const [offerResult, categories, locations, selectedLocations, eggsResult] = await Promise.all([
+            query("SELECT * FROM offers WHERE id = $1", [req.params.id]),
+            query("SELECT * FROM categories WHERE active = true ORDER BY order_index, name"),
+            query("SELECT * FROM locations WHERE active = true ORDER BY order_index, name"),
+            query("SELECT location_id FROM offer_locations WHERE offer_id = $1", [req.params.id]),
+            query("SELECT * FROM offer_eggs WHERE offer_id = $1 ORDER BY order_index, id", [req.params.id]),
+        ]);
+        if (offerResult.rows.length === 0) return res.redirect("/admin/offers");
+        const offer = offerResult.rows[0];
+        res.render("admin/offer-form", {
+            title: "Modifier offre - Admin",
+            active: "offers",
+            offer,
+            error: null,
+            values: {
+                ...offer,
+                features: offer.features.join("\n"),
+            },
+            categories: categories.rows,
+            locations: locations.rows,
+            selected_location_ids: selectedLocations.rows.map((row) => row.location_id),
+            eggs: eggsResult.rows.map((egg) => ({
+                ...egg,
+                egg_id: egg.pterodactyl_egg_id,
+                environment: egg.environment && typeof egg.environment === "object"
+                    ? JSON.stringify(egg.environment, null, 2)
+                    : egg.environment || "",
+            })),
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+function parseOfferEggs(body) {
+    const toArray = (value) => (Array.isArray(value) ? value : value ? [value] : []);
+    const nullableInt = (value) => {
+        const parsed = parseInt(value, 10);
+        return Number.isNaN(parsed) ? null : parsed;
+    };
+
+    const names = toArray(body.egg_name);
+    const eggIds = toArray(body.egg_id);
+    const dockerImages = toArray(body.egg_docker_image);
+    const startups = toArray(body.egg_startup);
+    const environments = toArray(body.egg_environment);
+
+    return names
+        .map((name, i) => ({
+            name: (name || "").trim(),
+            egg_id: nullableInt(eggIds[i]),
+            docker_image: (dockerImages[i] || "").trim(),
+            startup: (startups[i] || "").trim(),
+            environment: (environments[i] || "").trim(),
+        }))
+        .filter((egg) => egg.name !== "");
+}
+
+function validateOfferEggs(eggs) {
+    for (const egg of eggs) {
+        if (egg.egg_id === null) {
+            return `L'egg "${egg.name}" doit avoir un Egg ID Pterodactyl.`;
+        }
+        if (egg.environment) {
+            try {
+                JSON.parse(egg.environment);
+            } catch {
+                return `Le JSON d'environnement de l'egg "${egg.name}" est invalide.`;
+            }
+        }
+    }
+    return null;
+}
+
+async function saveOfferEggs(offerId, eggs) {
+    await query("DELETE FROM offer_eggs WHERE offer_id = $1", [offerId]);
+    for (let i = 0; i < eggs.length; i++) {
+        const egg = eggs[i];
+        await query(
+            `INSERT INTO offer_eggs (offer_id, pterodactyl_egg_id, name, docker_image, startup, environment, order_index)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+                offerId,
+                egg.egg_id,
+                egg.name,
+                egg.docker_image || null,
+                egg.startup || null,
+                egg.environment ? JSON.stringify(JSON.parse(egg.environment)) : "{}",
+                i,
+            ]
+        );
+    }
+}
+
+function parseOfferBody(body, existingSlug = null) {
+    const features = body.features
+        ? body.features.split("\n").map((f) => f.trim()).filter(Boolean)
+        : [];
+
+    const nullableInt = (value) => {
+        const parsed = parseInt(value, 10);
+        return Number.isNaN(parsed) ? null : parsed;
+    };
+
+    const locationIds = Array.isArray(body.locations)
+        ? body.locations.map((id) => parseInt(id, 10)).filter((id) => !Number.isNaN(id))
+        : body.locations
+            ? [parseInt(body.locations, 10)].filter((id) => !Number.isNaN(id))
+            : [];
+
+    return {
+        slug: existingSlug || (body.slug ? body.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-") : ""),
+        name: body.name.trim(),
+        category_id: parseInt(body.category_id, 10) || null,
+        price: parseFloat(body.price),
+        vcpu: parseInt(body.vcpu, 10) || 0,
+        ram_gb: parseInt(body.ram_gb, 10) || 0,
+        storage_gb: parseInt(body.storage_gb, 10) || 0,
+        bandwidth: body.bandwidth ? body.bandwidth.trim() : "",
+        features: JSON.stringify(features),
+        featured: !!body.featured,
+        active: !!body.active,
+        order_index: parseInt(body.order_index, 10) || 0,
+        pterodactyl_nest_id: nullableInt(body.pterodactyl_nest_id),
+        pterodactyl_egg_id: nullableInt(body.pterodactyl_egg_id),
+        pterodactyl_location_id: nullableInt(body.pterodactyl_location_id),
+        memory_mb: parseInt(body.memory_mb, 10) || 1024,
+        cpu_limit: parseInt(body.cpu_limit, 10) || 100,
+        disk_mb: parseInt(body.disk_mb, 10) || 10240,
+        swap_mb: parseInt(body.swap_mb, 10) || 0,
+        io: parseInt(body.io, 10) || 500,
+        databases: parseInt(body.databases, 10) || 0,
+        backups: parseInt(body.backups, 10) || 1,
+        allocations: parseInt(body.allocations, 10) || 1,
+        locationIds,
+        eggs: parseOfferEggs(body),
+    };
+}
+
+// POST /admin/offers
+router.post(
+    "/offers",
+    [
+        body("slug").trim().notEmpty().withMessage("Le slug est requis."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        body("category_id").isInt().withMessage("La catégorie est requise."),
+        body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        const loadFormData = async () => {
+            const [categories, locations] = await Promise.all([
+                query("SELECT * FROM categories WHERE active = true ORDER BY order_index, name"),
+                query("SELECT * FROM locations WHERE active = true ORDER BY order_index, name"),
+            ]);
+            return { categories: categories.rows, locations: locations.rows };
+        };
+
+        if (!errors.isEmpty()) {
+            const formData = await loadFormData();
+            return res.status(400).render("admin/offer-form", {
+                title: "Nouvelle offre - Admin",
+                offer: null,
+                error: errors.array()[0].msg,
+                values: req.body,
+                selected_location_ids: [],
+                eggs: parseOfferEggs(req.body),
+                ...formData,
+            });
+        }
+
+        const data = parseOfferBody(req.body);
+
+        const eggsError = validateOfferEggs(data.eggs);
+        if (eggsError) {
+            const formData = await loadFormData();
+            return res.status(400).render("admin/offer-form", {
+                title: "Nouvelle offre - Admin",
+                offer: null,
+                error: eggsError,
+                values: req.body,
+                selected_location_ids: [],
+                eggs: data.eggs,
+                ...formData,
+            });
+        }
+
+        try {
+            const offerResult = await query(
+                `INSERT INTO offers (
+                    slug, name, category_id, price, vcpu, ram_gb, storage_gb, bandwidth, features, featured, active, order_index,
+                    pterodactyl_nest_id, pterodactyl_egg_id, pterodactyl_location_id,
+                    memory_mb, cpu_limit, disk_mb, swap_mb, io, databases, backups, allocations
+                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+                 RETURNING id`,
+                [
+                    data.slug, data.name, data.category_id, data.price,
+                    data.vcpu, data.ram_gb, data.storage_gb, data.bandwidth,
+                    data.features, data.featured, data.active, data.order_index,
+                    data.pterodactyl_nest_id, data.pterodactyl_egg_id, data.pterodactyl_location_id,
+                    data.memory_mb, data.cpu_limit, data.disk_mb, data.swap_mb, data.io, data.databases, data.backups, data.allocations,
+                ]
+            );
+
+            const offerId = offerResult.rows[0].id;
+            for (const locationId of data.locationIds) {
+                await query(
+                    "INSERT INTO offer_locations (offer_id, location_id) VALUES ($1, $2)",
+                    [offerId, locationId]
+                );
+            }
+            await saveOfferEggs(offerId, data.eggs);
+
+            req.session.flash = { type: "success", message: "Offre créée." };
+            res.redirect("/admin/offers");
+        } catch (err) {
+            if (err.code === "23505") {
+                const formData = await loadFormData();
+                return res.status(400).render("admin/offer-form", {
+                    title: "Nouvelle offre - Admin",
+                    offer: null,
+                    error: "Ce slug est déjà utilisé.",
+                    values: req.body,
+                    selected_location_ids: [],
+                    eggs: data.eggs,
+                    ...formData,
+                });
+            }
+            next(err);
+        }
+    }
+);
+
+// POST /admin/offers/:id
+router.post(
+    "/offers/:id",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        body("category_id").isInt().withMessage("La catégorie est requise."),
+        body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        const id = parseInt(req.params.id, 10);
+        const loadFormData = async () => {
+            const [categories, locations, selectedLocations] = await Promise.all([
+                query("SELECT * FROM categories WHERE active = true ORDER BY order_index, name"),
+                query("SELECT * FROM locations WHERE active = true ORDER BY order_index, name"),
+                query("SELECT location_id FROM offer_locations WHERE offer_id = $1", [id]),
+            ]);
+            return {
+                categories: categories.rows,
+                locations: locations.rows,
+                selected_location_ids: selectedLocations.rows.map((row) => row.location_id),
+            };
+        };
+
+        if (!errors.isEmpty()) {
+            const formData = await loadFormData();
+            return res.status(400).render("admin/offer-form", {
+                title: "Modifier offre - Admin",
+                offer: { id },
+                error: errors.array()[0].msg,
+                values: req.body,
+                eggs: parseOfferEggs(req.body),
+                ...formData,
+            });
+        }
+
+        try {
+            const existing = await query("SELECT slug FROM offers WHERE id = $1", [id]);
+            if (existing.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Offre introuvable." };
+                return res.redirect("/admin/offers");
+            }
+
+            const data = parseOfferBody(req.body, existing.rows[0].slug);
+
+            const eggsError = validateOfferEggs(data.eggs);
+            if (eggsError) {
+                const formData = await loadFormData();
+                return res.status(400).render("admin/offer-form", {
+                    title: "Modifier offre - Admin",
+                    offer: { id },
+                    error: eggsError,
+                    values: req.body,
+                    eggs: data.eggs,
+                    ...formData,
+                });
+            }
+
+            await query(
+                `UPDATE offers SET name=$1, category_id=$2, price=$3, vcpu=$4, ram_gb=$5, storage_gb=$6,
+                 bandwidth=$7, features=$8, featured=$9, active=$10, order_index=$11,
+                 pterodactyl_nest_id=$12, pterodactyl_egg_id=$13, pterodactyl_location_id=$14,
+                 memory_mb=$15, cpu_limit=$16, disk_mb=$17, swap_mb=$18, io=$19, databases=$20, backups=$21, allocations=$22
+                 WHERE id=$23`,
+                [
+                    data.name, data.category_id, data.price,
+                    data.vcpu, data.ram_gb, data.storage_gb, data.bandwidth,
+                    data.features, data.featured, data.active, data.order_index,
+                    data.pterodactyl_nest_id, data.pterodactyl_egg_id, data.pterodactyl_location_id,
+                    data.memory_mb, data.cpu_limit, data.disk_mb, data.swap_mb, data.io, data.databases, data.backups, data.allocations,
+                    id,
+                ]
+            );
+
+            await query("DELETE FROM offer_locations WHERE offer_id = $1", [id]);
+            for (const locationId of data.locationIds) {
+                await query(
+                    "INSERT INTO offer_locations (offer_id, location_id) VALUES ($1, $2)",
+                    [id, locationId]
+                );
+            }
+            await saveOfferEggs(id, data.eggs);
+
+            req.session.flash = { type: "success", message: "Offre mise à jour." };
+            res.redirect("/admin/offers");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/offers/:id/delete
+router.post("/offers/:id/delete", async (req, res, next) => {
+    try {
+        await query("DELETE FROM offers WHERE id = $1", [req.params.id]);
+        req.session.flash = { type: "success", message: "Offre supprimée." };
+        res.redirect("/admin/offers");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------- LOCATIONS ----------------------
+
+// GET /admin/locations
+router.get("/locations", async (req, res, next) => {
+    try {
+        const result = await query("SELECT * FROM locations ORDER BY order_index, name");
+        res.render("admin/locations", {
+            title: "Localisations - Admin",
+            active: "locations",
+            locations: result.rows,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/locations/new
+router.get("/locations/new", (req, res) => {
+    res.render("admin/location-form", {
+        title: "Nouvelle localisation - Admin",
+        active: "locations",
+        location: null,
+        error: null,
+        values: {},
+    });
+});
+
+// GET /admin/locations/:id/edit
+router.get("/locations/:id/edit", async (req, res, next) => {
+    try {
+        const result = await query("SELECT * FROM locations WHERE id = $1", [req.params.id]);
+        if (result.rows.length === 0) return res.redirect("/admin/locations");
+        const location = result.rows[0];
+        res.render("admin/location-form", {
+            title: "Modifier localisation - Admin",
+            active: "locations",
+            location,
+            error: null,
+            values: location,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+function parseLocationBody(body) {
+    return {
+        code: body.code.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+        name: body.name.trim(),
+        description: body.description ? body.description.trim() : "",
+        flag: body.flag ? body.flag.trim() : "",
+        pterodactyl_location_id: parseInt(body.pterodactyl_location_id, 10) || null,
+        order_index: parseInt(body.order_index, 10) || 0,
+        active: !!body.active,
+    };
+}
+
+// POST /admin/locations
+router.post(
+    "/locations",
+    [
+        body("code").trim().notEmpty().withMessage("Le code est requis."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/location-form", {
+                title: "Nouvelle localisation - Admin",
+                location: null,
+                error: errors.array()[0].msg,
+                values: req.body,
+            });
+        }
+
+        const data = parseLocationBody(req.body);
+        try {
+            await query(
+                `INSERT INTO locations (code, name, description, flag, pterodactyl_location_id, active, order_index)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                [data.code, data.name, data.description, data.flag, data.pterodactyl_location_id, data.active, data.order_index]
+            );
+            req.session.flash = { type: "success", message: "Localisation créée." };
+            res.redirect("/admin/locations");
+        } catch (err) {
+            if (err.code === "23505") {
+                return res.status(400).render("admin/location-form", {
+                    title: "Nouvelle localisation - Admin",
+                    location: null,
+                    error: "Ce code est déjà utilisé.",
+                    values: req.body,
+                });
+            }
+            next(err);
+        }
+    }
+);
+
+// POST /admin/locations/:id
+router.post(
+    "/locations/:id",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/location-form", {
+                title: "Modifier localisation - Admin",
+                location: { id: req.params.id },
+                error: errors.array()[0].msg,
+                values: req.body,
+            });
+        }
+
+        const id = parseInt(req.params.id, 10);
+        const data = parseLocationBody(req.body);
+        try {
+            await query(
+                `UPDATE locations SET name=$1, description=$2, flag=$3, pterodactyl_location_id=$4, active=$5, order_index=$6 WHERE id=$7`,
+                [data.name, data.description, data.flag, data.pterodactyl_location_id, data.active, data.order_index, id]
+            );
+            req.session.flash = { type: "success", message: "Localisation mise à jour." };
+            res.redirect("/admin/locations");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/locations/:id/delete
+router.post("/locations/:id/delete", async (req, res, next) => {
+    try {
+        await query("DELETE FROM locations WHERE id = $1", [req.params.id]);
+        req.session.flash = { type: "success", message: "Localisation supprimée." };
+        res.redirect("/admin/locations");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------- CATEGORIES ----------------------
+
+// GET /admin/categories
+router.get("/categories", async (req, res, next) => {
+    try {
+        const result = await query("SELECT * FROM categories ORDER BY order_index, name");
+        res.render("admin/categories", {
+            title: "Catégories - Admin",
+            active: "categories",
+            categories: result.rows,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/categories/new
+router.get("/categories/new", (req, res) => {
+    res.render("admin/category-form", {
+        title: "Nouvelle catégorie - Admin",
+        active: "categories",
+        category: null,
+        error: null,
+        values: {},
+    });
+});
+
+// GET /admin/categories/:id/edit
+router.get("/categories/:id/edit", async (req, res, next) => {
+    try {
+        const result = await query("SELECT * FROM categories WHERE id = $1", [req.params.id]);
+        if (result.rows.length === 0) return res.redirect("/admin/categories");
+        const category = result.rows[0];
+        res.render("admin/category-form", {
+            title: "Modifier catégorie - Admin",
+            active: "categories",
+            category,
+            error: null,
+            values: category,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+function parseCategoryBody(body, existingSlug = null) {
+    return {
+        slug: existingSlug || (body.slug ? body.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-") : ""),
+        name: body.name.trim(),
+        description: body.description ? body.description.trim() : "",
+        icon: body.icon ? body.icon.trim() : "",
+        order_index: parseInt(body.order_index, 10) || 0,
+        active: !!body.active,
+    };
+}
+
+// POST /admin/categories
+router.post(
+    "/categories",
+    [
+        body("slug").trim().notEmpty().withMessage("Le slug est requis."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/category-form", {
+                title: "Nouvelle catégorie - Admin",
+                category: null,
+                error: errors.array()[0].msg,
+                values: req.body,
+            });
+        }
+
+        const data = parseCategoryBody(req.body);
+        try {
+            await query(
+                `INSERT INTO categories (slug, name, description, icon, active, order_index)
+                 VALUES ($1, $2, $3, $4, $5, $6)`,
+                [data.slug, data.name, data.description, data.icon, data.active, data.order_index]
+            );
+            req.session.flash = { type: "success", message: "Catégorie créée." };
+            res.redirect("/admin/categories");
+        } catch (err) {
+            if (err.code === "23505") {
+                return res.status(400).render("admin/category-form", {
+                    title: "Nouvelle catégorie - Admin",
+                    category: null,
+                    error: "Ce slug est déjà utilisé.",
+                    values: req.body,
+                });
+            }
+            next(err);
+        }
+    }
+);
+
+// POST /admin/categories/:id
+router.post(
+    "/categories/:id",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/category-form", {
+                title: "Modifier catégorie - Admin",
+                category: { id: req.params.id },
+                error: errors.array()[0].msg,
+                values: req.body,
+            });
+        }
+
+        const id = parseInt(req.params.id, 10);
+        try {
+            const existing = await query("SELECT slug FROM categories WHERE id = $1", [id]);
+            if (existing.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Catégorie introuvable." };
+                return res.redirect("/admin/categories");
+            }
+
+            const data = parseCategoryBody(req.body, existing.rows[0].slug);
+            await query(
+                `UPDATE categories SET name=$1, description=$2, icon=$3, active=$4, order_index=$5 WHERE id=$6`,
+                [data.name, data.description, data.icon, data.active, data.order_index, id]
+            );
+            req.session.flash = { type: "success", message: "Catégorie mise à jour." };
+            res.redirect("/admin/categories");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/categories/:id/delete
+router.post("/categories/:id/delete", async (req, res, next) => {
+    try {
+        await query("DELETE FROM categories WHERE id = $1", [req.params.id]);
+        req.session.flash = { type: "success", message: "Catégorie supprimée." };
+        res.redirect("/admin/categories");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------- CONTENT ----------------------
+
+// GET /admin/content
+router.get("/content", async (req, res, next) => {
+    try {
+        const blocks = await getContentBlocks();
+        res.render("admin/content", {
+            title: "Contenu - Admin",
+            active: "content",
+            blocks,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /admin/content
+router.post("/content", async (req, res, next) => {
+    try {
+        const updates = req.body.content || {};
+        for (const [key, value] of Object.entries(updates)) {
+            await query(
+                "UPDATE content_blocks SET value = $1, updated_at = NOW() WHERE key = $2",
+                [value, key]
+            );
+        }
+        req.session.flash = { type: "success", message: "Contenu mis à jour." };
+        res.redirect("/admin/content");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------- INVOICES ----------------------
+
+// GET /admin/invoices
+router.get("/invoices", async (req, res, next) => {
+    try {
+        const invoices = await getAllInvoices();
+        res.render("admin/invoices", {
+            title: "Factures - Admin",
+            active: "invoices",
+            invoices,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/invoices/new
+router.get("/invoices/new", async (req, res, next) => {
+    try {
+        const usersResult = await query(
+            "SELECT id, name, email FROM users WHERE role = 'client' AND active = true ORDER BY name"
+        );
+        const dueDate = new Date();
+        dueDate.setDate(dueDate.getDate() + 14);
+        res.render("admin/invoice-form", {
+            title: "Nouvelle facture - Admin",
+            active: "invoices",
+            clients: usersResult.rows,
+            error: null,
+            values: {
+                user_id: req.query.user_id || "",
+                currency: "CHF",
+                due_date: dueDate.toISOString().slice(0, 10),
+            },
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+function parseInvoiceItems(text, currency) {
+    if (!text) return [];
+    return text
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+            const separatorIndex = line.lastIndexOf(":");
+            if (separatorIndex === -1) {
+                return { type: "custom", name: line, price: 0, currency };
+            }
+            const name = line.slice(0, separatorIndex).trim();
+            const price = parseFloat(line.slice(separatorIndex + 1).trim().replace(",", "."));
+            return {
+                type: "custom",
+                name: name || line,
+                price: Number.isNaN(price) ? 0 : price,
+                currency,
+            };
+        });
+}
+
+// POST /admin/invoices
+router.post(
+    "/invoices",
+    [
+        body("user_id").isInt().withMessage("Un client est requis."),
+        body("description").trim().notEmpty().withMessage("La description est requise."),
+        body("amount").isFloat({ min: 0.01 }).withMessage("Le montant doit être supérieur à 0."),
+        body("currency").trim().isLength({ min: 3, max: 3 }).withMessage("Devise invalide (3 lettres)."),
+        body("due_date").optional({ checkFalsy: true }).isISO8601().withMessage("Date d'échéance invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        const loadClients = async () =>
+            (await query("SELECT id, name, email FROM users WHERE role = 'client' AND active = true ORDER BY name")).rows;
+
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/invoice-form", {
+                title: "Nouvelle facture - Admin",
+                active: "invoices",
+                clients: await loadClients(),
+                error: errors.array()[0].msg,
+                values: req.body,
+            });
+        }
+
+        const userId = parseInt(req.body.user_id, 10);
+        const amount = Math.round(parseFloat(req.body.amount) * 100) / 100;
+        const currency = req.body.currency.trim().toUpperCase();
+        const description = req.body.description.trim();
+
+        try {
+            const userResult = await query("SELECT id FROM users WHERE id = $1", [userId]);
+            if (userResult.rows.length === 0) {
+                return res.status(400).render("admin/invoice-form", {
+                    title: "Nouvelle facture - Admin",
+                    active: "invoices",
+                    clients: await loadClients(),
+                    error: "Client introuvable.",
+                    values: req.body,
+                });
+            }
+
+            let dueDays = 14;
+            if (req.body.due_date) {
+                const diff = new Date(req.body.due_date).getTime() - Date.now();
+                dueDays = Math.max(1, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+            }
+
+            const items = parseInvoiceItems(req.body.items, currency);
+
+            const invoice = await createInvoice({
+                userId,
+                amount,
+                currency,
+                description,
+                items,
+                dueDays,
+            });
+
+            req.session.flash = { type: "success", message: `Facture ${invoice.invoice_number} créée.` };
+            res.redirect(`/admin/invoices/${invoice.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// GET /admin/invoices/:id
+router.get(
+    "/invoices/:id",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/invoices");
+        }
+
+        try {
+            const invoice = await getInvoiceById(req.params.id);
+            if (!invoice) {
+                req.session.flash = { type: "error", message: "Facture introuvable." };
+                return res.redirect("/admin/invoices");
+            }
+            res.render("admin/invoice", {
+                title: `Facture ${invoice.invoice_number} - Admin`,
+                active: "invoices",
+                invoice,
+                flash: req.session.flash,
+            });
+            delete req.session.flash;
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// GET /admin/invoices/:id/pdf
+router.get(
+    "/invoices/:id/pdf",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/invoices");
+        }
+
+        try {
+            const invoice = await getInvoiceById(req.params.id);
+            if (!invoice) {
+                req.session.flash = { type: "error", message: "Facture introuvable." };
+                return res.redirect("/admin/invoices");
+            }
+
+            const userResult = await query("SELECT * FROM users WHERE id = $1", [invoice.user_id]);
+            const pdfBuffer = await generateInvoicePdf(invoice, userResult.rows[0], invoice.items || []);
+
+            res.setHeader("Content-Type", "application/pdf");
+            res.setHeader("Content-Disposition", `attachment; filename="${invoice.invoice_number}.pdf"`);
+            res.send(pdfBuffer);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/invoices/:id/mark-paid
+router.post(
+    "/invoices/:id/mark-paid",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/invoices");
+        }
+
+        try {
+            const invoice = await markInvoicePaid(req.params.id);
+            req.session.flash = {
+                type: invoice ? "success" : "error",
+                message: invoice ? "Facture marquée comme payée." : "Impossible de marquer cette facture comme payée.",
+            };
+            res.redirect(`/admin/invoices/${req.params.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/invoices/:id/cancel
+router.post(
+    "/invoices/:id/cancel",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/invoices");
+        }
+
+        try {
+            const invoice = await cancelInvoice(req.params.id);
+            req.session.flash = {
+                type: invoice ? "success" : "error",
+                message: invoice ? "Facture annulée." : "Impossible d'annuler cette facture.",
+            };
+            res.redirect(`/admin/invoices/${req.params.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// ---------------------- PROMO CODES ----------------------
+
+// GET /admin/promo-codes
+router.get("/promo-codes", async (req, res, next) => {
+    try {
+        const result = await query("SELECT * FROM promo_codes ORDER BY created_at DESC");
+        res.render("admin/promo-codes", {
+            title: "Codes promo - Admin",
+            active: "promo-codes",
+            promoCodes: result.rows,
+            flash: res.locals.flash,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/promo-codes/new
+router.get("/promo-codes/new", async (req, res, next) => {
+    try {
+        const offers = await query("SELECT slug, name FROM offers ORDER BY order_index, name");
+        res.render("admin/promo-code-form", {
+            title: "Nouveau code promo - Admin",
+            active: "promo-codes",
+            promoCode: null,
+            error: null,
+            values: {},
+            offers: offers.rows,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/promo-codes/:id/edit
+router.get("/promo-codes/:id/edit", async (req, res, next) => {
+    try {
+        const [codeResult, offers] = await Promise.all([
+            query("SELECT * FROM promo_codes WHERE id = $1", [req.params.id]),
+            query("SELECT slug, name FROM offers ORDER BY order_index, name"),
+        ]);
+        if (codeResult.rows.length === 0) {
+            req.session.flash = { type: "error", message: "Code promo introuvable." };
+            return res.redirect("/admin/promo-codes");
+        }
+        res.render("admin/promo-code-form", {
+            title: "Modifier code promo - Admin",
+            active: "promo-codes",
+            promoCode: codeResult.rows[0],
+            error: null,
+            values: codeResult.rows[0],
+            offers: offers.rows,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+function parsePromoCodeBody(body, existingCode = null) {
+    return {
+        code: existingCode || body.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, ""),
+        discount_type: body.discount_type,
+        discount_value: parseFloat(body.discount_value),
+        max_uses: body.max_uses ? parseInt(body.max_uses, 10) || null : null,
+        valid_from: body.valid_from || null,
+        valid_to: body.valid_to || null,
+        applicable_offer_slug: body.applicable_offer_slug ? body.applicable_offer_slug.trim() : null,
+        active: !!body.active,
+    };
+}
+
+function formatDateInput(value) {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
+// POST /admin/promo-codes
+router.post(
+    "/promo-codes",
+    [
+        body("code").trim().notEmpty().withMessage("Le code est requis."),
+        body("discount_type").isIn(["percent", "fixed"]).withMessage("Type de réduction invalide."),
+        body("discount_value").isFloat({ min: 0.01 }).withMessage("Valeur de réduction invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        const loadOffers = async () => (await query("SELECT slug, name FROM offers ORDER BY order_index, name")).rows;
+
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/promo-code-form", {
+                title: "Nouveau code promo - Admin",
+                active: "promo-codes",
+                promoCode: null,
+                error: errors.array()[0].msg,
+                values: req.body,
+                offers: await loadOffers(),
+            });
+        }
+
+        const data = parsePromoCodeBody(req.body);
+        if (data.discount_type === "percent" && data.discount_value > 100) {
+            return res.status(400).render("admin/promo-code-form", {
+                title: "Nouveau code promo - Admin",
+                active: "promo-codes",
+                promoCode: null,
+                error: "Le pourcentage ne peut pas dépasser 100.",
+                values: req.body,
+                offers: await loadOffers(),
+            });
+        }
+
+        try {
+            await query(
+                `INSERT INTO promo_codes (code, discount_type, discount_value, max_uses, valid_from, valid_to, applicable_offer_slug, active)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                [
+                    data.code, data.discount_type, data.discount_value, data.max_uses,
+                    formatDateInput(data.valid_from), formatDateInput(data.valid_to),
+                    data.applicable_offer_slug, data.active,
+                ]
+            );
+            req.session.flash = { type: "success", message: "Code promo créé." };
+            res.redirect("/admin/promo-codes");
+        } catch (err) {
+            if (err.code === "23505") {
+                return res.status(400).render("admin/promo-code-form", {
+                    title: "Nouveau code promo - Admin",
+                    active: "promo-codes",
+                    promoCode: null,
+                    error: "Ce code existe déjà.",
+                    values: req.body,
+                    offers: await loadOffers(),
+                });
+            }
+            next(err);
+        }
+    }
+);
+
+// POST /admin/promo-codes/:id
+router.post(
+    "/promo-codes/:id",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("discount_type").isIn(["percent", "fixed"]).withMessage("Type de réduction invalide."),
+        body("discount_value").isFloat({ min: 0.01 }).withMessage("Valeur de réduction invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        const id = parseInt(req.params.id, 10);
+        const loadOffers = async () => (await query("SELECT slug, name FROM offers ORDER BY order_index, name")).rows;
+
+        if (!errors.isEmpty()) {
+            return res.status(400).render("admin/promo-code-form", {
+                title: "Modifier code promo - Admin",
+                active: "promo-codes",
+                promoCode: { id },
+                error: errors.array()[0].msg,
+                values: req.body,
+                offers: await loadOffers(),
+            });
+        }
+
+        try {
+            const existing = await query("SELECT code FROM promo_codes WHERE id = $1", [id]);
+            if (existing.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Code promo introuvable." };
+                return res.redirect("/admin/promo-codes");
+            }
+
+            const data = parsePromoCodeBody(req.body, existing.rows[0].code);
+            if (data.discount_type === "percent" && data.discount_value > 100) {
+                return res.status(400).render("admin/promo-code-form", {
+                    title: "Modifier code promo - Admin",
+                    active: "promo-codes",
+                    promoCode: { id },
+                    error: "Le pourcentage ne peut pas dépasser 100.",
+                    values: req.body,
+                    offers: await loadOffers(),
+                });
+            }
+
+            await query(
+                `UPDATE promo_codes SET
+                    discount_type = $1, discount_value = $2, max_uses = $3,
+                    valid_from = $4, valid_to = $5, applicable_offer_slug = $6, active = $7
+                 WHERE id = $8`,
+                [
+                    data.discount_type, data.discount_value, data.max_uses,
+                    formatDateInput(data.valid_from), formatDateInput(data.valid_to),
+                    data.applicable_offer_slug, data.active, id,
+                ]
+            );
+            req.session.flash = { type: "success", message: "Code promo mis à jour." };
+            res.redirect("/admin/promo-codes");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/promo-codes/:id/toggle
+router.post("/promo-codes/:id/toggle", async (req, res, next) => {
+    try {
+        await query("UPDATE promo_codes SET active = NOT active WHERE id = $1", [req.params.id]);
+        req.session.flash = { type: "success", message: "État du code promo mis à jour." };
+        res.redirect("/admin/promo-codes");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /admin/promo-codes/:id/delete
+router.post("/promo-codes/:id/delete", async (req, res, next) => {
+    try {
+        await query("DELETE FROM promo_codes WHERE id = $1", [req.params.id]);
+        req.session.flash = { type: "success", message: "Code promo supprimé." };
+        res.redirect("/admin/promo-codes");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------- SETTINGS ----------------------
+
+const SETTINGS_KEYS = [
+    "PTERODACTYL_URL",
+    "PTERODACTYL_API_KEY",
+    "PTERODACTYL_DEFAULT_NEST_ID",
+    "PTERODACTYL_DEFAULT_EGG_ID",
+    "PTERODACTYL_DEFAULT_LOCATION_ID",
+];
+
+// GET /admin/settings
+router.get("/settings", async (req, res, next) => {
+    try {
+        const stored = await getSettings(SETTINGS_KEYS);
+        const values = {};
+        for (const key of SETTINGS_KEYS) {
+            values[key] = stored[key] || process.env[key] || "";
+        }
+        res.render("admin/settings", {
+            title: "Paramètres - Admin",
+            active: "settings",
+            values,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /admin/settings
+router.post("/settings", async (req, res, next) => {
+    try {
+        for (const key of SETTINGS_KEYS) {
+            const value = req.body[key] !== undefined ? String(req.body[key]).trim() : "";
+            await setSetting(key, value);
+        }
+        await ptero.refreshConfig();
+        req.session.flash = { type: "success", message: "Paramètres enregistrés." };
+        res.redirect("/admin/settings");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------- PDF TEMPLATE ----------------------
+
+// GET /admin/pdf-template
+router.get("/pdf-template", async (req, res, next) => {
+    try {
+        const templateHtml = await getInvoiceTemplate();
+        res.render("admin/pdf-template", {
+            title: "Template PDF - Admin",
+            active: "pdf-template",
+            templateHtml,
+            previewHtml: buildInvoicePreviewHtml(templateHtml),
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /admin/pdf-template
+router.post("/pdf-template", async (req, res, next) => {
+    try {
+        const templateHtml = String(req.body.template_html || "").trim();
+        if (!templateHtml) {
+            req.session.flash = { type: "error", message: "Le template ne peut pas être vide." };
+            return res.redirect("/admin/pdf-template");
+        }
+
+        if (req.body.action === "preview") {
+            // Prévisualisation sans enregistrer
+            return res.render("admin/pdf-template", {
+                title: "Template PDF - Admin",
+                active: "pdf-template",
+                templateHtml,
+                previewHtml: buildInvoicePreviewHtml(templateHtml),
+                flash: null,
+            });
+        }
+
+        await saveInvoiceTemplate(templateHtml);
+        req.session.flash = { type: "success", message: "Template PDF enregistré." };
+        res.redirect("/admin/pdf-template");
+    } catch (err) {
+        next(err);
+    }
+});
+
+module.exports = router;

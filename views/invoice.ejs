@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('partials/head') %>
+    <style>
+        .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
+        .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
+        .brutal-border { border: 2px solid #1b1b1b; }
+        .brutal-border-thick { border: 4px solid #1b1b1b; }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('partials/nav', { active: 'dashboard' }) %>
+
+    <main class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+            <div>
+                <a href="/invoices" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour aux factures</a>
+                <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight mt-2">Facture <%= invoice.invoice_number %></h1>
+            </div>
+            <div class="flex flex-col items-start md:items-end gap-3">
+                <span class="inline-block border-border-width-thin border-on-surface px-3 py-2 font-label-sm text-label-sm uppercase
+                    <%= invoice.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : invoice.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-error-container text-on-error-container' %>">
+                    <%= invoice.status === 'paid' ? 'Payée' : invoice.status === 'cancelled' ? 'Annulée' : 'Impayée' %>
+                </span>
+                <a href="/invoices/<%= invoice.id %>/pdf" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 brutal-border brutal-shadow brutal-button-hover transition-all">
+                    Télécharger PDF
+                </a>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
+            <div class="lg:col-span-2 bg-surface brutal-border brutal-shadow p-6 md:p-8">
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Détails</h2>
+                <div class="space-y-4 font-body-md text-body-md">
+                    <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                        <span class="text-on-surface-variant">Numéro</span>
+                        <span class="font-bold"><%= invoice.invoice_number %></span>
+                    </div>
+                    <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                        <span class="text-on-surface-variant">Description</span>
+                        <span class="font-bold"><%= invoice.description || '—' %></span>
+                    </div>
+                    <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                        <span class="text-on-surface-variant">Date d'émission</span>
+                        <span class="font-bold"><%= new Date(invoice.created_at).toLocaleDateString('fr-CH') %></span>
+                    </div>
+                    <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                        <span class="text-on-surface-variant">Date d'échéance</span>
+                        <span class="font-bold"><%= new Date(invoice.due_date).toLocaleDateString('fr-CH') %></span>
+                    </div>
+                    <% if (invoice.paid_at) { %>
+                        <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                            <span class="text-on-surface-variant">Payée le</span>
+                            <span class="font-bold"><%= new Date(invoice.paid_at).toLocaleDateString('fr-CH') %></span>
+                        </div>
+                    <% } %>
+                </div>
+
+                <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-4 border-b-2 border-on-surface pb-2">Articles</h3>
+                <div class="bg-surface-container-lowest brutal-border brutal-shadow-sm overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
+                                <th class="p-4 font-label-sm text-label-sm uppercase">Description</th>
+                                <th class="p-4 font-label-sm text-label-sm uppercase text-right">Prix</th>
+                            </tr>
+                        </thead>
+                        <tbody class="font-body-md text-body-md">
+                            <% (invoice.items || []).forEach(item => { %>
+                                <tr class="border-b-border-width-thin border-on-surface">
+                                    <td class="p-4"><%= item.name %></td>
+                                    <td class="p-4 text-right font-bold"><%= parseFloat(item.price).toFixed(2) %> <%= invoice.currency %></td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-surface brutal-border brutal-shadow p-6 md:p-8 h-fit">
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Total</h2>
+                <div class="text-center py-8">
+                    <div class="font-headline-lg text-headline-lg text-primary"><%= parseFloat(invoice.amount).toFixed(2) %> <%= invoice.currency %></div>
+                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">par mois</div>
+                </div>
+                <% if (invoice.status === 'unpaid') { %>
+                    <div class="mt-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest text-center font-label-sm text-label-sm uppercase text-on-surface-variant">
+                        Paiement via virement ou bulletin
+                    </div>
+                <% } %>
+            </div>
+        </div>
+    </main>
+
+    <%- include('partials/footer', { content: {} }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

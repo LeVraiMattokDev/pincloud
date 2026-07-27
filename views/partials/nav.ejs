@@ -1,0 +1,71 @@
+<!-- TopNavBar -->
+<nav class="fixed top-0 w-full z-50 bg-background border-b-border-width-thick border-on-surface shadow-[4px_4px_0px_0px_rgba(27,27,27,1)]">
+    <div class="max-w-[1440px] mx-auto flex justify-between items-center px-margin-mobile md:px-margin-desktop py-4">
+        <a href="/" class="text-headline-md font-headline-md font-extrabold text-on-surface uppercase">PinCloud</a>
+        
+        <div class="hidden md:flex items-center gap-gutter">
+            <a class="<%= active === 'home' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/">Accueil</a>
+            <a class="<%= active === 'configurer' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/configurer">Configurer</a>
+            <% if (user) { %>
+                <% if (user.role === 'admin' || user.role === 'staff') { %>
+                    <a class="<%= active === 'admin' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/admin">Admin</a>
+                <% } else { %>
+                    <a class="<%= active === 'dashboard' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/dashboard">Espace Client</a>
+                    <a class="<%= active === 'invoices' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/invoices">Factures</a>
+                    <a class="<%= active === 'support' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors flex items-center gap-2" href="/support">Support
+                        <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
+                            <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface font-label-sm text-label-sm"><%= openTicketsCount %></span>
+                        <% } %>
+                    </a>
+                <% } %>
+            <% } %>
+        </div>
+
+        <div class="hidden md:flex items-center gap-4">
+            <% if (user) { %>
+                <span class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= user.name %></span>
+                <form action="/logout" method="POST" class="inline">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="font-label-sm text-label-sm uppercase text-on-surface hover:text-primary transition-colors px-3 py-2">Déconnexion</button>
+                </form>
+            <% } else { %>
+                <a href="/login" class="font-label-sm text-label-sm uppercase text-on-surface hover:text-primary transition-colors px-3 py-2">Connexion</a>
+                <a href="/configurer" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Démarrer</a>
+            <% } %>
+        </div>
+
+        <button id="mobile-menu-btn" class="md:hidden text-on-surface p-1" aria-label="Ouvrir le menu">
+            <span id="menu-icon" class="material-symbols-outlined text-[32px]">menu</span>
+        </button>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div id="mobile-menu" class="hidden-menu md:hidden absolute top-full left-0 w-full bg-surface-container border-b-border-width-thick border-on-surface shadow-[4px_4px_0px_0px_rgba(27,27,27,1)] px-margin-mobile py-4 flex flex-col gap-3">
+        <a class="<%= active === 'home' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/">Accueil</a>
+        <a class="<%= active === 'configurer' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/configurer">Configurer</a>
+        <% if (user) { %>
+            <% if (user.role === 'admin' || user.role === 'staff') { %>
+                <a class="<%= active === 'admin' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/admin">Admin</a>
+            <% } else { %>
+                <a class="<%= active === 'dashboard' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/dashboard">Espace Client</a>
+                <a class="<%= active === 'invoices' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/invoices">Factures</a>
+                <a class="<%= active === 'support' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2 flex items-center gap-2" href="/support">Support
+                    <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
+                        <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface font-label-sm text-label-sm"><%= openTicketsCount %></span>
+                    <% } %>
+                </a>
+            <% } %>
+        <% } %>
+        <div class="flex flex-col gap-2 mt-2">
+            <% if (user) { %>
+                <form action="/logout" method="POST" class="w-full">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="w-full text-center font-label-sm text-label-sm uppercase text-on-surface border-border-width-thin border-on-surface bg-surface py-3 neo-shadow">Déconnexion</button>
+                </form>
+            <% } else { %>
+                <a href="/login" class="w-full text-center font-label-sm text-label-sm uppercase text-on-surface border-border-width-thin border-on-surface bg-surface py-3 neo-shadow">Connexion</a>
+            <% } %>
+            <a href="/configurer" class="w-full text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow">Démarrer</a>
+        </div>
+    </div>
+</nav>

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('partials/head') %>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('partials/nav', { active: 'configurer' }) %>
+
+    <main class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6">
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight"><%= content['configurer.header.title'] %></h1>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2 max-w-2xl"><%= content['configurer.header.subtitle'] %></p>
+        </header>
+
+        <% if (flash && flash.message) { %>
+            <div class="mb-6 p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+                <%= flash.message %>
+            </div>
+        <% } %>
+
+        <form action="/deploy" method="POST" id="deploy-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+                <!-- Left Column: Config Options -->
+                <div class="lg:col-span-8 flex flex-col gap-10 md:gap-12">
+                    
+                    <!-- Section: Plan Selection -->
+                    <section>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">1. Choisir une offre</h2>
+                        <%
+                            let defaultOffer = null;
+                            for (const category of categories) {
+                                if (category.offers.length > 0) {
+                                    defaultOffer = category.offers[0];
+                                    break;
+                                }
+                            }
+                        %>
+                        <div class="flex flex-col gap-10">
+                            <% categories.forEach(category => { %>
+                                <% if (category.offers.length > 0) { %>
+                                    <div class="category-group">
+                                        <h3 class="font-headline-sm text-headline-sm uppercase text-on-surface-variant mb-4 flex items-center gap-2">
+                                            <% if (category.icon) { %><span class="material-symbols-outlined text-[20px]"><%= category.icon %></span><% } %>
+                                            <%= category.name %>
+                                        </h3>
+                                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+                                            <% category.offers.forEach((offer, index) => { %>
+                                                <label data-plan data-name="<%= offer.name %>" data-price="<%= offer.price %>" data-specs="<%= offer.vcpu %> vCPU / <%= offer.ram_gb %> Go RAM" data-offer-slug="<%= offer.slug %>"
+                                                       class="relative block bg-surface border-border-width-thin border-on-surface p-5 md:p-6 neo-shadow neo-hover cursor-pointer group transition-all <%= defaultOffer && defaultOffer.slug === offer.slug ? 'selected-plan' : '' %>">
+                                                    <input type="radio" name="offer_slug" value="<%= offer.slug %>" class="sr-only peer" <%= defaultOffer && defaultOffer.slug === offer.slug ? 'checked' : '' %>>
+                                                    <% if (offer.featured) { %>
+                                                        <div class="absolute -top-3 md:-top-4 right-3 md:right-4 bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-3 py-1 border-border-width-thin border-on-surface">Populaire</div>
+                                                    <% } %>
+                                                    <div class="plan-category font-label-sm text-label-sm uppercase mb-2"><%= offer.category_name %></div>
+                                                    <div class="font-headline-lg text-headline-lg mb-4"><%= offer.price %> <%= offer.currency %><span class="plan-price-suffix font-body-md text-body-md">/mois</span></div>
+                                                    <ul class="space-y-3 font-body-md text-body-md">
+                                                        <% offer.features.forEach(feature => { %>
+                                                            <li class="flex items-center gap-2"><span class="plan-check material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span> <%= feature %></li>
+                                                        <% }) %>
+                                                    </ul>
+                                                </label>
+                                            <% }) %>
+                                        </div>
+                                    </div>
+                                <% } %>
+                            <% }) %>
+                        </div>
+                    </section>
+
+                    <!-- Section: Location -->
+                    <section>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">2. Choisir la localisation</h2>
+                        <div id="location-options" class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                            <% categories.forEach(category => { %>
+                                <% category.offers.forEach(offer => { %>
+                                    <% offer.locations.forEach((location, locIndex) => { %>
+                                        <label class="location-option location-option-<%= offer.slug %> relative flex items-center p-5 md:p-6 border-border-width-thin border-on-surface bg-surface neo-shadow cursor-pointer hover:bg-surface-variant transition-colors group has-[:checked]:bg-primary-container has-[:checked]:border-border-width-thick has-[:checked]:text-on-primary-container <%= defaultOffer && defaultOffer.slug === offer.slug ? '' : 'hidden' %>"
+                                               data-offer-slug="<%= offer.slug %>">
+                                            <input class="peer sr-only" name="location_id" type="radio" value="<%= location.id %>" data-label="<%= location.name %>" <%= defaultOffer && defaultOffer.slug === offer.slug && locIndex === 0 ? 'checked' : '' %>/>
+                                            <div class="flex-1">
+                                                <div class="font-headline-md text-headline-md mb-1"><%= location.flag ? location.flag + ' ' : '' %><%= location.name %></div>
+                                                <div class="font-label-sm text-label-sm uppercase opacity-80"><%= location.description || '' %></div>
+                                            </div>
+                                            <span class="material-symbols-outlined text-[32px] opacity-0 group-has-[:checked]:opacity-100 transition-opacity">location_on</span>
+                                        </label>
+                                    <% }) %>
+                                <% }) %>
+                            <% }) %>
+                        </div>
+                    </section>
+
+                    <!-- Section: Server Name -->
+                    <section>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">3. Nom du serveur</h2>
+                        <input type="text" name="server_name" required placeholder="ex: mon-serveur-minecraft" 
+                               class="w-full bg-surface border-border-width-thin border-on-surface p-4 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
+                    </section>
+
+                    <!-- Section: Billing Period -->
+                    <section>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">4. Durée</h2>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+                            <% (billingPeriods || []).forEach((period, pIndex) => { %>
+                                <label class="relative flex flex-col items-center p-4 md:p-5 border-border-width-thin border-on-surface bg-surface neo-shadow cursor-pointer hover:bg-surface-variant transition-colors has-[:checked]:bg-primary-container has-[:checked]:border-border-width-thick">
+                                    <input class="sr-only" name="months" type="radio" value="<%= period.months %>"
+                                           data-months="<%= period.months %>" data-discount="<%= period.discount_percent %>" data-name="<%= period.name %>"
+                                           <%= pIndex === 0 ? 'checked' : '' %>/>
+                                    <span class="font-headline-md text-headline-md"><%= period.name %></span>
+                                    <% if (parseFloat(period.discount_percent) > 0) { %>
+                                        <span class="mt-2 font-label-sm text-label-sm uppercase font-bold bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface px-2 py-1">-<%= parseFloat(period.discount_percent) %>%</span>
+                                    <% } else { %>
+                                        <span class="mt-2 font-label-sm text-label-sm uppercase text-on-surface-variant">Sans réduction</span>
+                                    <% } %>
+                                </label>
+                            <% }) %>
+                        </div>
+                    </section>
+
+                    <!-- Section: Extras -->
+                    <section>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">5. Options supplémentaires</h2>
+                        <div class="space-y-4">
+                            <label class="flex items-center p-4 border-border-width-thin border-on-surface bg-surface neo-shadow hover:bg-surface-variant cursor-pointer group">
+                                <div class="relative flex items-center justify-center w-6 h-6 border-border-width-thin border-on-surface mr-4 group-has-[:checked]:bg-primary group-has-[:checked]:border-primary transition-colors">
+                                    <input name="backup" value="1" data-extra data-name="<%= content['configurer.extras.backups.label'] %>" data-price="<%= content['configurer.extras.backups.price'] %>" class="sr-only peer" type="checkbox"/>
+                                    <span class="material-symbols-outlined text-on-primary text-[18px] opacity-0 peer-checked:opacity-100 font-bold" style="font-variation-settings: 'FILL' 1;">check</span>
+                                </div>
+                                <div class="flex-1">
+                                    <div class="font-body-lg text-body-lg font-bold"><%= content['configurer.extras.backups.label'] %></div>
+                                    <div class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= content['configurer.extras.backups.description'] %></div>
+                                </div>
+                                <div class="font-label-sm text-label-sm uppercase font-bold">+<%= content['configurer.extras.backups.price'] %> CHF/mois</div>
+                            </label>
+                        </div>
+                    </section>
+
+                    <!-- Section: Promo Code -->
+                    <section>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">6. Code promo</h2>
+                        <input type="text" name="promo_code" placeholder="ex: BIENVENUE10 (optionnel)"
+                               class="w-full bg-surface border-border-width-thin border-on-surface p-4 font-body-md text-body-md uppercase focus:outline-none focus:border-primary neo-shadow-sm">
+                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">La réduction sera appliquée sur la facture si le code est valide.</p>
+                    </section>
+                </div>
+
+                <!-- Right Column: Order Summary -->
+                <div class="lg:col-span-4">
+                    <div class="sticky top-24 md:top-28 border-border-width-thick border-on-surface bg-surface p-5 md:p-6 neo-shadow-lg">
+                        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Récapitulatif</h3>
+                        <div class="space-y-4 mb-8 font-body-md text-body-md">
+                            <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
+                                <div>
+                                    <span id="summary-plan-name" class="font-bold block"><%= defaultOffer ? defaultOffer.name : '' %></span>
+                                    <span id="summary-plan-specs" class="font-label-sm text-label-sm text-on-surface-variant uppercase"><%= defaultOffer ? defaultOffer.vcpu + ' vCPU / ' + defaultOffer.ram_gb + ' Go RAM' : '' %></span>
+                                </div>
+                                <span id="summary-plan-price" class="font-bold"><%= defaultOffer ? parseFloat(defaultOffer.price).toFixed(2) + ' ' + defaultOffer.currency : '0.00' %></span>
+                            </div>
+                            <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
+                                <div>
+                                    <span class="font-bold block">Localisation</span>
+                                    <span id="summary-location" class="font-label-sm text-label-sm text-on-surface-variant uppercase"><%= defaultOffer && defaultOffer.locations[0] ? defaultOffer.locations[0].name : '—' %></span>
+                                </div>
+                                <span>-</span>
+                            </div>
+                            <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-on-surface-variant">
+                                <span id="summary-extras">Aucun extra sélectionné</span>
+                                <span id="summary-extras-price">0.00 CHF</span>
+                            </div>
+                            <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
+                                <span class="font-bold">Durée</span>
+                                <span id="summary-duration" class="font-label-sm text-label-sm uppercase">1 mois</span>
+                            </div>
+                            <div id="summary-discount-row" class="hidden flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-secondary">
+                                <span class="font-bold">Réduction durée</span>
+                                <span id="summary-discount">-0.00 CHF</span>
+                            </div>
+                        </div>
+                        <div class="bg-secondary-container text-on-secondary-container p-4 border-border-width-thin border-on-surface mb-6 flex justify-between items-center">
+                            <span class="font-label-sm text-label-sm uppercase font-bold">Total</span>
+                            <span id="summary-total" class="font-headline-lg text-headline-lg"><%= defaultOffer ? parseFloat(defaultOffer.price).toFixed(2) + ' ' + defaultOffer.currency : '0.00 CHF' %></span>
+                        </div>
+                        <button id="deploy-btn" type="submit" class="w-full font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface bg-primary text-on-primary neo-shadow neo-hover active:scale-[0.98] transition-all flex justify-center items-center gap-2">
+                            Déployer le serveur <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">rocket_launch</span>
+                        </button>
+                        <p class="text-center font-label-sm text-label-sm text-on-surface-variant mt-4 uppercase">En déployant, tu acceptes nos CGV.</p>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </main>
+
+    <%- include('partials/footer', { content }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

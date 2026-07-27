@@ -1,0 +1,63 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Dashboard</h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Vue d'ensemble de l'infrastructure PinCloud.</p>
+    </div>
+</header>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-gutter mb-gutter">
+    <div class="bg-surface-container-lowest border-border-width-thin border-on-surface p-6 neo-shadow relative overflow-hidden group">
+        <div class="absolute top-0 right-0 w-16 h-16 bg-primary border-l-border-width-thin border-b-border-width-thin border-on-surface flex items-center justify-center translate-x-4 -translate-y-4 group-hover:translate-x-0 group-hover:translate-y-0 transition-transform">
+            <span class="material-symbols-outlined text-on-primary">group</span>
+        </div>
+        <h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase mb-2">Clients actifs</h3>
+        <div class="font-headline-lg text-headline-lg text-on-surface"><%= stats.users %></div>
+    </div>
+    <div class="bg-surface-container-lowest border-border-width-thin border-on-surface p-6 neo-shadow relative overflow-hidden group">
+        <div class="absolute top-0 right-0 w-16 h-16 bg-secondary-container border-l-border-width-thin border-b-border-width-thin border-on-surface flex items-center justify-center translate-x-4 -translate-y-4 group-hover:translate-x-0 group-hover:translate-y-0 transition-transform">
+            <span class="material-symbols-outlined text-on-surface">dns</span>
+        </div>
+        <h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase mb-2">Serveurs provisionnés</h3>
+        <div class="font-headline-lg text-headline-lg text-on-surface"><%= stats.servers %></div>
+    </div>
+    <div class="bg-surface-container-lowest border-border-width-thin border-on-surface p-6 neo-shadow relative overflow-hidden group">
+        <div class="absolute top-0 right-0 w-16 h-16 bg-tertiary border-l-border-width-thin border-b-border-width-thin border-on-surface flex items-center justify-center translate-x-4 -translate-y-4 group-hover:translate-x-0 group-hover:translate-y-0 transition-transform">
+            <span class="material-symbols-outlined text-on-tertiary">inventory_2</span>
+        </div>
+        <h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase mb-2">Offres actives</h3>
+        <div class="font-headline-lg text-headline-lg text-on-surface"><%= stats.offers %></div>
+    </div>
+    <div class="bg-surface-container-lowest border-border-width-thin border-on-surface p-6 neo-shadow relative overflow-hidden group">
+        <div class="absolute top-0 right-0 w-16 h-16 bg-primary border-l-border-width-thin border-b-border-width-thin border-on-surface flex items-center justify-center translate-x-4 -translate-y-4 group-hover:translate-x-0 group-hover:translate-y-0 transition-transform">
+            <span class="material-symbols-outlined text-on-primary">account_balance_wallet</span>
+        </div>
+        <h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase mb-2">MRR estimé (CHF)</h3>
+        <div class="font-headline-lg text-headline-lg text-on-surface"><%= stats.mrr.toFixed(2) %></div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-gutter">
+    <a href="/admin/users" class="bg-surface border-border-width-thick border-on-surface p-6 neo-shadow neo-hover transition-all flex items-center justify-between">
+        <div>
+            <h3 class="font-headline-md text-headline-md uppercase">Utilisateurs</h3>
+            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Gérer les comptes clients et admin.</p>
+        </div>
+        <span class="material-symbols-outlined text-[40px] text-primary">arrow_forward</span>
+    </a>
+    <a href="/admin/offers" class="bg-surface border-border-width-thick border-on-surface p-6 neo-shadow neo-hover transition-all flex items-center justify-between">
+        <div>
+            <h3 class="font-headline-md text-headline-md uppercase">Offres</h3>
+            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Configurer les offres et prix.</p>
+        </div>
+        <span class="material-symbols-outlined text-[40px] text-primary">arrow_forward</span>
+    </a>
+    <a href="/admin/content" class="bg-surface border-border-width-thick border-on-surface p-6 neo-shadow neo-hover transition-all flex items-center justify-between">
+        <div>
+            <h3 class="font-headline-md text-headline-md uppercase">Contenu</h3>
+            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Modifier les textes du site.</p>
+        </div>
+        <span class="material-symbols-outlined text-[40px] text-primary">arrow_forward</span>
+    </a>
+</div>

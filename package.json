@@ -1,0 +1,46 @@
+{
+  "name": "pincloud",
+  "version": "1.0.0",
+  "description": "PinCloud - Hébergement suisse avec panel admin paramétrable",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "dev:full": "node db/dev-server.mjs",
+    "db:start": "node db/start-postgres.mjs",
+    "db:setup:local": "node db/setup-local.mjs",
+    "db:init": "node db/run-sql.js db/init.sql",
+    "db:seed": "node db/seed.js",
+    "db:setup": "npm run db:init && npm run db:seed"
+  },
+  "keywords": [
+    "hosting",
+    "switzerland",
+    "vps",
+    "dashboard",
+    "admin"
+  ],
+  "author": "PinCloud AG",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.18.1",
+    "bcryptjs": "^2.4.3",
+    "connect-pg-simple": "^10.0.0",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "ejs-mate": "^4.0.0",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0",
+    "express-session": "^1.18.0",
+    "express-validator": "^7.2.0",
+    "helmet": "^7.1.0",
+    "pdfkit": "^0.19.1",
+    "pg": "^8.13.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "embedded-postgres": "^18.4.0-beta.17"
+  }
+}

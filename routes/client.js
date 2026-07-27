@@ -1,0 +1,732 @@
+const express = require("express");
+const bcrypt = require("bcryptjs");
+const { body, param, validationResult } = require("express-validator");
+const { query } = require("../config/database");
+const { requireAuth } = require("../middleware/auth");
+const { deployServer } = require("../lib/deploy");
+const { getContentValue } = require("../lib/content");
+const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode } = require("../lib/billing");
+const { generateInvoicePdf } = require("../lib/pdf");
+const ptero = require("../lib/pterodactyl");
+
+const router = express.Router();
+// requireAuth limité aux préfixes privés pour ne pas intercepter les 404 publiques
+router.use(["/dashboard", "/profile", "/deploy", "/servers", "/invoices"], requireAuth);
+
+// GET /dashboard
+router.get("/dashboard", async (req, res, next) => {
+    try {
+        const serversResult = await query(
+            `SELECT s.*, l.name AS location_name, l.flag AS location_flag
+             FROM servers s
+             JOIN locations l ON l.id = s.location_id
+             WHERE s.user_id = $1
+             ORDER BY s.created_at DESC`,
+            [req.session.userId]
+        );
+        res.render("dashboard", {
+            title: "PinCloud - Tableau de bord",
+            servers: serversResult.rows,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /profile
+router.get("/profile", async (req, res, next) => {
+    try {
+        const result = await query(
+            `SELECT id, email, name, role, active, phone, address, city, postal_code, country, company, vat_number, created_at
+             FROM users WHERE id = $1`,
+            [req.session.userId]
+        );
+        res.render("profile", {
+            title: "PinCloud - Mon profil",
+            account: result.rows[0],
+            error: req.session.profileError || null,
+            success: req.session.profileSuccess || null,
+        });
+        delete req.session.profileError;
+        delete req.session.profileSuccess;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /profile
+router.post(
+    "/profile",
+    [
+        body("phone").trim().notEmpty().withMessage("Le numéro de téléphone est requis."),
+        body("address").trim().notEmpty().withMessage("L'adresse est requise."),
+        body("city").trim().notEmpty().withMessage("La ville est requise."),
+        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis."),
+        body("country").trim().notEmpty().withMessage("Le pays est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.profileError = errors.array()[0].msg;
+            return res.redirect("/profile");
+        }
+
+        const { phone, address, city, postal_code, country, company, vat_number } = req.body;
+        try {
+            await query(
+                `UPDATE users SET
+                    phone = $1, address = $2, city = $3, postal_code = $4, country = $5,
+                    company = $6, vat_number = $7
+                 WHERE id = $8`,
+                [phone, address, city, postal_code, country, company || null, vat_number || null, req.session.userId]
+            );
+            req.session.profileSuccess = "Profil mis à jour.";
+            res.redirect("/profile");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /profile/email
+router.post(
+    "/profile/email",
+    [
+        body("email").isEmail().normalizeEmail().withMessage("Adresse email invalide."),
+        body("password").notEmpty().withMessage("Le mot de passe actuel est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.profileError = errors.array()[0].msg;
+            return res.redirect("/profile");
+        }
+
+        const { email, password } = req.body;
+        try {
+            const userResult = await query("SELECT * FROM users WHERE id = $1", [req.session.userId]);
+            const user = userResult.rows[0];
+            if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+                req.session.profileError = "Mot de passe incorrect.";
+                return res.redirect("/profile");
+            }
+
+            const existing = await query("SELECT id FROM users WHERE email = $1 AND id <> $2", [email, req.session.userId]);
+            if (existing.rows.length > 0) {
+                req.session.profileError = "Cette adresse email est déjà utilisée.";
+                return res.redirect("/profile");
+            }
+
+            await query("UPDATE users SET email = $1 WHERE id = $2", [email, req.session.userId]);
+            req.session.userEmail = email;
+            req.session.profileSuccess = "Email mis à jour.";
+            res.redirect("/profile");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /profile/password
+router.post(
+    "/profile/password",
+    [
+        body("current_password").notEmpty().withMessage("Le mot de passe actuel est requis."),
+        body("new_password").isLength({ min: 8 }).withMessage("Le nouveau mot de passe doit faire au moins 8 caractères."),
+        body("new_password_confirm").custom((value, { req }) => {
+            if (value !== req.body.new_password) throw new Error("Les mots de passe ne correspondent pas.");
+            return true;
+        }),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.profileError = errors.array()[0].msg;
+            return res.redirect("/profile");
+        }
+
+        const { current_password, new_password } = req.body;
+        try {
+            const userResult = await query("SELECT * FROM users WHERE id = $1", [req.session.userId]);
+            const user = userResult.rows[0];
+            if (!user || !(await bcrypt.compare(current_password, user.password_hash))) {
+                req.session.profileError = "Mot de passe actuel incorrect.";
+                return res.redirect("/profile");
+            }
+
+            const hash = await bcrypt.hash(new_password, 12);
+            await query("UPDATE users SET password_hash = $1 WHERE id = $2", [hash, req.session.userId]);
+            req.session.profileSuccess = "Mot de passe mis à jour.";
+            res.redirect("/profile");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /deploy
+router.post(
+    "/deploy",
+    [
+        body("offer_slug").trim().notEmpty().withMessage("Une offre est requise."),
+        body("location_id").isInt().withMessage("Une localisation est requise."),
+        body("server_name").trim().notEmpty().withMessage("Un nom de serveur est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/configurer");
+        }
+
+        const { offer_slug, server_name, promo_code } = req.body;
+        const location_id = parseInt(req.body.location_id, 10);
+        const months = parseInt(req.body.months, 10) || 1;
+
+        try {
+            const offerResult = await query(`
+                SELECT o.*, c.name AS category_name
+                FROM offers o
+                JOIN categories c ON c.id = o.category_id
+                WHERE o.slug = $1 AND o.active = true AND c.active = true
+            `, [offer_slug]);
+            if (offerResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Offre invalide." };
+                return res.redirect("/configurer");
+            }
+            const offer = offerResult.rows[0];
+
+            const periodResult = await query(
+                "SELECT * FROM billing_periods WHERE months = $1 AND active = true",
+                [months]
+            );
+            if (periodResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Durée de facturation invalide." };
+                return res.redirect("/configurer");
+            }
+            const period = periodResult.rows[0];
+
+            const locationResult = await query(`
+                SELECT l.* FROM locations l
+                JOIN offer_locations ol ON ol.location_id = l.id
+                WHERE ol.offer_id = $1 AND l.id = $2 AND l.active = true
+            `, [offer.id, location_id]);
+            if (locationResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Cette localisation n'est pas disponible pour cette offre." };
+                return res.redirect("/configurer");
+            }
+            const location = locationResult.rows[0];
+
+            if (promo_code && promo_code.trim()) {
+                const promo = await getActivePromoCode(promo_code, offer.slug);
+                if (!promo) {
+                    req.session.flash = { type: "error", message: "Code promo invalide, expiré ou non applicable à cette offre." };
+                    return res.redirect("/configurer");
+                }
+            }
+
+            const extras = [];
+            if (req.body.backup) {
+                const backupPrice = parseFloat(await getContentValue("configurer.extras.backups.price", "5")) || 5;
+                extras.push({
+                    type: "backup",
+                    name: await getContentValue("configurer.extras.backups.label", "Sauvegardes automatiques"),
+                    price: backupPrice,
+                });
+            }
+
+            await deployServer({
+                userId: req.session.userId,
+                serverName: server_name,
+                offer,
+                location,
+                extras,
+                promoCode: promo_code && promo_code.trim() ? promo_code.trim() : null,
+                duration: { months: period.months, discountPercent: parseFloat(period.discount_percent) },
+            });
+
+            req.session.flash = { type: "success", message: `Serveur "${server_name}" déployé avec succès.` };
+            return res.redirect("/dashboard");
+        } catch (err) {
+            console.error("Deploy error", err);
+            req.session.flash = { type: "error", message: err.message || "Erreur lors du déploiement." };
+            return res.redirect("/configurer");
+        }
+    }
+);
+
+// GET /servers/:id
+router.get(
+    "/servers/:id",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/dashboard");
+        }
+
+        try {
+            const result = await query(
+                `SELECT s.*, l.name AS location_name, l.flag AS location_flag
+                 FROM servers s
+                 JOIN locations l ON l.id = s.location_id
+                 WHERE s.id = $1 AND s.user_id = $2`,
+                [req.params.id, req.session.userId]
+            );
+            if (result.rows.length === 0) {
+                return res.status(404).render("error", {
+                    title: "Serveur non trouvé",
+                    message: "Ce serveur n'existe pas ou ne t'appartient pas.",
+                    user: res.locals.user,
+                });
+            }
+
+            const server = result.rows[0];
+            let pteroStatus = null;
+            let pteroError = null;
+            let eggs = [];
+            let eggsError = null;
+            let invoice = null;
+
+            try {
+                invoice = await getInvoiceByServerId(server.id);
+            } catch (e) {
+                console.error("Invoice load error", e);
+            }
+
+            try {
+                const eggsResult = await query(
+                    `SELECT oe.pterodactyl_egg_id, oe.name
+                     FROM offer_eggs oe
+                     JOIN offers o ON o.id = oe.offer_id
+                     WHERE o.slug = $1
+                     ORDER BY oe.order_index ASC, oe.name ASC`,
+                    [server.offer_slug]
+                );
+                eggs = eggsResult.rows;
+            } catch (e) {
+                eggsError = e.message;
+            }
+
+            await ptero.ensureConfig();
+            if (ptero.isConfigured() && server.pterodactyl_uuid) {
+                try {
+                    pteroStatus = await ptero.getServerStatus(server.pterodactyl_uuid);
+                } catch (e) {
+                    pteroError = e.message;
+                }
+            }
+
+            res.render("server", {
+                title: `PinCloud - ${server.name}`,
+                server,
+                invoice,
+                pteroStatus,
+                pteroError,
+                eggs,
+                eggsError,
+                panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /servers/:id/power
+router.post(
+    "/servers/:id/power",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("signal").isIn(["start", "stop", "restart", "kill"]).withMessage("Action invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/dashboard");
+        }
+
+        try {
+            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
+                req.params.id,
+                req.session.userId,
+            ]);
+            if (result.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/dashboard");
+            }
+
+            const server = result.rows[0];
+            if (!server.pterodactyl_uuid) {
+                req.session.flash = { type: "error", message: "Ce serveur n'est pas lié à Pterodactyl." };
+                return res.redirect(`/servers/${req.params.id}`);
+            }
+
+            await ptero.sendPowerAction(server.pterodactyl_uuid, req.body.signal);
+            req.session.flash = { type: "success", message: `Action "${req.body.signal}" envoyée.` };
+            return res.redirect(`/servers/${req.params.id}`);
+        } catch (err) {
+            console.error("Power action error", err);
+            req.session.flash = { type: "error", message: err.message || "Erreur lors de l'action." };
+            return res.redirect(`/servers/${req.params.id}`);
+        }
+    }
+);
+
+// POST /servers/:id/reinstall
+router.post(
+    "/servers/:id/reinstall",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("egg_id").isInt().withMessage("Egg invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/servers/${req.params.id}`);
+        }
+
+        try {
+            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
+                req.params.id,
+                req.session.userId,
+            ]);
+            if (result.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/dashboard");
+            }
+
+            const server = result.rows[0];
+            if (!server.pterodactyl_server_id) {
+                req.session.flash = { type: "error", message: "Ce serveur n'est pas lié à Pterodactyl." };
+                return res.redirect(`/servers/${req.params.id}`);
+            }
+
+            const offerResult = await query("SELECT * FROM offers WHERE slug = $1", [server.offer_slug]);
+            const offer = offerResult.rows[0];
+            if (!offer) {
+                req.session.flash = { type: "error", message: "Offre introuvable pour ce serveur." };
+                return res.redirect(`/servers/${req.params.id}`);
+            }
+
+            const eggId = parseInt(req.body.egg_id, 10);
+            const eggResult = await query(
+                "SELECT * FROM offer_eggs WHERE offer_id = $1 AND pterodactyl_egg_id = $2",
+                [offer.id, eggId]
+            );
+            if (eggResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Cet egg n'est pas disponible pour cette offre." };
+                return res.redirect(`/servers/${req.params.id}`);
+            }
+
+            await ptero.ensureConfig();
+            const nestId = offer.pterodactyl_nest_id || ptero.getDefaultNestId();
+
+            await ptero.updateServerEgg(server.pterodactyl_server_id, nestId, eggId);
+            await ptero.reinstallServer(server.pterodactyl_server_id);
+
+            req.session.flash = {
+                type: "success",
+                message: "Réinstallation lancée avec le nouvel egg. Toutes les données du serveur seront effacées.",
+            };
+            return res.redirect(`/servers/${req.params.id}`);
+        } catch (err) {
+            console.error("Reinstall error", err);
+            req.session.flash = { type: "error", message: err.message || "Erreur lors de la réinstallation." };
+            return res.redirect(`/servers/${req.params.id}`);
+        }
+    }
+);
+
+// ---------------------- FILE MANAGER ----------------------
+
+async function getUserServer(req, res, idParam) {
+    const id = parseInt(idParam, 10);
+    const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
+        id,
+        req.session.userId,
+    ]);
+    if (result.rows.length === 0) {
+        req.session.flash = { type: "error", message: "Serveur introuvable." };
+        res.redirect("/dashboard");
+        return null;
+    }
+    const server = result.rows[0];
+    if (!server.pterodactyl_uuid) {
+        req.session.flash = { type: "error", message: "Ce serveur n'est pas lié à Pterodactyl." };
+        res.redirect(`/servers/${id}`);
+        return null;
+    }
+    return { id, server };
+}
+
+// GET /servers/:id/files
+router.get("/servers/:id/files", async (req, res, next) => {
+    try {
+        const data = await getUserServer(req, res, req.params.id);
+        if (!data) return;
+        const { id, server } = data;
+
+        const directory = (req.query.dir || "/").toString();
+        let files = [];
+        let filesError = null;
+
+        await ptero.ensureConfig();
+        if (ptero.isConfigured()) {
+            try {
+                files = await ptero.listFiles(server.pterodactyl_uuid, directory);
+            } catch (e) {
+                filesError = e.message;
+            }
+        } else {
+            filesError = "Pterodactyl n'est pas configuré.";
+        }
+
+        res.render("files", {
+            title: `PinCloud - Fichiers ${server.name}`,
+            server,
+            directory,
+            files,
+            filesError,
+            editFile: null,
+            fileContent: null,
+            panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /servers/:id/files/edit
+router.get("/servers/:id/files/edit", async (req, res, next) => {
+    try {
+        const data = await getUserServer(req, res, req.params.id);
+        if (!data) return;
+        const { id, server } = data;
+
+        const filePath = (req.query.file || "").toString();
+        const directory = (req.query.dir || "/").toString();
+        let fileContent = "";
+        let filesError = null;
+
+        if (ptero.isConfigured() && filePath) {
+            try {
+                fileContent = await ptero.getFileContents(server.pterodactyl_uuid, filePath);
+            } catch (e) {
+                filesError = e.message;
+            }
+        }
+
+        res.render("files", {
+            title: `PinCloud - Éditer ${filePath}`,
+            server,
+            directory,
+            files: [],
+            filesError,
+            editFile: filePath,
+            fileContent,
+            panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /servers/:id/files/save
+router.post("/servers/:id/files/save", async (req, res, next) => {
+    try {
+        const data = await getUserServer(req, res, req.params.id);
+        if (!data) return;
+        const { id, server } = data;
+
+        const { file_path, content, dir } = req.body;
+        if (!file_path) {
+            req.session.flash = { type: "error", message: "Chemin du fichier manquant." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        }
+
+        await ptero.writeFile(server.pterodactyl_uuid, file_path, content || "");
+        req.session.flash = { type: "success", message: "Fichier sauvegardé." };
+        return res.redirect(`/servers/${id}/files/edit?file=${encodeURIComponent(file_path)}&dir=${encodeURIComponent(dir || "/")}`);
+    } catch (err) {
+        console.error("File save error", err);
+        req.session.flash = { type: "error", message: err.message || "Erreur lors de la sauvegarde." };
+        return res.redirect(`/servers/${req.params.id}/files`);
+    }
+});
+
+// POST /servers/:id/files/delete
+router.post("/servers/:id/files/delete", async (req, res, next) => {
+    try {
+        const data = await getUserServer(req, res, req.params.id);
+        if (!data) return;
+        const { id, server } = data;
+
+        const { file, dir } = req.body;
+        if (!file) {
+            req.session.flash = { type: "error", message: "Fichier manquant." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        }
+
+        await ptero.deleteFiles(server.pterodactyl_uuid, dir || "/", [file]);
+        req.session.flash = { type: "success", message: "Fichier supprimé." };
+        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+    } catch (err) {
+        console.error("File delete error", err);
+        req.session.flash = { type: "error", message: err.message || "Erreur lors de la suppression." };
+        return res.redirect(`/servers/${req.params.id}/files`);
+    }
+});
+
+// POST /servers/:id/files/rename
+router.post("/servers/:id/files/rename", async (req, res, next) => {
+    try {
+        const data = await getUserServer(req, res, req.params.id);
+        if (!data) return;
+        const { id, server } = data;
+
+        const { from, to, dir } = req.body;
+        if (!from || !to) {
+            req.session.flash = { type: "error", message: "Noms manquants." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        }
+
+        await ptero.renameFile(server.pterodactyl_uuid, dir || "/", from, to);
+        req.session.flash = { type: "success", message: "Fichier renommé." };
+        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+    } catch (err) {
+        console.error("File rename error", err);
+        req.session.flash = { type: "error", message: err.message || "Erreur lors du renommage." };
+        return res.redirect(`/servers/${req.params.id}/files`);
+    }
+});
+
+// POST /servers/:id/files/mkdir
+router.post("/servers/:id/files/mkdir", async (req, res, next) => {
+    try {
+        const data = await getUserServer(req, res, req.params.id);
+        if (!data) return;
+        const { id, server } = data;
+
+        const { name, dir } = req.body;
+        if (!name) {
+            req.session.flash = { type: "error", message: "Nom du dossier manquant." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        }
+
+        await ptero.createDirectory(server.pterodactyl_uuid, dir || "/", name);
+        req.session.flash = { type: "success", message: "Dossier créé." };
+        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+    } catch (err) {
+        console.error("Mkdir error", err);
+        req.session.flash = { type: "error", message: err.message || "Erreur lors de la création du dossier." };
+        return res.redirect(`/servers/${req.params.id}/files`);
+    }
+});
+
+// POST /servers/:id/files/pull
+router.post("/servers/:id/files/pull", async (req, res, next) => {
+    try {
+        const data = await getUserServer(req, res, req.params.id);
+        if (!data) return;
+        const { id, server } = data;
+
+        const { url, file_name, dir } = req.body;
+        if (!url || !file_name) {
+            req.session.flash = { type: "error", message: "URL ou nom de fichier manquant." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        }
+
+        await ptero.pullFile(server.pterodactyl_uuid, dir || "/", url, file_name);
+        req.session.flash = { type: "success", message: "Fichier téléchargé." };
+        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+    } catch (err) {
+        console.error("Pull error", err);
+        req.session.flash = { type: "error", message: err.message || "Erreur lors du téléchargement." };
+        return res.redirect(`/servers/${req.params.id}/files`);
+    }
+});
+
+// ---------------------- INVOICES ----------------------
+
+// GET /invoices
+router.get("/invoices", async (req, res, next) => {
+    try {
+        const invoices = await getInvoicesByUser(req.session.userId);
+        res.render("invoices", {
+            title: "PinCloud - Mes factures",
+            invoices,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /invoices/:id
+router.get(
+    "/invoices/:id",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/invoices");
+        }
+
+        try {
+            const invoice = await getInvoiceById(req.params.id);
+            if (!invoice || invoice.user_id !== req.session.userId) {
+                return res.status(404).render("error", {
+                    title: "Facture non trouvée",
+                    message: "Cette facture n'existe pas ou ne t'appartient pas.",
+                    user: res.locals.user,
+                });
+            }
+            res.render("invoice", {
+                title: `Facture ${invoice.invoice_number}`,
+                invoice,
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// GET /invoices/:id/pdf
+router.get(
+    "/invoices/:id/pdf",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/invoices");
+        }
+
+        try {
+            const invoice = await getInvoiceById(req.params.id);
+            if (!invoice || invoice.user_id !== req.session.userId) {
+                return res.status(404).render("error", {
+                    title: "Facture non trouvée",
+                    message: "Cette facture n'existe pas ou ne t'appartient pas.",
+                    user: res.locals.user,
+                });
+            }
+
+            const userResult = await query("SELECT * FROM users WHERE id = $1", [invoice.user_id]);
+            const pdfBuffer = await generateInvoicePdf(invoice, userResult.rows[0], invoice.items || []);
+
+            res.setHeader("Content-Type", "application/pdf");
+            res.setHeader("Content-Disposition", `attachment; filename="${invoice.invoice_number}.pdf"`);
+            res.send(pdfBuffer);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+module.exports = router;
+

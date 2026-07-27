@@ -1,0 +1,65 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= location ? 'Modifier la localisation' : 'Nouvelle localisation' %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis une localisation de déploiement.</p>
+</header>
+
+<div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+    <% if (error) { %>
+        <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-label-sm text-label-sm uppercase">
+            <%= error %>
+        </div>
+    <% } %>
+
+    <form action="<%= location ? '/admin/locations/' + location.id : '/admin/locations' %>" method="POST" class="flex flex-col gap-6">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Code</label>
+                <input type="text" name="code" required value="<%= values.code || '' %>" <%= location ? 'readonly' : '' %>
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all <%= location ? 'text-on-surface-variant' : '' %>">
+                <% if (!location) { %>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Identifiant unique, non modifiable.</p>
+                <% } %>
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                <input type="text" name="name" required value="<%= values.name || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Description</label>
+                <input type="text" name="description" value="<%= values.description || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Drapeau</label>
+                <input type="text" name="flag" value="<%= values.flag || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Pterodactyl Location ID</label>
+                <input type="number" name="pterodactyl_location_id" value="<%= values.pterodactyl_location_id || '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ordre d'affichage</label>
+                <input type="number" name="order_index" value="<%= values.order_index || 0 %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <label class="flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" name="active" value="1" <%= values.active !== false ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
+            <span class="font-body-md text-body-md font-bold">Active</span>
+        </label>
+        <div class="flex gap-4">
+            <a href="/admin/locations" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
+            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Enregistrer</button>
+        </div>
+    </form>
+</div>

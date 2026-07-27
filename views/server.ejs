@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('partials/head') %>
+    <style>
+        .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
+        .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
+        .brutal-border { border: 2px solid #1b1b1b; }
+        .brutal-border-thick { border: 4px solid #1b1b1b; }
+        .brutal-button-hover:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0px 0px #1b1b1b; }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('partials/nav', { active: 'dashboard' }) %>
+
+    <main class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+            <div>
+                <a href="/dashboard" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au dashboard</a>
+                <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight mt-2"><%= server.name %></h1>
+                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère ton serveur et accède au panel Pterodactyl.</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-4">
+                <a href="/servers/<%= server.id %>/files" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                    <span class="material-symbols-outlined">folder</span> Fichiers
+                </a>
+                <a href="<%= panelUrl %>" target="_blank" rel="noopener" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                    <span class="material-symbols-outlined">open_in_new</span> Ouvrir Pterodactyl
+                </a>
+            </div>
+
+        </header>
+
+        <% if (flash && flash.message) { %>
+            <div class="mb-6 p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+                <%= flash.message %>
+            </div>
+        <% } %>
+
+        <% if (pteroError) { %>
+            <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
+                Erreur Pterodactyl : <%= pteroError %>
+            </div>
+        <% } %>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter mb-gutter">
+            <!-- Status Card -->
+            <div class="md:col-span-1 bg-surface brutal-border brutal-shadow p-6">
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">État</h2>
+                <div class="flex items-center gap-4 mb-6">
+                    <div class="w-4 h-4 bg-primary brutal-border"></div>
+                    <span class="font-label-sm text-label-sm uppercase text-on-surface"><%= server.status %></span>
+                </div>
+                <% if (pteroStatus && pteroStatus.current_state) { %>
+                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">État Pterodactyl</div>
+                    <div class="font-headline-md text-headline-md uppercase mb-4"><%= pteroStatus.current_state %></div>
+                <% } %>
+                <% if (server.ip_address) { %>
+                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse</div>
+                    <div class="font-headline-md text-headline-md font-mono mb-4"><%= server.ip_address %></div>
+                <% } %>
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Localisation</div>
+                <div class="font-headline-md text-headline-md mb-4"><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></div>
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Déployé le</div>
+                <div class="font-body-md text-body-md mb-4"><%= new Date(server.created_at).toLocaleDateString('fr-CH') %></div>
+                <% if (invoice) { %>
+                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Facture</div>
+                    <a href="/invoices/<%= invoice.id %>" class="inline-block font-body-md text-body-md font-bold text-primary hover:underline"><%= invoice.invoice_number %></a>
+                <% } %>
+            </div>
+
+            <!-- Actions Card -->
+            <div class="md:col-span-2 bg-surface brutal-border brutal-shadow p-6">
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Actions</h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <form action="/servers/<%= server.id %>/power" method="POST">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="signal" value="start">
+                        <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex flex-col items-center gap-2">
+                            <span class="material-symbols-outlined text-[24px]">play_arrow</span> Démarrer
+                        </button>
+                    </form>
+                    <form action="/servers/<%= server.id %>/power" method="POST">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="signal" value="stop">
+                        <button type="submit" class="w-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex flex-col items-center gap-2">
+                            <span class="material-symbols-outlined text-[24px]">stop</span> Arrêter
+                        </button>
+                    </form>
+                    <form action="/servers/<%= server.id %>/power" method="POST">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="signal" value="restart">
+                        <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex flex-col items-center gap-2">
+                            <span class="material-symbols-outlined text-[24px]">replay</span> Redémarrer
+                        </button>
+                    </form>
+                    <form action="/servers/<%= server.id %>/power" method="POST">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="signal" value="kill">
+                        <button type="submit" class="w-full bg-error-container text-on-error-container font-label-sm text-label-sm uppercase py-4 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all flex flex-col items-center gap-2">
+                            <span class="material-symbols-outlined text-[24px]">bolt</span> Forcer l'arrêt
+                        </button>
+                    </form>
+                </div>
+
+                <% if (pteroStatus && pteroStatus.resources) { %>
+                    <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <% const resources = pteroStatus.resources; %>
+                        <div>
+                            <div class="flex justify-between items-end mb-2">
+                                <span class="font-label-sm text-label-sm uppercase text-on-surface">CPU</span>
+                                <span class="font-headline-md text-headline-md text-primary"><%= resources.cpu_absolute ? resources.cpu_absolute.toFixed(1) : '0' %>%</span>
+                            </div>
+                            <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
+                                <div class="h-full bg-primary brutal-border-r" style="width: <%= Math.min(resources.cpu_absolute || 0, 100) %>"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-end mb-2">
+                                <span class="font-label-sm text-label-sm uppercase text-on-surface">RAM</span>
+                                <span class="font-headline-md text-headline-md text-primary"><%= resources.memory_bytes ? (resources.memory_bytes / 1024 / 1024).toFixed(0) : '0' %> Mo</span>
+                            </div>
+                            <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
+                                <div class="h-full bg-primary brutal-border-r" style="width: 50%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-end mb-2">
+                                <span class="font-label-sm text-label-sm uppercase text-on-surface">Disque</span>
+                                <span class="font-headline-md text-headline-md text-primary"><%= resources.disk_bytes ? (resources.disk_bytes / 1024 / 1024).toFixed(0) : '0' %> Mo</span>
+                            </div>
+                            <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
+                                <div class="h-full bg-primary brutal-border-r" style="width: 30%"></div>
+                            </div>
+                        </div>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+
+        <% if (eggs && eggs.length > 0) { %>
+            <div class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Changer d'egg / Réinstaller</h2>
+                <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md flex items-start gap-3">
+                    <span class="material-symbols-outlined text-[24px]">warning</span>
+                    <p><strong>Attention :</strong> la réinstallation efface définitivement toutes les données du serveur (fichiers, bases de données, configuration). Cette action est irréversible.</p>
+                </div>
+                <form action="/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end" onsubmit="return confirm('Confirmer la réinstallation ? Toutes les données du serveur seront définitivement effacées.');">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <div class="flex-1 w-full">
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de serveur (Egg Pterodactyl)</label>
+                        <select name="egg_id" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                            <% eggs.forEach(egg => { %>
+                                <option value="<%= egg.pterodactyl_egg_id %>"><%= egg.name %></option>
+                            <% }) %>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full md:w-auto bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                        <span class="material-symbols-outlined">restart_alt</span> Réinstaller
+                    </button>
+                </form>
+                <% if (eggsError) { %>
+                    <p class="mt-4 font-label-sm text-label-sm text-error uppercase">Erreur eggs : <%= eggsError %></p>
+                <% } %>
+            </div>
+        <% } %>
+    </main>
+
+    <%- include('partials/footer', { content: {} }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

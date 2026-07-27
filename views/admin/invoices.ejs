@@ -1,0 +1,62 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Factures</h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Suivi et gestion des factures clients.</p>
+    </div>
+    <% if (user.role === 'admin') { %>
+        <a href="/admin/invoices/new" class="bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface px-6 py-3 font-label-sm text-label-sm uppercase flex items-center gap-2 neo-shadow neo-hover neo-active transition-all">
+            <span class="material-symbols-outlined">add</span> Nouvelle facture
+        </a>
+    <% } %>
+</header>
+
+<% if (flash && flash.message) { %>
+    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+        <%= flash.message %>
+    </div>
+<% } %>
+
+<div class="bg-surface-container-lowest border-border-width-thick border-on-surface overflow-x-auto neo-shadow">
+    <table class="w-full text-left whitespace-nowrap">
+        <thead>
+            <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Numéro</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Client</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Description</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Montant</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Échéance</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Action</th>
+            </tr>
+        </thead>
+        <tbody class="font-body-md text-body-md">
+            <% invoices.forEach(inv => { %>
+                <tr class="border-b-border-width-thin border-on-surface hover:bg-primary hover:text-on-primary transition-colors group">
+                    <td class="p-4 font-bold"><%= inv.invoice_number %></td>
+                    <td class="p-4"><%= inv.user_name %><br><span class="font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary"><%= inv.user_email %></span></td>
+                    <td class="p-4"><%= inv.description || '—' %></td>
+                    <td class="p-4"><%= parseFloat(inv.amount).toFixed(2) %> <%= inv.currency %></td>
+                    <td class="p-4">
+                        <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase
+                            <%= inv.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : inv.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-error-container text-on-error-container' %>">
+                            <%= inv.status === 'paid' ? 'Payée' : inv.status === 'cancelled' ? 'Annulée' : 'Impayée' %>
+                        </span>
+                    </td>
+                    <td class="p-4 hidden md:table-cell"><%= new Date(inv.due_date).toLocaleDateString('fr-CH') %></td>
+                    <td class="p-4 text-right">
+                        <div class="flex justify-end gap-2">
+                            <a href="/admin/invoices/<%= inv.id %>/pdf" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
+                                PDF
+                            </a>
+                            <a href="/admin/invoices/<%= inv.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
+                                Voir
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+            <% }) %>
+        </tbody>
+    </table>
+</div>

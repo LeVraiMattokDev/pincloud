@@ -1,0 +1,170 @@
+const express = require("express");
+const { body, param, validationResult } = require("express-validator");
+const { query } = require("../config/database");
+const { requireAuth } = require("../middleware/auth");
+
+const router = express.Router();
+router.use("/support", requireAuth);
+
+// GET /support
+router.get("/support", async (req, res, next) => {
+    try {
+        const result = await query(
+            `SELECT t.*,
+                    (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id AND m.is_internal = false) AS message_count
+             FROM tickets t
+             WHERE t.user_id = $1
+             ORDER BY t.updated_at DESC`,
+            [req.session.userId]
+        );
+        res.render("support", {
+            title: "PinCloud - Support",
+            tickets: result.rows,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /support/new
+router.get("/support/new", (req, res) => {
+    res.render("support-new", {
+        title: "PinCloud - Nouveau ticket",
+        error: null,
+        values: {},
+    });
+});
+
+// POST /support
+router.post(
+    "/support",
+    [
+        body("subject").trim().notEmpty().withMessage("Le sujet est requis."),
+        body("priority").isIn(["low", "normal", "high", "urgent"]).withMessage("Priorité invalide."),
+        body("message").trim().notEmpty().withMessage("Le message est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).render("support-new", {
+                title: "PinCloud - Nouveau ticket",
+                error: errors.array()[0].msg,
+                values: req.body,
+            });
+        }
+
+        const { subject, priority, message } = req.body;
+        try {
+            const ticketResult = await query(
+                "INSERT INTO tickets (user_id, subject, priority) VALUES ($1, $2, $3) RETURNING id",
+                [req.session.userId, subject.trim(), priority]
+            );
+            const ticketId = ticketResult.rows[0].id;
+
+            await query(
+                "INSERT INTO ticket_messages (ticket_id, user_id, message, is_internal) VALUES ($1, $2, $3, false)",
+                [ticketId, req.session.userId, message.trim()]
+            );
+
+            req.session.flash = { type: "success", message: "Ticket créé. Notre équipe te répondra rapidement." };
+            res.redirect(`/support/${ticketId}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// GET /support/:id
+router.get(
+    "/support/:id",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/support");
+        }
+
+        try {
+            const ticketResult = await query(
+                "SELECT * FROM tickets WHERE id = $1 AND user_id = $2",
+                [req.params.id, req.session.userId]
+            );
+            if (ticketResult.rows.length === 0) {
+                return res.status(404).render("error", {
+                    title: "Ticket non trouvé",
+                    message: "Ce ticket n'existe pas ou ne t'appartient pas.",
+                    user: res.locals.user,
+                });
+            }
+
+            const messagesResult = await query(
+                `SELECT m.*, u.name AS user_name, u.role AS user_role
+                 FROM ticket_messages m
+                 JOIN users u ON u.id = m.user_id
+                 WHERE m.ticket_id = $1 AND m.is_internal = false
+                 ORDER BY m.created_at ASC`,
+                [req.params.id]
+            );
+
+            res.render("support-ticket", {
+                title: `PinCloud - Ticket #${ticketResult.rows[0].id}`,
+                ticket: ticketResult.rows[0],
+                messages: messagesResult.rows,
+                flash: req.session.flash,
+            });
+            delete req.session.flash;
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /support/:id/messages
+router.post(
+    "/support/:id/messages",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("message").trim().notEmpty().withMessage("Le message est requis."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/support/${req.params.id}`);
+        }
+
+        try {
+            const ticketResult = await query(
+                "SELECT id, status FROM tickets WHERE id = $1 AND user_id = $2",
+                [req.params.id, req.session.userId]
+            );
+            if (ticketResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Ticket introuvable." };
+                return res.redirect("/support");
+            }
+            if (ticketResult.rows[0].status === "closed") {
+                req.session.flash = { type: "error", message: "Ce ticket est fermé. Crée un nouveau ticket si besoin." };
+                return res.redirect(`/support/${req.params.id}`);
+            }
+
+            await query(
+                "INSERT INTO ticket_messages (ticket_id, user_id, message, is_internal) VALUES ($1, $2, $3, false)",
+                [req.params.id, req.session.userId, req.body.message.trim()]
+            );
+
+            // Une réponse du client rouvre un ticket résolu
+            const newStatus = ticketResult.rows[0].status === "resolved" ? "open" : ticketResult.rows[0].status;
+            await query("UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2", [newStatus, req.params.id]);
+
+            req.session.flash = { type: "success", message: "Message envoyé." };
+            res.redirect(`/support/${req.params.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+module.exports = router;

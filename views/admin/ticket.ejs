@@ -1,0 +1,101 @@
+<% layout('admin/layout') %>
+
+<%
+    const statusLabels = { open: 'Ouvert', in_progress: 'En cours', resolved: 'Résolu', closed: 'Fermé' };
+    const statusClasses = {
+        open: 'bg-error-container text-on-error-container',
+        in_progress: 'bg-primary-fixed text-on-primary-fixed',
+        resolved: 'bg-secondary-container text-on-secondary-container',
+        closed: 'bg-surface-variant text-on-surface',
+    };
+    const priorityLabels = { low: 'Basse', normal: 'Normale', high: 'Haute', urgent: 'Urgente' };
+%>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Ticket #<%= ticket.id %></h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= ticket.subject %> — <%= ticket.user_name %> (<%= ticket.user_email %>)</p>
+    </div>
+    <a href="/admin/tickets" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour aux tickets</a>
+</header>
+
+<% if (flash && flash.message) { %>
+    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+        <%= flash.message %>
+    </div>
+<% } %>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter mb-gutter">
+    <div class="border-border-width-thick border-on-surface bg-surface p-5 neo-shadow">
+        <h3 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-3">Statut</h3>
+        <span class="inline-block border-border-width-thin border-on-surface px-3 py-1 font-label-sm text-label-sm uppercase mb-4 <%= statusClasses[ticket.status] || '' %>">
+            <%= statusLabels[ticket.status] || ticket.status %>
+        </span>
+        <form action="/admin/tickets/<%= ticket.id %>/status" method="POST" class="flex flex-col gap-3">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <select name="status" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                <% Object.keys(statusLabels).forEach(status => { %>
+                    <option value="<%= status %>" <%= ticket.status === status ? 'selected' : '' %>><%= statusLabels[status] %></option>
+                <% }) %>
+            </select>
+            <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">Changer le statut</button>
+        </form>
+    </div>
+    <div class="border-border-width-thick border-on-surface bg-surface p-5 neo-shadow">
+        <h3 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-3">Priorité</h3>
+        <p class="font-headline-md text-headline-md uppercase"><%= priorityLabels[ticket.priority] || ticket.priority %></p>
+        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2">Créé le <%= new Date(ticket.created_at).toLocaleString('fr-CH') %></p>
+    </div>
+    <div class="border-border-width-thick border-on-surface bg-surface p-5 neo-shadow">
+        <h3 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-3">Assignation</h3>
+        <p class="font-body-md text-body-md mb-4">Assigné à : <strong><%= ticket.assigned_to_name || 'Personne' %></strong></p>
+        <form action="/admin/tickets/<%= ticket.id %>/assign" method="POST" class="flex flex-col gap-3">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <select name="assigned_to_user_id" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                <option value="">— Non assigné —</option>
+                <% staffUsers.forEach(member => { %>
+                    <option value="<%= member.id %>" <%= ticket.assigned_to_user_id === member.id ? 'selected' : '' %>>
+                        <%= member.name %> (<%= member.role === 'admin' ? 'Admin' : 'Staff' %>)
+                    </option>
+                <% }) %>
+            </select>
+            <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">Assigner</button>
+        </form>
+    </div>
+</div>
+
+<div class="border-border-width-thick border-on-surface bg-surface p-6 neo-shadow-lg mb-gutter">
+    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Conversation</h3>
+    <div class="flex flex-col gap-4">
+        <% messages.forEach(message => { %>
+            <% const isStaff = message.user_role === 'admin' || message.user_role === 'staff'; %>
+            <div class="border-border-width-thin border-on-surface neo-shadow p-5 <%= message.is_internal ? 'bg-error-container text-on-error-container border-dashed' : isStaff ? 'bg-primary-container' : 'bg-surface-container-lowest' %>">
+                <div class="flex justify-between items-center mb-3 border-b-2 border-dashed border-outline-variant pb-2">
+                    <span class="font-label-sm text-label-sm uppercase font-bold">
+                        <%= message.user_name %>
+                        <% if (isStaff) { %>(<%= message.user_role === 'admin' ? 'Admin' : 'Staff' %>)<% } %>
+                        <% if (message.is_internal) { %>— Note interne<% } %>
+                    </span>
+                    <span class="font-label-sm text-label-sm text-on-surface-variant"><%= new Date(message.created_at).toLocaleString('fr-CH') %></span>
+                </div>
+                <p class="font-body-md text-body-md whitespace-pre-wrap"><%= message.message %></p>
+            </div>
+        <% }) %>
+    </div>
+</div>
+
+<div class="border-border-width-thick border-on-surface bg-surface p-6 neo-shadow-lg">
+    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Répondre</h3>
+    <form action="/admin/tickets/<%= ticket.id %>/messages" method="POST" class="flex flex-col gap-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <textarea name="message" required rows="5" placeholder="Ta réponse..."
+                  class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm"></textarea>
+        <label class="flex items-center gap-3 font-label-sm text-label-sm uppercase cursor-pointer">
+            <input type="checkbox" name="is_internal" value="1" class="w-5 h-5 accent-primary">
+            Note interne (invisible pour le client)
+        </label>
+        <button type="submit" class="self-end bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+            Envoyer
+        </button>
+    </form>
+</div>

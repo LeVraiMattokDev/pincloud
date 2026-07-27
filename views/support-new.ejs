@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('partials/head') %>
+    <style>
+        .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
+        .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
+        .brutal-border { border: 2px solid #1b1b1b; }
+        .brutal-border-thick { border: 4px solid #1b1b1b; }
+        .brutal-button-hover:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0px 0px #1b1b1b; }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('partials/nav', { active: 'support' }) %>
+
+    <main class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+            <div>
+                <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Nouveau ticket</h1>
+                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Décris ton problème, l'équipe te répondra rapidement.</p>
+            </div>
+            <a href="/support" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au support</a>
+        </header>
+
+        <div class="max-w-3xl bg-surface brutal-border-thick brutal-shadow p-6 md:p-8">
+            <% if (error) { %>
+                <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-label-sm text-label-sm uppercase">
+                    <%= error %>
+                </div>
+            <% } %>
+
+            <form action="/support" method="POST" class="flex flex-col gap-6">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Sujet</label>
+                    <input type="text" name="subject" required value="<%= values.subject || '' %>" placeholder="ex: Mon serveur ne démarre plus"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Priorité</label>
+                    <select name="priority" required
+                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
+                        <option value="low" <%= values.priority === 'low' ? 'selected' : '' %>>Basse</option>
+                        <option value="normal" <%= !values.priority || values.priority === 'normal' ? 'selected' : '' %>>Normale</option>
+                        <option value="high" <%= values.priority === 'high' ? 'selected' : '' %>>Haute</option>
+                        <option value="urgent" <%= values.priority === 'urgent' ? 'selected' : '' %>>Urgente</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Message</label>
+                    <textarea name="message" required rows="8" placeholder="Décris ton problème en détail..."
+                              class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm"><%= values.message || '' %></textarea>
+                </div>
+                <div class="flex gap-4">
+                    <a href="/support" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 brutal-border brutal-shadow brutal-button-hover transition-all">Annuler</a>
+                    <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 brutal-border brutal-shadow brutal-button-hover transition-all">
+                        Envoyer le ticket
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <%- include('partials/footer', { content: {} }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Template PDF</h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Personnalise le template HTML utilisé pour générer les factures PDF. Les variables entre doubles accolades sont remplacées automatiquement.</p>
+</header>
+
+<% if (flash && flash.message) { %>
+    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+        <%= flash.message %>
+    </div>
+<% } %>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+    <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Éditeur</h3>
+        <form action="/admin/pdf-template" method="POST" class="flex flex-col gap-6">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Template HTML</label>
+                <textarea name="template_html" rows="24" spellcheck="false"
+                          class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-mono text-sm focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= templateHtml %></textarea>
+            </div>
+            <div class="flex flex-wrap gap-4">
+                <button type="submit" name="action" value="save" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                    Enregistrer
+                </button>
+                <button type="submit" name="action" value="preview" class="bg-surface text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                    Prévisualiser
+                </button>
+            </div>
+        </form>
+
+        <div class="mt-6 border-t-border-width-thin border-on-surface pt-4">
+            <h4 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Variables disponibles</h4>
+            <div class="flex flex-wrap gap-2 font-mono text-xs">
+                <% ["invoice_number", "client_name", "client_email", "client_address", "items_table", "total_ht", "vat_amount", "total_ttc", "status", "due_date", "created_at", "company_name", "company_address", "company_vat"].forEach(function(v) { %>
+                    <span class="border-border-width-thin border-on-surface bg-surface-container-lowest px-2 py-1">{{<%= v %>}}</span>
+                <% }); %>
+            </div>
+            <p class="font-label-sm text-label-sm text-on-surface-variant uppercase mt-4">Balises supportées : div, p, h1-h3, span, strong, br, hr, table/tr/th/td. Styles inline : color, background, font-size, font-weight, text-align, padding, border, width, margin-bottom.</p>
+        </div>
+    </div>
+
+    <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Prévisualisation</h3>
+        <iframe title="Prévisualisation de la facture" sandbox=""
+                class="w-full border-border-width-thin border-on-surface bg-white"
+                style="min-height: 900px;"
+                srcdoc="<%= previewHtml %>"></iframe>
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase mt-4">Aperçu HTML approximatif avec des données d'exemple. Le rendu PDF final peut légèrement différer.</p>
+    </div>
+</div>
