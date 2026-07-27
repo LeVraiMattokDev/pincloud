@@ -96,7 +96,6 @@
 
     const TAB_IDS = ["serveurs", "factures", "support", "profil"];
     const tabLinks = Array.prototype.slice.call(document.querySelectorAll(".dash-tab[data-tab]"));
-    const tabButtons = Array.prototype.slice.call(document.querySelectorAll(".dash-tab-btn[data-tab]"));
     const panels = Array.prototype.slice.call(document.querySelectorAll("[data-tab-panel]"));
 
     const ACTIVE_CLASSES = ["dash-tab-active"];
@@ -113,11 +112,11 @@
     }
 
     function markActiveTab(activeTab) {
-        tabButtons.forEach(function (btn) {
-            if (btn.dataset.tab === activeTab) {
-                btn.classList.add.apply(btn.classList, ACTIVE_CLASSES);
+        tabLinks.forEach(function (link) {
+            if (link.dataset.tab === activeTab) {
+                link.classList.add.apply(link.classList, ACTIVE_CLASSES);
             } else {
-                btn.classList.remove.apply(btn.classList, ACTIVE_CLASSES);
+                link.classList.remove.apply(link.classList, ACTIVE_CLASSES);
             }
         });
     }
