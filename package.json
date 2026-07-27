@@ -11,7 +11,12 @@
     "db:setup:local": "node db/setup-local.mjs",
     "db:init": "node db/run-sql.js db/init.sql",
     "db:seed": "node db/seed.js",
-    "db:setup": "npm run db:init && npm run db:seed"
+    "db:setup": "npm run db:init && npm run db:seed",
+    "pm2:start": "pm2 start ecosystem.config.js",
+    "pm2:restart": "pm2 restart pincloud",
+    "pm2:stop": "pm2 stop pincloud",
+    "pm2:logs": "pm2 logs pincloud",
+    "pm2:status": "pm2 status"
   },
   "keywords": [
     "hosting",

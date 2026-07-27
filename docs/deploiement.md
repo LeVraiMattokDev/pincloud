@@ -70,10 +70,18 @@ npm run db:setup
 npm start
 ```
 
-Pour la faire tourner en permanence, utilise un gestionnaire de processus :
+Pour la faire tourner en permanence, utilise **PM2** (voir [pm2.md](pm2.md)) :
 
 ```bash
-# Exemple avec systemd
+npm install -g pm2
+pm2 start ecosystem.config.js
+pm2 save
+pm2 startup
+```
+
+Ou si tu préfères systemd :
+
+```bash
 sudo tee /etc/systemd/system/pincloud.service <<'EOF'
 [Unit]
 Description=PinCloud

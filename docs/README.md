@@ -10,6 +10,7 @@ ton hébergeur suisse au style néo-brutaliste (Node.js / Express / EJS / Postgr
 | [comptes.md](comptes.md) | Comptes par défaut (admin, client, staff) et changement de mots de passe |
 | [personnalisation.md](personnalisation.md) | Modifier les textes, images, couleurs, offres, catégories, locations et le template PDF |
 | [deploiement.md](deploiement.md) | Mise en production, variables d'environnement, Pterodactyl et checklist de sécurité |
+| [pm2.md](pm2.md) | Déploiement et gestion avec PM2 (process manager Node.js) |
 
 ## Démarrage rapide (rappel)
 
