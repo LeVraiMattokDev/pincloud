@@ -3,7 +3,7 @@
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
         <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Options supplémentaires</h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les options payantes proposées pour chaque offre (backups, addons…).</p>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les ressources supplémentaires payantes proposées pour chaque offre (RAM, stockage, CPU, backups…).</p>
     </div>
     <a href="/admin/options/new" class="bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface px-6 py-3 font-label-sm text-label-sm uppercase flex items-center gap-2 neo-shadow neo-hover neo-active transition-all">
         <span class="material-symbols-outlined">add</span> Ajouter
@@ -22,7 +22,7 @@
             <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Nom</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Offre</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Type</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Ressource</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Prix/mois</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">État</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Actions</th>
@@ -38,7 +38,19 @@
                 <tr class="border-b-border-width-thin border-on-surface hover:bg-primary hover:text-on-primary transition-colors group">
                     <td class="p-4 font-bold"><%= opt.name %></td>
                     <td class="p-4"><%= opt.offer_name %></td>
-                    <td class="p-4 uppercase font-label-sm text-label-sm"><%= opt.type %></td>
+                    <td class="p-4 uppercase font-label-sm text-label-sm">
+                        <%
+                            const rv = parseInt(opt.resource_value, 10) || 0;
+                            let resourceText = 'Autre';
+                            if (rv > 0) {
+                                if (opt.resource_type === 'ram') resourceText = rv >= 1024 ? `+${rv / 1024} Go RAM` : `+${rv} Mo RAM`;
+                                else if (opt.resource_type === 'storage') resourceText = rv >= 1024 ? `+${rv / 1024} Go stockage` : `+${rv} Mo stockage`;
+                                else if (opt.resource_type === 'cpu') resourceText = `+${rv / 100} vCore`;
+                                else if (opt.resource_type === 'backup') resourceText = `+${rv} backup${rv > 1 ? 's' : ''}`;
+                            }
+                        %>
+                        <%= resourceText %>
+                    </td>
                     <td class="p-4"><%= parseFloat(opt.price).toFixed(2) %> CHF</td>
                     <td class="p-4">
                         <span class="inline-block border-border-width-thin border-on-surface <%= opt.active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface' %> px-2 py-1 font-label-sm text-label-sm uppercase">

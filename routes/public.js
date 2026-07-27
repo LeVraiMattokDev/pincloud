@@ -50,7 +50,7 @@ router.get("/configurer", async (req, res, next) => {
             `),
             query("SELECT * FROM billing_periods WHERE active = true ORDER BY order_index, months"),
             query(`
-                SELECT oo.id, oo.offer_id, oo.name, oo.description, oo.price, oo.type
+                SELECT oo.id, oo.offer_id, oo.name, oo.description, oo.price, oo.type, oo.resource_type, oo.resource_value
                 FROM offer_options oo
                 JOIN offers o ON o.id = oo.offer_id
                 WHERE oo.active = true AND o.active = true
@@ -94,6 +94,8 @@ router.get("/configurer", async (req, res, next) => {
                 description: row.description,
                 price: parseFloat(row.price),
                 type: row.type,
+                resource_type: row.resource_type,
+                resource_value: parseInt(row.resource_value, 10) || 0,
             });
         }
 

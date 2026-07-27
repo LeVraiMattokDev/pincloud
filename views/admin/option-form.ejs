@@ -2,7 +2,7 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
     <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= option ? 'Modifier l\'option' : 'Nouvelle option' %></h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis une option supplémentaire facturée mensuellement pour une offre.</p>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis une ressource supplémentaire (RAM, stockage, CPU, backup) facturée mensuellement pour une offre.</p>
 </header>
 
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
@@ -26,27 +26,38 @@
             </div>
             <div>
                 <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
-                <input type="text" name="name" required value="<%= values.name || '' %>" placeholder="ex: Sauvegardes automatiques"
+                <input type="text" name="name" required value="<%= values.name || '' %>" placeholder="ex: +2 Go RAM"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de ressource</label>
+                <select name="resource_type" id="resource_type" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                    <option value="ram" <%= values.resource_type === 'ram' ? 'selected' : '' %>>RAM</option>
+                    <option value="storage" <%= values.resource_type === 'storage' ? 'selected' : '' %>>Stockage</option>
+                    <option value="cpu" <%= values.resource_type === 'cpu' ? 'selected' : '' %>>CPU</option>
+                    <option value="backup" <%= values.resource_type === 'backup' ? 'selected' : '' %>>Backup</option>
+                    <option value="addon" <%= !values.resource_type || values.resource_type === 'addon' ? 'selected' : '' %>>Autre</option>
+                </select>
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valeur <span id="resource-unit" class="text-on-surface-variant"></span></label>
+                <input type="number" name="resource_value" required min="0" step="1" value="<%= values.resource_value !== undefined && values.resource_value !== '' ? values.resource_value : '0' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Mo pour RAM/Stockage (ex: 2048 = +2 Go), % pour CPU (100 = +1 vCore), nombre pour Backup.</p>
             </div>
         </div>
         <div>
             <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Description</label>
-            <input type="text" name="description" value="<%= values.description || '' %>" placeholder="ex: Backup quotidien de ton serveur"
+            <input type="text" name="description" value="<%= values.description || '' %>" placeholder="ex: Mémoire supplémentaire pour ton serveur"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
                 <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Prix / mois (CHF)</label>
                 <input type="number" name="price" required min="0" step="0.01" value="<%= values.price !== undefined && values.price !== '' ? values.price : '0' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-            </div>
-            <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type</label>
-                <select name="type" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                    <option value="addon" <%= values.type !== 'backup' ? 'selected' : '' %>>Addon</option>
-                    <option value="backup" <%= values.type === 'backup' ? 'selected' : '' %>>Backup</option>
-                </select>
             </div>
             <div>
                 <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ordre d'affichage</label>
@@ -64,3 +75,16 @@
         </div>
     </form>
 </div>
+
+<script>
+    // Met à jour l'unité affichée à côté du champ "Valeur" selon le type de ressource
+    (function () {
+        const select = document.getElementById("resource_type");
+        const unit = document.getElementById("resource-unit");
+        if (!select || !unit) return;
+        const units = { ram: "(Mo)", storage: "(Mo)", cpu: "(%)", backup: "(nombre)", addon: "" };
+        const update = () => { unit.textContent = units[select.value] || ""; };
+        select.addEventListener("change", update);
+        update();
+    })();
+</script>

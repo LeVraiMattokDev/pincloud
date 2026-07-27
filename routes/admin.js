@@ -1475,13 +1475,19 @@ router.get("/options/:id/edit", async (req, res, next) => {
     }
 });
 
+const OPTION_RESOURCE_TYPES = ["ram", "storage", "cpu", "backup", "addon"];
+
 function parseOptionBody(body) {
+    const resourceType = OPTION_RESOURCE_TYPES.includes(body.resource_type) ? body.resource_type : "addon";
     return {
         offer_id: parseInt(body.offer_id, 10) || null,
         name: body.name.trim(),
         description: body.description ? body.description.trim() : "",
         price: Math.max(parseFloat(body.price) || 0, 0),
-        type: body.type === "backup" ? "backup" : "addon",
+        // Colonne historique conservée pour compatibilité
+        type: resourceType === "backup" ? "backup" : "addon",
+        resource_type: resourceType,
+        resource_value: Math.max(parseInt(body.resource_value, 10) || 0, 0),
         order_index: parseInt(body.order_index, 10) || 0,
         active: !!body.active,
     };
@@ -1494,6 +1500,8 @@ router.post(
         body("offer_id").isInt().withMessage("Une offre est requise."),
         body("name").trim().notEmpty().withMessage("Le nom est requis."),
         body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+        body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
+        body("resource_value").isInt({ min: 0 }).withMessage("Valeur de ressource invalide."),
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -1513,9 +1521,9 @@ router.post(
         const data = parseOptionBody(req.body);
         try {
             await query(
-                `INSERT INTO offer_options (offer_id, name, description, price, type, active, order_index)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-                [data.offer_id, data.name, data.description, data.price, data.type, data.active, data.order_index]
+                `INSERT INTO offer_options (offer_id, name, description, price, type, resource_type, resource_value, active, order_index)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+                [data.offer_id, data.name, data.description, data.price, data.type, data.resource_type, data.resource_value, data.active, data.order_index]
             );
             req.session.flash = { type: "success", message: "Option créée." };
             res.redirect("/admin/options");
@@ -1533,6 +1541,8 @@ router.post(
         body("offer_id").isInt().withMessage("Une offre est requise."),
         body("name").trim().notEmpty().withMessage("Le nom est requis."),
         body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+        body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
+        body("resource_value").isInt({ min: 0 }).withMessage("Valeur de ressource invalide."),
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -1553,9 +1563,9 @@ router.post(
         const data = parseOptionBody(req.body);
         try {
             await query(
-                `UPDATE offer_options SET offer_id=$1, name=$2, description=$3, price=$4, type=$5, active=$6, order_index=$7
-                 WHERE id=$8`,
-                [data.offer_id, data.name, data.description, data.price, data.type, data.active, data.order_index, id]
+                `UPDATE offer_options SET offer_id=$1, name=$2, description=$3, price=$4, type=$5, resource_type=$6, resource_value=$7, active=$8, order_index=$9
+                 WHERE id=$10`,
+                [data.offer_id, data.name, data.description, data.price, data.type, data.resource_type, data.resource_value, data.active, data.order_index, id]
             );
             req.session.flash = { type: "success", message: "Option mise à jour." };
             res.redirect("/admin/options");

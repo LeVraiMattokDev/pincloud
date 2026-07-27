@@ -3,7 +3,7 @@ const bcrypt = require("bcryptjs");
 const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
-const { buildDeploymentInvoice, fulfillPendingDeployment } = require("../lib/deploy");
+const { buildDeploymentInvoice, fulfillPendingDeployment, computeExtraResources } = require("../lib/deploy");
 const { getContentValue } = require("../lib/content");
 const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid, createInvoice, cancelInvoice } = require("../lib/billing");
 const { generateInvoicePdf } = require("../lib/pdf");
@@ -277,9 +277,15 @@ router.post(
                         type: opt.type || "addon",
                         name: opt.name,
                         price: parseFloat(opt.price) || 0,
+                        resource_type: opt.resource_type || "addon",
+                        resource_value: parseInt(opt.resource_value, 10) || 0,
                     });
                 }
             }
+
+            // Ressources supplémentaires (RAM, stockage, CPU, backups) ajoutées
+            // aux ressources de base de l'offre lors du déploiement.
+            const extraResources = computeExtraResources(extras);
 
             // Calcule le montant exact qui sera payé (remises durée + promo incluses).
             // Tout est recalculé côté serveur : période validée via billing_periods,
@@ -308,6 +314,7 @@ router.post(
                         server_name,
                         months: period.months,
                         extras,
+                        extra_resources: extraResources,
                         promo_code: promoCode,
                     },
                 });
@@ -350,6 +357,7 @@ router.post(
                     server_name,
                     months: period.months,
                     extras,
+                    extra_resources: extraResources,
                     promo_code: promoCode,
                 },
             });
