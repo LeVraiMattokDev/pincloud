@@ -474,6 +474,159 @@ router.post(
     }
 );
 
+// ---------------------- SERVERS ----------------------
+
+// GET /admin/servers
+router.get("/servers", async (req, res, next) => {
+    try {
+        const result = await query(`
+            SELECT s.*,
+                   u.name AS user_name, u.email AS user_email,
+                   o.name AS offer_name, o.price AS offer_price,
+                   l.name AS location_name, l.flag AS location_flag,
+                   (SELECT COUNT(*) FROM invoices i
+                    WHERE i.server_id = s.id AND i.status = 'unpaid') AS unpaid_invoices
+            FROM servers s
+            JOIN users u ON u.id = s.user_id
+            LEFT JOIN offers o ON o.slug = s.offer_slug
+            LEFT JOIN locations l ON l.id = s.location_id
+            ORDER BY s.created_at DESC
+        `);
+        res.render("admin/servers", {
+            title: "Serveurs - Admin",
+            active: "servers",
+            servers: result.rows,
+            flash: req.session.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/servers/:id
+router.get(
+    "/servers/:id",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/servers");
+        }
+
+        try {
+            const [serverResult, invoicesResult] = await Promise.all([
+                query(
+                    `SELECT s.*,
+                            u.name AS user_name, u.email AS user_email,
+                            o.name AS offer_name, o.price AS offer_price,
+                            l.name AS location_name, l.flag AS location_flag
+                     FROM servers s
+                     JOIN users u ON u.id = s.user_id
+                     LEFT JOIN offers o ON o.slug = s.offer_slug
+                     LEFT JOIN locations l ON l.id = s.location_id
+                     WHERE s.id = $1`,
+                    [req.params.id]
+                ),
+                query("SELECT * FROM invoices WHERE server_id = $1 ORDER BY created_at DESC", [req.params.id]),
+            ]);
+
+            if (serverResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/servers");
+            }
+
+            await ptero.ensureConfig();
+            res.render("admin/server-detail", {
+                title: `Serveur ${serverResult.rows[0].name} - Admin`,
+                active: "servers",
+                server: serverResult.rows[0],
+                invoices: invoicesResult.rows,
+                panelUrl: serverResult.rows[0].pterodactyl_uuid
+                    ? ptero.getPanelUrl(serverResult.rows[0].pterodactyl_uuid)
+                    : null,
+                flash: req.session.flash,
+            });
+            delete req.session.flash;
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/servers/:id/suspend
+router.post(
+    "/servers/:id/suspend",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/servers");
+        }
+
+        try {
+            const serverResult = await query("SELECT * FROM servers WHERE id = $1", [req.params.id]);
+            const server = serverResult.rows[0];
+            if (!server) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/servers");
+            }
+
+            if (server.pterodactyl_server_id && ptero.isConfigured()) {
+                try {
+                    await ptero.suspendServer(server.pterodactyl_server_id);
+                } catch (e) {
+                    console.error("Pterodactyl suspend error", e);
+                }
+            }
+
+            await query("UPDATE servers SET status = 'suspended' WHERE id = $1", [req.params.id]);
+            req.session.flash = { type: "success", message: `Serveur "${server.name}" suspendu.` };
+            res.redirect(`/admin/servers/${server.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/servers/:id/unsuspend
+router.post(
+    "/servers/:id/unsuspend",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/servers");
+        }
+
+        try {
+            const serverResult = await query("SELECT * FROM servers WHERE id = $1", [req.params.id]);
+            const server = serverResult.rows[0];
+            if (!server) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/servers");
+            }
+
+            if (server.pterodactyl_server_id && ptero.isConfigured()) {
+                try {
+                    await ptero.unsuspendServer(server.pterodactyl_server_id);
+                } catch (e) {
+                    console.error("Pterodactyl unsuspend error", e);
+                }
+            }
+
+            await query("UPDATE servers SET status = 'running' WHERE id = $1", [req.params.id]);
+            req.session.flash = { type: "success", message: `Serveur "${server.name}" réactivé.` };
+            res.redirect(`/admin/servers/${server.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
 // POST /admin/servers/:id/delete
 router.post(
     "/servers/:id/delete",
@@ -482,7 +635,7 @@ router.post(
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
             req.session.flash = { type: "error", message: errors.array()[0].msg };
-            return res.redirect("/admin/users");
+            return res.redirect("/admin/servers");
         }
 
         try {
@@ -490,7 +643,7 @@ router.post(
             const server = serverResult.rows[0];
             if (!server) {
                 req.session.flash = { type: "error", message: "Serveur introuvable." };
-                return res.redirect("/admin/users");
+                return res.redirect("/admin/servers");
             }
 
             if (server.pterodactyl_server_id && ptero.isConfigured()) {
@@ -503,7 +656,9 @@ router.post(
 
             await query("DELETE FROM servers WHERE id = $1", [req.params.id]);
             req.session.flash = { type: "success", message: `Serveur "${server.name}" supprimé.` };
-            res.redirect(`/admin/users/${server.user_id}/edit`);
+            // Retour à la fiche utilisateur si l'action vient de là, sinon à la liste des serveurs
+            const referer = req.get("Referer") || "";
+            res.redirect(referer.includes("/admin/users/") ? `/admin/users/${server.user_id}/edit` : "/admin/servers");
         } catch (err) {
             next(err);
         }

@@ -119,6 +119,11 @@ const legalPages = {
                 <p>L'ensemble du contenu du site (textes, logos, design néo-brutaliste, code) est la propriété exclusive de PinStudio. Toute reproduction, même partielle, est interdite sans autorisation préalable écrite.</p>
             </section>
             <section>
+                <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Non-paiement des factures</h2>
+                <p>En cas de non-paiement d'une facture sous 7 jours, le serveur est suspendu.</p>
+                <p>En cas de non-paiement sous 14 jours, le serveur et toutes ses données sont supprimés définitivement.</p>
+            </section>
+            <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Responsabilité</h2>
                 <p>PinStudio s'efforce d'assurer l'exactitude des informations publiées, mais ne peut garantir l'absence d'erreurs ou d'omissions. L'utilisation des services se fait sous la responsabilité exclusive de l'utilisateur.</p>
             </section>

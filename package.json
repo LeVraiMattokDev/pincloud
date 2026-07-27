@@ -12,6 +12,7 @@
     "db:init": "node db/run-sql.js db/init.sql",
     "db:seed": "node db/seed.js",
     "db:setup": "npm run db:init && npm run db:seed",
+    "maintenance:check": "node lib/maintenance.js",
     "pm2:start": "pm2 start ecosystem.config.js",
     "pm2:restart": "pm2 restart pincloud",
     "pm2:stop": "pm2 stop pincloud",

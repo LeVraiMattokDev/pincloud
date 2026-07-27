@@ -1,0 +1,94 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Serveurs</h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Tous les serveurs déployés chez les clients.</p>
+    </div>
+</header>
+
+<% if (flash && flash.message) { %>
+    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
+        <%= flash.message %>
+    </div>
+<% } %>
+
+<div class="bg-surface-container-lowest border-border-width-thick border-on-surface overflow-x-auto neo-shadow">
+    <table class="w-full text-left whitespace-nowrap">
+        <thead>
+            <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Serveur</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Client</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Offre</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Localisation</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">IP</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Créé le</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Facturation</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Action</th>
+            </tr>
+        </thead>
+        <tbody class="font-body-md text-body-md">
+            <% if (servers.length === 0) { %>
+                <tr>
+                    <td colspan="9" class="p-8 text-center text-on-surface-variant">Aucun serveur pour le moment.</td>
+                </tr>
+            <% } %>
+            <% servers.forEach(s => { %>
+                <tr class="border-b-border-width-thin border-on-surface hover:bg-primary hover:text-on-primary transition-colors group">
+                    <td class="p-4 font-bold"><%= s.name %></td>
+                    <td class="p-4"><%= s.user_name %><br><span class="font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary"><%= s.user_email %></span></td>
+                    <td class="p-4"><%= s.offer_name || s.offer_slug %><% if (s.offer_price) { %><br><span class="font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary"><%= parseFloat(s.offer_price).toFixed(2) %> CHF</span><% } %></td>
+                    <td class="p-4 hidden md:table-cell"><%= s.location_flag ? s.location_flag + ' ' : '' %><%= s.location_name || '—' %></td>
+                    <td class="p-4">
+                        <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase
+                            <%= s.status === 'running' ? 'bg-secondary-container text-on-secondary-container' : s.status === 'suspended' ? 'bg-error-container text-on-error-container' : 'bg-surface-variant text-on-surface' %>">
+                            <%= s.status === 'running' ? 'Actif' : s.status === 'suspended' ? 'Suspendu' : s.status %>
+                        </span>
+                    </td>
+                    <td class="p-4 hidden md:table-cell"><%= s.ip_address || '—' %></td>
+                    <td class="p-4 hidden md:table-cell"><%= new Date(s.created_at).toLocaleDateString('fr-CH') %></td>
+                    <td class="p-4">
+                        <% if (parseInt(s.unpaid_invoices, 10) > 0) { %>
+                            <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase bg-error-container text-on-error-container">
+                                <%= s.unpaid_invoices %> impayée<%= parseInt(s.unpaid_invoices, 10) > 1 ? 's' : '' %>
+                            </span>
+                        <% } else { %>
+                            <span class="font-label-sm text-label-sm uppercase text-on-surface-variant group-hover:text-on-primary">À jour</span>
+                        <% } %>
+                    </td>
+                    <td class="p-4 text-right">
+                        <div class="flex justify-end gap-2">
+                            <a href="/admin/servers/<%= s.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
+                                Voir
+                            </a>
+                            <% if (user.role === 'admin') { %>
+                                <% if (s.status === 'suspended') { %>
+                                    <form action="/admin/servers/<%= s.id %>/unsuspend" method="POST" class="inline">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
+                                            Activer
+                                        </button>
+                                    </form>
+                                <% } else { %>
+                                    <form action="/admin/servers/<%= s.id %>/suspend" method="POST" class="inline" onsubmit="return confirm('Suspendre ce serveur ?');">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
+                                            Suspendre
+                                        </button>
+                                    </form>
+                                <% } %>
+                                <form action="/admin/servers/<%= s.id %>/delete" method="POST" class="inline" onsubmit="return confirm('Supprimer ce serveur ? Cette action est irréversible.');">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
+                                        Supprimer
+                                    </button>
+                                </form>
+                            <% } %>
+                        </div>
+                    </td>
+                </tr>
+            <% }) %>
+        </tbody>
+    </table>
+</div>
