@@ -15,6 +15,7 @@ const authRoutes = require("./routes/auth");
 const publicRoutes = require("./routes/public");
 const clientRoutes = require("./routes/client");
 const supportRoutes = require("./routes/support");
+const apiRoutes = require("./routes/api");
 const adminRoutes = require("./routes/admin");
 const { checkUnpaidInvoices } = require("./lib/maintenance");
 
@@ -103,6 +104,7 @@ app.use("/", publicRoutes);
 app.use("/", authRoutes);
 app.use("/", clientRoutes);
 app.use("/", supportRoutes);
+app.use("/api", apiRoutes);
 app.use("/admin", adminRoutes);
 
 // Error handler

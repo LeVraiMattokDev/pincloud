@@ -2,12 +2,23 @@
 <html lang="fr">
 <head>
     <%- include('partials/head') %>
+    <meta name="csrf-token" content="<%= csrfToken %>">
     <style>
         .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
         .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
         .brutal-border { border: 2px solid #1b1b1b; }
         .brutal-border-thick { border: 4px solid #1b1b1b; }
         .brutal-button-hover:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0px 0px #1b1b1b; }
+        /* Onglets du dashboard */
+        .dash-tab-active {
+            background-color: #fdd400;
+            color: #6f5c00;
+            border-color: #1b1b1b !important;
+            box-shadow: 2px 2px 0px 0px rgba(27, 27, 27, 1);
+        }
+        /* Panneau latéral serveur */
+        #server-drawer { transition: transform 200ms ease; }
+        #server-drawer.drawer-open { transform: translateX(0); }
     </style>
 </head>
 <body class="flex flex-col md:flex-row h-auto md:h-screen font-body-md overflow-x-hidden md:overflow-hidden bg-background">
@@ -22,22 +33,19 @@
 
     <!-- Mobile Menu Overlay -->
     <div id="mobile-menu" class="md:hidden fixed inset-0 z-40 bg-surface-container p-4 pt-20 flex flex-col gap-2 hidden-menu">
-        <a class="flex items-center gap-3 bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface shadow-[2px_2px_0px_0px_rgba(27,27,27,1)] px-4 py-3 font-label-sm text-label-sm uppercase" href="/dashboard">
-            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span> Vue d'ensemble
+        <a class="dash-tab flex items-center gap-3 bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface shadow-[2px_2px_0px_0px_rgba(27,27,27,1)] px-4 py-3 font-label-sm text-label-sm uppercase" href="/dashboard" data-tab="serveurs">
+            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span> Mes serveurs
         </a>
-        <a class="flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="#">
-            <span class="material-symbols-outlined">dns</span> Serveurs
-        </a>
-        <a class="flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/invoices">
+        <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/invoices" data-tab="factures">
             <span class="material-symbols-outlined">payments</span> Facturation
         </a>
-        <a class="flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/support">
+        <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/support" data-tab="support">
             <span class="material-symbols-outlined">support_agent</span> Support
             <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
                 <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface"><%= openTicketsCount %></span>
             <% } %>
         </a>
-        <a class="flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/profile">
+        <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/profile" data-tab="profil">
             <span class="material-symbols-outlined">person</span> Profil
         </a>
         <form action="/logout" method="POST" class="mt-auto">
@@ -65,22 +73,17 @@
         </a>
         <ul class="flex flex-col gap-2 flex-grow">
             <li>
-                <a class="flex items-center gap-3 bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface shadow-[2px_2px_0px_0px_rgba(27,27,27,1)] px-4 py-3 font-label-sm text-label-sm uppercase" href="/dashboard">
-                    <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span> Vue d'ensemble
+                <a class="dash-tab flex items-center gap-3 bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface shadow-[2px_2px_0px_0px_rgba(27,27,27,1)] px-4 py-3 font-label-sm text-label-sm uppercase" href="/dashboard" data-tab="serveurs">
+                    <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dns</span> Mes serveurs
                 </a>
             </li>
             <li>
-                <a class="flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="#">
-                    <span class="material-symbols-outlined">dns</span> Serveurs
-                </a>
-            </li>
-            <li>
-                <a class="flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/invoices">
+                <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/invoices" data-tab="factures">
                     <span class="material-symbols-outlined">payments</span> Facturation
                 </a>
             </li>
             <li>
-                <a class="flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/support">
+                <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/support" data-tab="support">
                     <span class="material-symbols-outlined">support_agent</span> Support
                     <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
                         <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface"><%= openTicketsCount %></span>
@@ -88,7 +91,7 @@
                 </a>
             </li>
             <li>
-                <a class="flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/profile">
+                <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/profile" data-tab="profil">
                     <span class="material-symbols-outlined">person</span> Profil
                 </a>
             </li>
@@ -122,60 +125,135 @@
             </div>
         <% } %>
 
-        <% if (servers.length === 0) { %>
-            <div class="bg-surface brutal-border brutal-shadow p-8 text-center">
-                <h3 class="font-headline-md text-headline-md uppercase mb-4">Aucun serveur</h3>
-                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Tu n'as pas encore de serveur déployé.</p>
-                <a href="/configurer" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Configurer mon serveur</a>
-            </div>
-        <% } else { %>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter mb-gutter">
-                <% servers.forEach(server => { %>
-                    <a href="/servers/<%= server.id %>" class="block bg-surface brutal-border brutal-shadow p-5 neo-hover transition-all group">
-                        <div class="flex justify-between items-start mb-4">
-                            <h3 class="font-headline-md text-headline-md uppercase"><%= server.name %></h3>
-                            <span class="inline-block border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container px-2 py-1 font-label-sm text-label-sm uppercase"><%= server.status %></span>
-                        </div>
-                        <div class="space-y-2 font-label-sm text-label-sm uppercase">
-                            <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
-                                <span class="text-on-surface-variant">Localisation</span>
-                                <span><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></span>
-                            </div>
-                            <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
-                                <span class="text-on-surface-variant">Adresse</span>
-                                <span class="truncate max-w-[140px]"><%= server.ip_address || '—' %></span>
-                            </div>
-                            <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
-                                <span class="text-on-surface-variant">Offre</span>
-                                <span><%= server.offer_slug %></span>
-                            </div>
-                            <div class="flex justify-between items-center pt-2">
-                                <span class="text-on-surface-variant">Déployé le</span>
-                                <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
-                            </div>
-                        </div>
-                    </a>
-                <% }) %>
-            </div>
+        <!-- Onglets (avec JS : chargement AJAX ; sans JS : liens classiques) -->
+        <div class="flex flex-wrap gap-2 mb-gutter" role="tablist">
+            <a href="/dashboard" data-tab="serveurs" role="tab" class="dash-tab dash-tab-btn font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface bg-surface neo-shadow-sm neo-hover transition-all flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">dns</span> Mes serveurs
+            </a>
+            <a href="/invoices" data-tab="factures" role="tab" class="dash-tab dash-tab-btn font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface bg-surface neo-shadow-sm neo-hover transition-all flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">payments</span> Factures
+            </a>
+            <a href="/support" data-tab="support" role="tab" class="dash-tab dash-tab-btn font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface bg-surface neo-shadow-sm neo-hover transition-all flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">support_agent</span> Support
+            </a>
+            <a href="/profile" data-tab="profil" role="tab" class="dash-tab dash-tab-btn font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface bg-surface neo-shadow-sm neo-hover transition-all flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">person</span> Profil
+            </a>
+        </div>
 
-            <!-- Live Console -->
-            <div class="bg-on-surface brutal-border-thick brutal-shadow p-0 flex flex-col h-72 md:h-96">
-                <div class="bg-surface-container-highest border-b-4 border-on-surface p-2 flex gap-2 items-center">
-                    <div class="w-4 h-4 rounded-full bg-error brutal-border"></div>
-                    <div class="w-4 h-4 rounded-full bg-secondary-container brutal-border"></div>
-                    <div class="w-4 h-4 rounded-full bg-primary brutal-border"></div>
-                    <span class="font-label-sm text-label-sm uppercase text-on-surface ml-4">root@pincloud-node:~</span>
+        <!-- Onglet : Mes serveurs (rendu serveur, fonctionne sans JS) -->
+        <section data-tab-panel="serveurs">
+            <% if (servers.length === 0) { %>
+                <div class="bg-surface brutal-border brutal-shadow p-8 text-center">
+                    <h3 class="font-headline-md text-headline-md uppercase mb-4">Aucun serveur</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Tu n'as pas encore de serveur déployé.</p>
+                    <a href="/configurer" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Configurer mon serveur</a>
                 </div>
-                <div id="console-output" class="p-4 flex-grow overflow-y-auto font-label-sm text-label-sm text-on-primary font-mono space-y-2">
-                    <div class="flex items-center gap-2 mt-4 animate-pulse">
-                        <span class="text-secondary-fixed">root@pincloud-node:~#</span>
-                        <div class="w-2 h-4 bg-on-primary"></div>
+            <% } else { %>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter mb-gutter">
+                    <% servers.forEach(server => { %>
+                        <a href="/servers/<%= server.id %>" data-server-id="<%= server.id %>" class="server-card relative block cursor-pointer bg-surface brutal-border brutal-shadow p-5 neo-hover transition-all group">
+                            <div class="flex justify-between items-start mb-4">
+                                <h3 class="font-headline-md text-headline-md uppercase"><%= server.name %></h3>
+                                <span class="inline-block border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container px-2 py-1 font-label-sm text-label-sm uppercase"><%= server.status %></span>
+                            </div>
+                            <div class="space-y-2 font-label-sm text-label-sm uppercase">
+                                <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
+                                    <span class="text-on-surface-variant">Localisation</span>
+                                    <span><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></span>
+                                </div>
+                                <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
+                                    <span class="text-on-surface-variant">Adresse</span>
+                                    <span class="truncate max-w-[140px]"><%= server.ip_address || '—' %></span>
+                                </div>
+                                <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
+                                    <span class="text-on-surface-variant">Offre</span>
+                                    <span><%= server.offer_slug %></span>
+                                </div>
+                                <div class="flex justify-between items-center pt-2">
+                                    <span class="text-on-surface-variant">Déployé le</span>
+                                    <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                                </div>
+                            </div>
+                        </a>
+                    <% }) %>
+                </div>
+
+                <!-- Live Console -->
+                <div class="bg-on-surface brutal-border-thick brutal-shadow p-0 flex flex-col h-72 md:h-96">
+                    <div class="bg-surface-container-highest border-b-4 border-on-surface p-2 flex gap-2 items-center">
+                        <div class="w-4 h-4 rounded-full bg-error brutal-border"></div>
+                        <div class="w-4 h-4 rounded-full bg-secondary-container brutal-border"></div>
+                        <div class="w-4 h-4 rounded-full bg-primary brutal-border"></div>
+                        <span class="font-label-sm text-label-sm uppercase text-on-surface ml-4">root@pincloud-node:~</span>
+                    </div>
+                    <div id="console-output" class="p-4 flex-grow overflow-y-auto font-label-sm text-label-sm text-on-primary font-mono space-y-2">
+                        <div class="flex items-center gap-2 mt-4 animate-pulse">
+                            <span class="text-secondary-fixed">root@pincloud-node:~#</span>
+                            <div class="w-2 h-4 bg-on-primary"></div>
+                        </div>
                     </div>
                 </div>
+            <% } %>
+        </section>
+
+        <!-- Onglet : Factures (chargé en AJAX ; sans JS, lien vers /invoices) -->
+        <section data-tab-panel="factures">
+            <div data-tab-content="factures" class="bg-surface brutal-border brutal-shadow p-8 text-center">
+                <h3 class="font-headline-md text-headline-md uppercase mb-4">Factures</h3>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Consulte et télécharge tes factures.</p>
+                <a href="/invoices" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Voir mes factures</a>
             </div>
-        <% } %>
+        </section>
+
+        <!-- Onglet : Support (chargé en AJAX ; sans JS, lien vers /support) -->
+        <section data-tab-panel="support">
+            <div data-tab-content="support" class="bg-surface brutal-border brutal-shadow p-8 text-center">
+                <h3 class="font-headline-md text-headline-md uppercase mb-4">Support</h3>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Suis tes tickets et échange avec l'équipe.</p>
+                <a href="/support" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Voir mes tickets</a>
+            </div>
+        </section>
+
+        <!-- Onglet : Profil (chargé en AJAX ; sans JS, lien vers /profile) -->
+        <section data-tab-panel="profil">
+            <div data-tab-content="profil" class="bg-surface brutal-border brutal-shadow p-8 text-center">
+                <h3 class="font-headline-md text-headline-md uppercase mb-4">Profil</h3>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Gère tes informations de facturation et ton compte.</p>
+                <a href="/profile" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Modifier mon profil</a>
+            </div>
+        </section>
     </main>
 
+    <!-- Overlay du panneau latéral -->
+    <div id="drawer-overlay" class="fixed inset-0 bg-on-surface/50 z-40 hidden"></div>
+
+    <!-- Panneau latéral : gestion d'un serveur -->
+    <aside id="server-drawer" class="fixed top-0 right-0 h-full w-full md:w-[520px] bg-surface border-l-4 border-on-surface z-50 translate-x-full flex flex-col" aria-hidden="true">
+        <div class="bg-surface-container border-b-border-width-thick border-on-surface p-4 flex justify-between items-center shrink-0">
+            <h3 id="server-drawer-title" class="font-headline-md text-headline-md uppercase truncate">Serveur</h3>
+            <button id="server-drawer-close" type="button" class="brutal-border bg-surface p-1 neo-shadow-sm neo-hover transition-all" aria-label="Fermer">
+                <span class="material-symbols-outlined block">close</span>
+            </button>
+        </div>
+        <div id="server-drawer-content" class="flex-1 overflow-y-auto p-5"></div>
+    </aside>
+
+    <!-- Modal générique (factures, tickets) -->
+    <div id="app-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div id="app-modal-overlay" class="absolute inset-0 bg-on-surface/50"></div>
+        <div class="relative bg-surface brutal-border-thick neo-shadow-lg w-full max-w-2xl max-h-[85vh] flex flex-col">
+            <div class="bg-surface-container border-b-border-width-thick border-on-surface p-4 flex justify-between items-center shrink-0">
+                <h3 id="app-modal-title" class="font-headline-md text-headline-md uppercase truncate">Détail</h3>
+                <button id="app-modal-close" type="button" class="brutal-border bg-surface p-1 neo-shadow-sm neo-hover transition-all" aria-label="Fermer">
+                    <span class="material-symbols-outlined block">close</span>
+                </button>
+            </div>
+            <div id="app-modal-content" class="overflow-y-auto p-5"></div>
+        </div>
+    </div>
+
     <script src="/js/scripts.js"></script>
+    <script src="/js/dashboard.js"></script>
 </body>
 </html>

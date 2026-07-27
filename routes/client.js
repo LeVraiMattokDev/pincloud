@@ -65,8 +65,12 @@ router.post(
         body("country").trim().notEmpty().withMessage("Le pays est requis."),
     ],
     async (req, res, next) => {
+        // Réponse JSON pour les appels AJAX depuis l'onglet Profil du dashboard
+        const wantsJson = req.xhr || (req.headers.accept || "").includes("application/json");
+
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
+            if (wantsJson) return res.status(400).json({ error: errors.array()[0].msg });
             req.session.profileError = errors.array()[0].msg;
             return res.redirect("/profile");
         }
@@ -80,6 +84,7 @@ router.post(
                  WHERE id = $8`,
                 [phone, address, city, postal_code, country, company || null, vat_number || null, req.session.userId]
             );
+            if (wantsJson) return res.json({ ok: true, message: "Profil mis à jour." });
             req.session.profileSuccess = "Profil mis à jour.";
             res.redirect("/profile");
         } catch (err) {

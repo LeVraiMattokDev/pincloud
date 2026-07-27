@@ -78,6 +78,8 @@ input[type="radio"] {
 
 #mobile-menu.hidden-menu {
     transform: translateY(-100%);
+    opacity: 0;
+    pointer-events: none;
 }
 
 /* Header polish */
@@ -88,9 +90,6 @@ nav {
 
 nav a.group img {
     filter: drop-shadow(2px 2px 0px rgba(27, 27, 27, 1));
-}
-    opacity: 0;
-    pointer-events: none;
 }
 
 #mobile-menu.open-menu {

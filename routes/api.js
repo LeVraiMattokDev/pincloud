@@ -1,0 +1,360 @@
+const express = require("express");
+const { body, param, validationResult } = require("express-validator");
+const { query } = require("../config/database");
+const { getInvoicesByUser, getInvoiceByServerId } = require("../lib/billing");
+const ptero = require("../lib/pterodactyl");
+
+const router = express.Router();
+
+// Auth propre à l'API : 401 JSON au lieu d'une redirection HTML
+router.use((req, res, next) => {
+    if (!req.session || !req.session.userId) {
+        return res.status(401).json({ error: "Non authentifié." });
+    }
+    next();
+});
+
+function firstError(req) {
+    const errors = validationResult(req);
+    return errors.isEmpty() ? null : errors.array()[0].msg;
+}
+
+// GET /api/servers — liste des serveurs du client
+router.get("/servers", async (req, res) => {
+    try {
+        const result = await query(
+            `SELECT s.*, l.name AS location_name, l.flag AS location_flag
+             FROM servers s
+             JOIN locations l ON l.id = s.location_id
+             WHERE s.user_id = $1
+             ORDER BY s.created_at DESC`,
+            [req.session.userId]
+        );
+        res.json({ servers: result.rows });
+    } catch (err) {
+        console.error("API /servers error", err);
+        res.status(500).json({ error: "Erreur interne du serveur." });
+    }
+});
+
+// GET /api/servers/:id — détail d'un serveur (avec état Pterodactyl)
+router.get(
+    "/servers/:id",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res) => {
+        const errMsg = firstError(req);
+        if (errMsg) return res.status(400).json({ error: errMsg });
+
+        try {
+            const result = await query(
+                `SELECT s.*, l.name AS location_name, l.flag AS location_flag
+                 FROM servers s
+                 JOIN locations l ON l.id = s.location_id
+                 WHERE s.id = $1 AND s.user_id = $2`,
+                [req.params.id, req.session.userId]
+            );
+            if (result.rows.length === 0) {
+                return res.status(404).json({ error: "Ce serveur n'existe pas ou ne t'appartient pas." });
+            }
+
+            const server = result.rows[0];
+            let pteroStatus = null;
+            let pteroError = null;
+            let eggs = [];
+            let invoice = null;
+
+            try {
+                invoice = await getInvoiceByServerId(server.id);
+            } catch (e) {
+                console.error("API invoice load error", e);
+            }
+
+            try {
+                const eggsResult = await query(
+                    `SELECT oe.pterodactyl_egg_id, oe.name
+                     FROM offer_eggs oe
+                     JOIN offers o ON o.id = oe.offer_id
+                     WHERE o.slug = $1
+                     ORDER BY oe.order_index ASC, oe.name ASC`,
+                    [server.offer_slug]
+                );
+                eggs = eggsResult.rows;
+            } catch (e) {
+                console.error("API eggs load error", e);
+            }
+
+            await ptero.ensureConfig();
+            if (ptero.isConfigured() && server.pterodactyl_uuid) {
+                try {
+                    pteroStatus = await ptero.getServerStatus(server.pterodactyl_uuid);
+                } catch (e) {
+                    pteroError = e.message;
+                }
+            }
+
+            res.json({
+                server,
+                invoice,
+                pteroStatus,
+                pteroError,
+                eggs,
+                panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
+            });
+        } catch (err) {
+            console.error("API /servers/:id error", err);
+            res.status(500).json({ error: "Erreur interne du serveur." });
+        }
+    }
+);
+
+// POST /api/servers/:id/power — action power (start/stop/restart/kill)
+router.post(
+    "/servers/:id/power",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("signal").isIn(["start", "stop", "restart", "kill"]).withMessage("Action invalide."),
+    ],
+    async (req, res) => {
+        const errMsg = firstError(req);
+        if (errMsg) return res.status(400).json({ error: errMsg });
+
+        try {
+            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
+                req.params.id,
+                req.session.userId,
+            ]);
+            if (result.rows.length === 0) {
+                return res.status(404).json({ error: "Serveur introuvable." });
+            }
+
+            const server = result.rows[0];
+            if (!server.pterodactyl_uuid) {
+                return res.status(400).json({ error: "Ce serveur n'est pas lié à Pterodactyl." });
+            }
+
+            await ptero.sendPowerAction(server.pterodactyl_uuid, req.body.signal);
+            res.json({ ok: true, message: `Action "${req.body.signal}" envoyée.` });
+        } catch (err) {
+            console.error("API power action error", err);
+            res.status(500).json({ error: err.message || "Erreur lors de l'action." });
+        }
+    }
+);
+
+// POST /api/servers/:id/reinstall — changement d'egg + réinstallation
+router.post(
+    "/servers/:id/reinstall",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("egg_id").isInt().withMessage("Egg invalide."),
+    ],
+    async (req, res) => {
+        const errMsg = firstError(req);
+        if (errMsg) return res.status(400).json({ error: errMsg });
+
+        try {
+            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
+                req.params.id,
+                req.session.userId,
+            ]);
+            if (result.rows.length === 0) {
+                return res.status(404).json({ error: "Serveur introuvable." });
+            }
+
+            const server = result.rows[0];
+            if (!server.pterodactyl_server_id) {
+                return res.status(400).json({ error: "Ce serveur n'est pas lié à Pterodactyl." });
+            }
+
+            const offerResult = await query("SELECT * FROM offers WHERE slug = $1", [server.offer_slug]);
+            const offer = offerResult.rows[0];
+            if (!offer) {
+                return res.status(400).json({ error: "Offre introuvable pour ce serveur." });
+            }
+
+            const eggId = parseInt(req.body.egg_id, 10);
+            const eggResult = await query(
+                "SELECT * FROM offer_eggs WHERE offer_id = $1 AND pterodactyl_egg_id = $2",
+                [offer.id, eggId]
+            );
+            if (eggResult.rows.length === 0) {
+                return res.status(400).json({ error: "Cet egg n'est pas disponible pour cette offre." });
+            }
+
+            await ptero.ensureConfig();
+            const nestId = offer.pterodactyl_nest_id || ptero.getDefaultNestId();
+
+            await ptero.updateServerEgg(server.pterodactyl_server_id, nestId, eggId);
+            await ptero.reinstallServer(server.pterodactyl_server_id);
+
+            res.json({
+                ok: true,
+                message: "Réinstallation lancée avec le nouvel egg. Toutes les données du serveur seront effacées.",
+            });
+        } catch (err) {
+            console.error("API reinstall error", err);
+            res.status(500).json({ error: err.message || "Erreur lors de la réinstallation." });
+        }
+    }
+);
+
+// GET /api/servers/:id/files?dir=/ — liste des fichiers d'un dossier
+router.get(
+    "/servers/:id/files",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res) => {
+        const errMsg = firstError(req);
+        if (errMsg) return res.status(400).json({ error: errMsg });
+
+        try {
+            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
+                req.params.id,
+                req.session.userId,
+            ]);
+            if (result.rows.length === 0) {
+                return res.status(404).json({ error: "Serveur introuvable." });
+            }
+
+            const server = result.rows[0];
+            if (!server.pterodactyl_uuid) {
+                return res.status(400).json({ error: "Ce serveur n'est pas lié à Pterodactyl." });
+            }
+
+            const directory = (req.query.dir || "/").toString();
+
+            await ptero.ensureConfig();
+            if (!ptero.isConfigured()) {
+                return res.status(503).json({ error: "Pterodactyl n'est pas configuré." });
+            }
+
+            const files = await ptero.listFiles(server.pterodactyl_uuid, directory);
+            res.json({ directory, files });
+        } catch (err) {
+            console.error("API files error", err);
+            res.status(500).json({ error: err.message || "Erreur lors du listage des fichiers." });
+        }
+    }
+);
+
+// GET /api/invoices — liste des factures du client
+router.get("/invoices", async (req, res) => {
+    try {
+        const invoices = await getInvoicesByUser(req.session.userId);
+        res.json({ invoices });
+    } catch (err) {
+        console.error("API /invoices error", err);
+        res.status(500).json({ error: "Erreur interne du serveur." });
+    }
+});
+
+// GET /api/tickets — liste des tickets du client
+router.get("/tickets", async (req, res) => {
+    try {
+        const result = await query(
+            `SELECT t.*,
+                    (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id AND m.is_internal = false) AS message_count
+             FROM tickets t
+             WHERE t.user_id = $1
+             ORDER BY t.updated_at DESC`,
+            [req.session.userId]
+        );
+        res.json({ tickets: result.rows });
+    } catch (err) {
+        console.error("API /tickets error", err);
+        res.status(500).json({ error: "Erreur interne du serveur." });
+    }
+});
+
+// GET /api/tickets/:id — conversation d'un ticket
+router.get(
+    "/tickets/:id",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res) => {
+        const errMsg = firstError(req);
+        if (errMsg) return res.status(400).json({ error: errMsg });
+
+        try {
+            const ticketResult = await query(
+                "SELECT * FROM tickets WHERE id = $1 AND user_id = $2",
+                [req.params.id, req.session.userId]
+            );
+            if (ticketResult.rows.length === 0) {
+                return res.status(404).json({ error: "Ce ticket n'existe pas ou ne t'appartient pas." });
+            }
+
+            const messagesResult = await query(
+                `SELECT m.*, u.name AS user_name, u.role AS user_role
+                 FROM ticket_messages m
+                 JOIN users u ON u.id = m.user_id
+                 WHERE m.ticket_id = $1 AND m.is_internal = false
+                 ORDER BY m.created_at ASC`,
+                [req.params.id]
+            );
+
+            res.json({ ticket: ticketResult.rows[0], messages: messagesResult.rows });
+        } catch (err) {
+            console.error("API /tickets/:id error", err);
+            res.status(500).json({ error: "Erreur interne du serveur." });
+        }
+    }
+);
+
+// POST /api/tickets/:id/messages — répondre à un ticket
+router.post(
+    "/tickets/:id/messages",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("message").trim().notEmpty().withMessage("Le message est requis."),
+    ],
+    async (req, res) => {
+        const errMsg = firstError(req);
+        if (errMsg) return res.status(400).json({ error: errMsg });
+
+        try {
+            const ticketResult = await query(
+                "SELECT id, status FROM tickets WHERE id = $1 AND user_id = $2",
+                [req.params.id, req.session.userId]
+            );
+            if (ticketResult.rows.length === 0) {
+                return res.status(404).json({ error: "Ticket introuvable." });
+            }
+            if (ticketResult.rows[0].status === "closed") {
+                return res.status(400).json({ error: "Ce ticket est fermé. Crée un nouveau ticket si besoin." });
+            }
+
+            await query(
+                "INSERT INTO ticket_messages (ticket_id, user_id, message, is_internal) VALUES ($1, $2, $3, false)",
+                [req.params.id, req.session.userId, req.body.message.trim()]
+            );
+
+            // Une réponse du client rouvre un ticket résolu
+            const newStatus = ticketResult.rows[0].status === "resolved" ? "open" : ticketResult.rows[0].status;
+            await query("UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2", [newStatus, req.params.id]);
+
+            res.json({ ok: true, message: "Message envoyé.", status: newStatus });
+        } catch (err) {
+            console.error("API ticket message error", err);
+            res.status(500).json({ error: "Erreur interne du serveur." });
+        }
+    }
+);
+
+// GET /api/profile — données du profil pour le formulaire de l'onglet
+router.get("/profile", async (req, res) => {
+    try {
+        const result = await query(
+            `SELECT id, email, name, role, phone, address, city, postal_code, country, company, vat_number, created_at
+             FROM users WHERE id = $1`,
+            [req.session.userId]
+        );
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Compte introuvable." });
+        }
+        res.json({ account: result.rows[0] });
+    } catch (err) {
+        console.error("API /profile error", err);
+        res.status(500).json({ error: "Erreur interne du serveur." });
+    }
+});
+
+module.exports = router;
