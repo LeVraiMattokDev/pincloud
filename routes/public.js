@@ -20,13 +20,11 @@ router.get("/", async (req, res, next) => {
         ]);
 
         const currency = await getCurrency();
-        const offers = await Promise.all(
-            offersResult.rows.map(async (offer) => ({
-                ...offer,
-                display_price: await formatPriceAuto(offer.price, "CHF"),
-                display_currency: currency,
-            }))
-        );
+        const offers = offersResult.rows.map((offer) => ({
+            ...offer,
+            display_price: formatPriceAuto(offer.price, "CHF", currency),
+            display_currency: currency,
+        }));
 
         res.render("index", {
             title: "PinCloud - Hébergement Suisse Haute Performance",
@@ -116,7 +114,7 @@ router.get("/configurer", async (req, res, next) => {
         for (const categoryId in offersByCategory) {
             for (const offer of offersByCategory[categoryId]) {
                 offer.locations = offerLocations[offer.id] || [];
-                offer.display_price = await formatPriceAuto(offer.price, "CHF");
+                offer.display_price = formatPriceAuto(offer.price, "CHF", currency);
                 offer.display_currency = currency;
             }
         }
@@ -132,6 +130,7 @@ router.get("/configurer", async (req, res, next) => {
             content,
             categories,
             billingPeriods: periodsResult.rows,
+            displayCurrency: currency,
         });
     } catch (err) {
         next(err);
