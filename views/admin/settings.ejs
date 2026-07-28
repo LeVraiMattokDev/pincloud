@@ -69,6 +69,16 @@
         </div>
         <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">URL du webhook à configurer dans Stripe : /webhooks/stripe (événement checkout.session.completed).</p>
 
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Affichage</h3>
+        <div>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise d'affichage</label>
+            <select name="CURRENCY" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                <option value="EUR" <%= values.CURRENCY === 'EUR' ? 'selected' : '' %>>EUR (€) — par défaut</option>
+                <option value="CHF" <%= values.CURRENCY === 'CHF' ? 'selected' : '' %>>CHF (CHF)</option>
+            </select>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Les prix sont convertis automatiquement depuis CHF vers EUR si nécessaire.</p>
+        </div>
+
         <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
             Enregistrer
         </button>

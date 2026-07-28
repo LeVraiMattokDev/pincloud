@@ -2401,6 +2401,7 @@ const SETTINGS_KEYS = [
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "STRIPE_CURRENCY",
+    "CURRENCY",
 ];
 
 // GET /admin/settings

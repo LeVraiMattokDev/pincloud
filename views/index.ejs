@@ -76,7 +76,7 @@
                                 <div class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-2 py-1 border-border-width-thin border-on-surface">Le plus populaire</div>
                             </div>
                             <h3 class="font-headline-md text-headline-md text-on-primary uppercase mb-4"><%= offer.name %></h3>
-                            <div class="text-[40px] md:text-[48px] font-headline-md text-on-primary mb-8 font-black"><%= offer.price %> <%= offer.currency %><span class="text-[18px] md:text-[20px] text-on-primary opacity-80">/mois</span></div>
+                            <div class="text-[40px] md:text-[48px] font-headline-md text-on-primary mb-8 font-black"><%= offer.display_price %><span class="text-[18px] md:text-[20px] text-on-primary opacity-80">/mois</span></div>
                             <ul class="flex flex-col gap-4 mb-8 flex-grow border-t-border-width-thin border-on-primary pt-6">
                                 <% offer.features.forEach(feature => { %>
                                     <li class="flex items-center gap-3 font-body-md text-body-md text-on-primary">

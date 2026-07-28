@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
     <%- include('partials/head') %>
+    <script>window.PINCLOUD_CURRENCY = '<%= defaultOffer ? defaultOffer.display_currency : 'EUR' %>';</script>
 </head>
 <body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
 
@@ -54,7 +55,7 @@
                                                         <div class="absolute -top-3 md:-top-4 right-3 md:right-4 bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-3 py-1 border-border-width-thin border-on-surface">Populaire</div>
                                                     <% } %>
                                                     <div class="plan-category font-label-sm text-label-sm uppercase mb-2"><%= offer.category_name %></div>
-                                                    <div class="font-headline-lg text-headline-lg mb-4"><%= offer.price %> <%= offer.currency %><span class="plan-price-suffix font-body-md text-body-md">/mois</span></div>
+                                                    <div class="font-headline-lg text-headline-lg mb-4"><%= offer.display_price %><span class="plan-price-suffix font-body-md text-body-md">/mois</span></div>
                                                     <ul class="space-y-3 font-body-md text-body-md">
                                                         <% offer.features.forEach(feature => { %>
                                                             <li class="flex items-center gap-2"><span class="plan-check material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span> <%= feature %></li>
@@ -194,7 +195,7 @@
                                     <span id="summary-plan-name" class="font-bold block"><%= defaultOffer ? defaultOffer.name : '' %></span>
                                     <span id="summary-plan-specs" class="font-label-sm text-label-sm text-on-surface-variant uppercase"><%= defaultOffer ? defaultOffer.vcpu + ' vCPU / ' + defaultOffer.ram_gb + ' Go RAM' : '' %></span>
                                 </div>
-                                <span id="summary-plan-price" class="font-bold"><%= defaultOffer ? parseFloat(defaultOffer.price).toFixed(2) + ' ' + defaultOffer.currency : '0.00' %></span>
+                                <span id="summary-plan-price" class="font-bold"><%= defaultOffer ? defaultOffer.display_price : '0.00' %></span>
                             </div>
                             <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
                                 <div>
@@ -205,7 +206,7 @@
                             </div>
                             <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-on-surface-variant">
                                 <span id="summary-extras">Aucun extra sélectionné</span>
-                                <span id="summary-extras-price">0.00 CHF</span>
+                                <span id="summary-extras-price">0.00</span>
                             </div>
                             <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
                                 <span class="font-bold">Durée</span>
@@ -213,12 +214,12 @@
                             </div>
                             <div id="summary-discount-row" class="hidden flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-secondary">
                                 <span class="font-bold">Réduction durée</span>
-                                <span id="summary-discount">-0.00 CHF</span>
+                                <span id="summary-discount">-0.00</span>
                             </div>
                         </div>
                         <div class="bg-secondary-container text-on-secondary-container p-4 border-border-width-thin border-on-surface mb-6 flex justify-between items-center">
                             <span class="font-label-sm text-label-sm uppercase font-bold">Total</span>
-                            <span id="summary-total" class="font-headline-lg text-headline-lg"><%= defaultOffer ? parseFloat(defaultOffer.price).toFixed(2) + ' ' + defaultOffer.currency : '0.00 CHF' %></span>
+                            <span id="summary-total" class="font-headline-lg text-headline-lg"><%= defaultOffer ? defaultOffer.display_price : '0.00' %></span>
                         </div>
                         <button id="deploy-btn" type="submit" class="w-full font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface bg-primary text-on-primary neo-shadow neo-hover active:scale-[0.98] transition-all flex justify-center items-center gap-2">
                             Déployer le serveur <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">rocket_launch</span>

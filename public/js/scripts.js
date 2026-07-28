@@ -3,6 +3,9 @@
 (function () {
     "use strict";
 
+    // Devise d'affichage (définie par le serveur via window.PINCLOUD_CURRENCY)
+    const CURRENCY = window.PINCLOUD_CURRENCY || "EUR";
+
     // Mobile menu toggle
     const menuBtn = document.getElementById("mobile-menu-btn");
     const mobileMenu = document.getElementById("mobile-menu");
@@ -44,7 +47,7 @@
         const valueEl = document.getElementById("option-value-" + slider.dataset.optionId);
         const priceEl = document.getElementById("option-price-" + slider.dataset.optionId);
         if (valueEl) valueEl.textContent = "+" + value + " " + optionUnitLabel(slider.dataset.resourceType, value);
-        if (priceEl) priceEl.textContent = price.toFixed(2) + " CHF/mois";
+        if (priceEl) priceEl.textContent = price.toFixed(2) + " " + CURRENCY + "/mois";
     }
 
     // Plan selection on config page
@@ -171,7 +174,7 @@
             const price = parseFloat(el.dataset.price || "0");
             const name = el.dataset.name || "";
             extrasTotal += price;
-            extrasList.push(name + " (" + (price > 0 ? "+" : "") + price.toFixed(2) + " CHF)");
+            extrasList.push(name + " (" + (price > 0 ? "+" : "") + price.toFixed(2) + " " + CURRENCY + ")");
         });
 
         // Sliders d'options visibles : prix = valeur × prix par unité
@@ -186,7 +189,7 @@
             extrasTotal += price;
             extrasList.push(
                 name + " +" + value + " " + optionUnitLabel(el.dataset.resourceType, value) +
-                " (+" + price.toFixed(2) + " CHF)"
+                " (+" + price.toFixed(2) + " " + CURRENCY + ")"
             );
         });
 
@@ -216,12 +219,12 @@
 
         if (summaryPlanName) summaryPlanName.textContent = planName;
         if (summaryPlanSpecs) summaryPlanSpecs.textContent = planSpecs;
-        if (summaryPlanPrice) summaryPlanPrice.textContent = planPrice.toFixed(2) + " CHF/mois";
+        if (summaryPlanPrice) summaryPlanPrice.textContent = planPrice.toFixed(2) + " " + CURRENCY + "/mois";
         if (summaryLocation) summaryLocation.textContent = locationName;
         if (summaryExtras)
             summaryExtras.textContent =
                 extrasList.length > 0 ? extrasList.join(", ") : "Aucun extra sélectionné";
-        if (summaryExtrasPrice) summaryExtrasPrice.textContent = extrasTotal.toFixed(2) + " CHF/mois";
+        if (summaryExtrasPrice) summaryExtrasPrice.textContent = extrasTotal.toFixed(2) + " " + CURRENCY + "/mois";
         if (summaryDuration) summaryDuration.textContent = durationName;
         if (summaryDiscountRow) {
             if (discountAmount > 0) {
@@ -232,8 +235,8 @@
                 summaryDiscountRow.classList.remove("flex");
             }
         }
-        if (summaryDiscount) summaryDiscount.textContent = "-" + discountAmount.toFixed(2) + " CHF";
-        if (summaryTotal) summaryTotal.textContent = total.toFixed(2) + " CHF";
+        if (summaryDiscount) summaryDiscount.textContent = "-" + discountAmount.toFixed(2) + " " + CURRENCY;
+        if (summaryTotal) summaryTotal.textContent = total.toFixed(2) + " " + CURRENCY;
     }
 
     const locationInputs = document.querySelectorAll("input[name='location_id']");
