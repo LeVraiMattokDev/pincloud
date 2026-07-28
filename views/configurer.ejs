@@ -48,7 +48,7 @@
                                         </h3>
                                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
                                             <% category.offers.forEach((offer, index) => { %>
-                                                <label data-plan data-name="<%= offer.name %>" data-price="<%= offer.price %>" data-specs="<%= offer.vcpu %> vCPU / <%= offer.ram_gb %> Go RAM" data-offer-slug="<%= offer.slug %>" data-category-id="<%= offer.category_id %>"
+                                                <label data-plan data-name="<%= offer.name %>" data-price="<%= offer.display_price ? offer.display_price.replace(/[^0-9.]/g, '') : offer.price %>" data-specs="<%= offer.vcpu %> vCPU / <%= offer.ram_gb %> Go RAM" data-offer-slug="<%= offer.slug %>" data-category-id="<%= offer.category_id %>"
                                                        class="relative block bg-surface border-border-width-thin border-on-surface p-5 md:p-6 neo-shadow neo-hover cursor-pointer group transition-all <%= defaultOffer && defaultOffer.slug === offer.slug ? 'selected-plan' : '' %>">
                                                     <input type="radio" name="offer_slug" value="<%= offer.slug %>" class="sr-only peer" <%= defaultOffer && defaultOffer.slug === offer.slug ? 'checked' : '' %>>
                                                     <% if (offer.featured) { %>
