@@ -32,7 +32,7 @@ router.get("/dashboard", async (req, res, next) => {
         const serversResult = await query(
             `SELECT s.*, l.name AS location_name, l.flag AS location_flag
              FROM servers s
-             JOIN locations l ON l.id = s.location_id
+             LEFT JOIN locations l ON l.id = s.location_id
              WHERE s.user_id = $1
              ORDER BY s.created_at DESC`,
             [req.session.userId]
@@ -345,14 +345,16 @@ router.post(
                     await fulfillPendingDeployment(paidInvoice || invoice);
                     req.session.flash = {
                         type: "success",
-                        message: "Ton serveur est déployé. Facture à 0 CHF, aucun paiement requis.",
+                        message: `Ton serveur est déployé. Facture à 0 ${pricing.currency}, aucun paiement requis.`,
                     };
                     return res.redirect("/dashboard");
                 } catch (deployErr) {
                     console.error("Free deploy error", deployErr);
                     req.session.flash = {
                         type: "error",
-                        message: "Le déploiement a échoué. Contacte le support avec ta facture.",
+                        message: deployErr.message && deployErr.message.includes("Pterodactyl")
+                            ? "Le déploiement a échoué car Pterodactyl n'est pas configuré. Contacte le support."
+                            : "Le déploiement a échoué. Contacte le support avec ta facture.",
                     };
                     return res.redirect(`/invoices/${invoice.id}`);
                 }
