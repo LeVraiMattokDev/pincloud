@@ -322,6 +322,22 @@ router.post(
             // Paiement gratuit : le montant calculé côté serveur est 0, on crée la
             // facture directement payée et on déploie, sans aucune session Stripe.
             if (pricing.amount <= 0) {
+                console.log("[Free deploy] Creating invoice for amount 0", {
+                    offer: offer.slug,
+                    location: location.id,
+                    extrasCount: extras.length,
+                    extraResources,
+                });
+                const pendingDeployment = {
+                    offer_slug: offer.slug,
+                    location_id: location.id,
+                    server_name,
+                    months: period.months,
+                    extras,
+                    extra_resources: extraResources,
+                    promo_code: promoCode,
+                };
+                console.log("[Free deploy] pendingDeployment:", pendingDeployment);
                 const invoice = await createInvoice({
                     userId: req.session.userId,
                     amount: pricing.amount,
@@ -329,27 +345,22 @@ router.post(
                     description: pricing.description,
                     items: pricing.items,
                     dueDays: 14,
-                    pendingDeployment: {
-                        offer_slug: offer.slug,
-                        location_id: location.id,
-                        server_name,
-                        months: period.months,
-                        extras,
-                        extra_resources: extraResources,
-                        promo_code: promoCode,
-                    },
+                    pendingDeployment,
                 });
+                console.log("[Free deploy] Invoice created:", { id: invoice.id, pending_deployment: invoice.pending_deployment });
 
                 const paidInvoice = await markInvoicePaid(invoice.id);
+                console.log("[Free deploy] Invoice paid", { invoiceId: invoice.id, paid: !!paidInvoice });
                 try {
-                    await fulfillPendingDeployment(paidInvoice || invoice);
+                    const result = await fulfillPendingDeployment(paidInvoice || invoice);
+                    console.log("[Free deploy] Deployment result", result ? { serverId: result.server?.id, invoiceId: result.invoice?.id } : null);
                     req.session.flash = {
                         type: "success",
                         message: `Ton serveur est déployé. Facture à 0 ${pricing.currency}, aucun paiement requis.`,
                     };
                     return res.redirect("/dashboard");
                 } catch (deployErr) {
-                    console.error("Free deploy error", deployErr);
+                    console.error("[Free deploy] Error", deployErr);
                     req.session.flash = {
                         type: "error",
                         message: deployErr.message && deployErr.message.includes("Pterodactyl")
