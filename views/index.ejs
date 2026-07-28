@@ -8,19 +8,19 @@
     <%- include('partials/nav', { active: 'home' }) %>
 
     <!-- Hero Section -->
-    <header class="relative w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-16 md:py-32 grid md:grid-cols-2 gap-gutter items-center">
-        <div class="flex flex-col gap-6 z-10">
-            <div class="inline-flex items-center gap-2 border-border-width-thin border-on-surface px-4 py-2 bg-secondary-container text-on-secondary-container w-fit font-label-sm text-label-sm uppercase">
+    <header class="relative w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-16 md:py-32 flex flex-col items-center text-center">
+        <div class="flex flex-col gap-6 z-10 max-w-3xl">
+            <div class="inline-flex items-center gap-2 border-border-width-thin border-on-surface px-4 py-2 bg-secondary-container text-on-secondary-container w-fit font-label-sm text-label-sm uppercase mx-auto">
                 <span class="material-symbols-outlined text-[18px]">verified</span>
                 <%= content['home.hero.badge'] %>
             </div>
             <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase">
                 <%- content['home.hero.title'] %>
             </h1>
-            <p class="font-body-lg text-body-lg text-on-surface-variant max-w-md">
+            <p class="font-body-lg text-body-lg text-on-surface-variant max-w-md mx-auto">
                 <%= content['home.hero.description'] %>
             </p>
-            <div class="flex flex-col sm:flex-row gap-4 mt-4">
+            <div class="flex flex-col sm:flex-row gap-4 mt-4 justify-center">
                 <a href="/configurer" class="text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= content['home.hero.primary_cta'] %></a>
                 <a href="#features" class="text-center bg-surface-container-lowest text-on-surface font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= content['home.hero.secondary_cta'] %></a>
             </div>
