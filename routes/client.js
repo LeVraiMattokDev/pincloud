@@ -554,14 +554,14 @@ router.get(
                 eggsError = e.message;
             }
 
-            let offerLimits = null;
-            try {
-                const offerResult = await query("SELECT memory_mb, disk_mb FROM offers WHERE slug = $1", [server.offer_slug]);
-                if (offerResult.rows.length > 0) {
-                    offerLimits = offerResult.rows[0];
+            let pteroLimits = null;
+            await ptero.ensureConfig();
+            if (ptero.isConfigured() && server.pterodactyl_server_id) {
+                try {
+                    pteroLimits = await ptero.getServerLimits(server.pterodactyl_server_id);
+                } catch (e) {
+                    console.error("Ptero limits load error", e);
                 }
-            } catch (e) {
-                console.error("Offer limits load error", e);
             }
 
             await ptero.ensureConfig();
@@ -581,7 +581,7 @@ router.get(
                 pteroError,
                 eggs,
                 eggsError,
-                offerLimits,
+                offerLimits: pteroLimits,
                 panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
             });
         } catch (err) {
