@@ -48,7 +48,7 @@
                                         </h3>
                                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
                                             <% category.offers.forEach((offer, index) => { %>
-                                                <label data-plan data-name="<%= offer.name %>" data-price="<%= offer.display_price ? offer.display_price.replace(/[^0-9.]/g, '') : offer.price %>" data-specs="<%= offer.vcpu %> vCPU / <%= offer.ram_gb %> Go RAM" data-offer-slug="<%= offer.slug %>" data-category-id="<%= offer.category_id %>"
+                                                <label data-plan data-name="<%= offer.name %>" data-price="<%= offer.display_price ? offer.display_price.replace(/[^0-9.]/g, '') : offer.price %>" data-specs="<%= offer.vcpu %> vCPU / <%= offer.ram_gb %> Go RAM" data-features="<%= offer.features.join('|') %>" data-offer-slug="<%= offer.slug %>" data-category-id="<%= offer.category_id %>"
                                                        class="relative block bg-surface border-border-width-thin border-on-surface p-5 md:p-6 neo-shadow neo-hover cursor-pointer group transition-all <%= defaultOffer && defaultOffer.slug === offer.slug ? 'selected-plan' : '' %>">
                                                     <input type="radio" name="offer_slug" value="<%= offer.slug %>" class="sr-only peer" <%= defaultOffer && defaultOffer.slug === offer.slug ? 'checked' : '' %>>
                                                     <% if (offer.featured) { %>
@@ -196,6 +196,19 @@
                                     <span id="summary-plan-specs" class="font-label-sm text-label-sm text-on-surface-variant uppercase"><%= defaultOffer ? defaultOffer.vcpu + ' vCPU / ' + defaultOffer.ram_gb + ' Go RAM' : '' %></span>
                                 </div>
                                 <span id="summary-plan-price" class="font-bold"><%= defaultOffer ? defaultOffer.display_price : '0.00' %></span>
+                            </div>
+                            <div id="summary-plan-features" class="border-b-2 border-dashed border-outline-variant pb-2">
+                                <% if (defaultOffer && defaultOffer.features && defaultOffer.features.length > 0) { %>
+                                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Inclus dans l'offre :</div>
+                                    <ul class="space-y-1">
+                                        <% defaultOffer.features.forEach(feature => { %>
+                                            <li class="flex items-center gap-2 font-body-md text-body-md">
+                                                <span class="material-symbols-outlined text-primary text-[16px]">check_circle</span>
+                                                <%= feature %>
+                                            </li>
+                                        <% }) %>
+                                    </ul>
+                                <% } %>
                             </div>
                             <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
                                 <div>

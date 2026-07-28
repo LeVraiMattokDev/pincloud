@@ -220,6 +220,27 @@
         if (summaryPlanName) summaryPlanName.textContent = planName;
         if (summaryPlanSpecs) summaryPlanSpecs.textContent = planSpecs;
         if (summaryPlanPrice) summaryPlanPrice.textContent = planPrice.toFixed(2) + " " + CURRENCY + "/mois";
+
+        // Features de l'offre
+        const summaryPlanFeatures = document.getElementById("summary-plan-features");
+        if (summaryPlanFeatures) {
+            const features = (plan.dataset.features || "").split("|").filter(Boolean);
+            if (features.length > 0) {
+                summaryPlanFeatures.innerHTML =
+                    '<div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Inclus dans l\'offre :</div>' +
+                    '<ul class="space-y-1">' +
+                    features.map(function (f) {
+                        return '<li class="flex items-center gap-2 font-body-md text-body-md">' +
+                            '<span class="material-symbols-outlined text-primary text-[16px]">check_circle</span>' +
+                            f + '</li>';
+                    }).join('') +
+                    '</ul>';
+                summaryPlanFeatures.classList.remove("hidden");
+            } else {
+                summaryPlanFeatures.innerHTML = "";
+                summaryPlanFeatures.classList.add("hidden");
+            }
+        }
         if (summaryLocation) summaryLocation.textContent = locationName;
         if (summaryExtras)
             summaryExtras.textContent =
