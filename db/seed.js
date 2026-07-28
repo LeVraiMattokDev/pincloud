@@ -292,16 +292,17 @@ async function seed() {
 
             const offerResult = await client.query(
                 `INSERT INTO offers (
-                    slug, name, category_id, price, vcpu, ram_gb, storage_gb, bandwidth,
+                    slug, name, category_id, price, currency, vcpu, ram_gb, storage_gb, bandwidth,
                     featured, order_index, features,
                     pterodactyl_nest_id, pterodactyl_egg_id, pterodactyl_location_id,
                     memory_mb, cpu_limit, disk_mb, swap_mb, io, databases, backups, allocations
                  )
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
                  ON CONFLICT (slug) DO UPDATE SET
                     name = EXCLUDED.name,
                     category_id = EXCLUDED.category_id,
                     price = EXCLUDED.price,
+                    currency = EXCLUDED.currency,
                     vcpu = EXCLUDED.vcpu,
                     ram_gb = EXCLUDED.ram_gb,
                     storage_gb = EXCLUDED.storage_gb,
@@ -326,6 +327,7 @@ async function seed() {
                     offer.name,
                     categoryId,
                     offer.price,
+                    offer.currency || "EUR",
                     offer.vcpu,
                     offer.ram_gb,
                     offer.storage_gb,

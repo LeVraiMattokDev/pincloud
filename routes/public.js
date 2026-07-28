@@ -22,7 +22,7 @@ router.get("/", async (req, res, next) => {
         const currency = await getCurrency();
         const offers = offersResult.rows.map((offer) => ({
             ...offer,
-            display_price: formatPriceAuto(offer.price, "CHF", currency),
+            display_price: formatPriceAuto(offer.price, offer.currency || "CHF", currency),
             display_currency: currency,
         }));
 
@@ -114,7 +114,7 @@ router.get("/configurer", async (req, res, next) => {
         for (const categoryId in offersByCategory) {
             for (const offer of offersByCategory[categoryId]) {
                 offer.locations = offerLocations[offer.id] || [];
-                offer.display_price = formatPriceAuto(offer.price, "CHF", currency);
+                offer.display_price = formatPriceAuto(offer.price, offer.currency || "CHF", currency);
                 offer.display_currency = currency;
             }
         }
