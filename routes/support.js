@@ -21,7 +21,7 @@ router.get("/support", async (req, res, next) => {
         res.render("support", {
             title: "PinCloud - Support",
             tickets: result.rows,
-            flash: req.session.flash,
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
@@ -119,7 +119,7 @@ router.get(
                 title: `PinCloud - Ticket #${ticketResult.rows[0].id}`,
                 ticket: ticketResult.rows[0],
                 messages: messagesResult.rows,
-                flash: req.session.flash,
+                flash: res.locals.flash,
             });
             delete req.session.flash;
         } catch (err) {

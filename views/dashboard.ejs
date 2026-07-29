@@ -181,8 +181,23 @@
                                         <span><%= server.offer_slug %></span>
                                     </div>
                                 <% } %>
-                                <div class="flex justify-between items-center pt-2">
-                                    <span class="text-on-surface-variant">Déployé le</span>
+                                <%
+                                    // Temps restant avant l'échéance de l'abonnement
+                                    const expiry = server.expiry || { hasExpiry: false, level: 'none', label: 'Sans échéance', dateLabel: '—' };
+                                    const expiryColors = {
+                                        expired: 'bg-error-container text-on-error-container',
+                                        critical: 'bg-error-container text-on-error-container',
+                                        soon: 'bg-primary text-on-primary',
+                                        ok: 'bg-secondary-container text-on-secondary-container',
+                                        none: 'bg-surface-variant text-on-surface',
+                                    };
+                                %>
+                                <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
+                                    <span class="text-on-surface-variant">Échéance</span>
+                                    <span><%= expiry.hasExpiry ? expiry.dateLabel : 'Illimitée' %></span>
+                                </div>
+                                <div class="flex justify-between items-center pt-2 gap-2">
+                                    <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 <%= expiryColors[expiry.level] || expiryColors.none %>"><%= expiry.label %></span>
                                     <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
                                 </div>
                             </div>

@@ -105,6 +105,45 @@ npm start
 
 Change ces credentials immédiatement en production.
 
+## Durée des serveurs (échéances)
+
+Chaque serveur porte une échéance (`servers.expires_at`) posée au déploiement :
+`date de déploiement + durée payée`. Elle est visible côté client (tableau de bord,
+fiche serveur) et modifiable dans `/admin/servers/:id`.
+
+Cycle de vie appliqué par la tâche de maintenance (au démarrage puis toutes les 6 h) :
+
+1. **Échéance dépassée** → le serveur est suspendu (Pterodactyl + base).
+2. **Après le délai de rétention** → le serveur est supprimé définitivement.
+3. **Renouvellement payé** → l'échéance est prolongée de la durée facturée et le
+   serveur suspendu pour expiration est réactivé automatiquement.
+
+Le client renouvelle depuis la fiche de son serveur : une facture est générée puis
+réglée via Stripe. La durée choisie s'ajoute au temps restant (rien n'est perdu).
+
+Les deux délais se règlent dans `/admin/settings` (section « Fin d'abonnement ») ou
+via `.env` :
+
+```env
+# Jours de tolérance après l'échéance avant suspension (0 = immédiat)
+EXPIRY_SUSPEND_GRACE_DAYS=0
+# Jours après l'échéance avant suppression définitive (0 = jamais)
+EXPIRY_DELETE_AFTER_DAYS=7
+```
+
+Un serveur sans échéance (`expires_at` vide) n'est jamais suspendu ni supprimé
+automatiquement : c'est l'option « Retirer l'échéance » du panel admin.
+
+Sur une base existante, applique la migration :
+
+```bash
+node db/run-sql.js db/add-server-expiry.sql
+```
+
+Elle ajoute la colonne et calcule l'échéance des serveurs déjà déployés
+(`création + durée payée`), avec un plancher de 7 jours pour qu'aucun serveur en
+place ne soit suspendu ou supprimé immédiatement.
+
 ## Structure du panel admin
 
 Accessible uniquement aux utilisateurs avec `role = 'admin'` :

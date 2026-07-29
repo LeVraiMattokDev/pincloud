@@ -42,6 +42,12 @@ PTERODACTYL_API_KEY=ptlc_ta_cle_application
 PTERODACTYL_DEFAULT_NEST_ID=1
 PTERODACTYL_DEFAULT_EGG_ID=1
 PTERODACTYL_DEFAULT_LOCATION_ID=1
+
+# Fin d'abonnement (réglable aussi dans /admin/settings)
+# Jours de tolérance après l'échéance avant suspension (0 = immédiat)
+EXPIRY_SUSPEND_GRACE_DAYS=0
+# Jours après l'échéance avant suppression définitive (0 = jamais)
+EXPIRY_DELETE_AFTER_DAYS=7
 ```
 
 Points importants :
@@ -58,6 +64,9 @@ Points importants :
 ```bash
 # Crée les tables puis injecte les données initiales (admin, catalogue, contenu)
 npm run db:setup
+
+# Sur une base déjà en production, applique les migrations une par une :
+node db/run-sql.js db/add-server-expiry.sql
 ```
 
 > Le seed crée les comptes de démo (voir

@@ -2,6 +2,7 @@ const express = require("express");
 const stripeLib = require("../lib/stripe");
 const { markInvoicePaid, getInvoiceById } = require("../lib/billing");
 const { fulfillPendingDeployment } = require("../lib/deploy");
+const { renewServerFromInvoice } = require("../lib/expiry");
 
 const router = express.Router();
 
@@ -27,8 +28,14 @@ router.post("/stripe", async (req, res) => {
             const session = event.data.object;
             const invoiceId = session.metadata && session.metadata.invoice_id;
             if (invoiceId) {
-                await markInvoicePaid(invoiceId);
+                // markInvoicePaid ne renvoie une facture que sur la transition
+                // impayée -> payée : le renouvellement n'est donc appliqué qu'une fois,
+                // même si la page /success a déjà confirmé le paiement.
+                const paidNow = await markInvoicePaid(invoiceId);
                 console.log(`[Stripe webhook] Facture ${invoiceId} marquée comme payée (session ${session.id}).`);
+                if (paidNow) {
+                    await renewServerFromInvoice(paidNow);
+                }
 
                 // Déploiement différé : le serveur n'est créé qu'après paiement confirmé.
                 // fulfillPendingDeployment est idempotent (claim atomique) : si la page

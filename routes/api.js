@@ -2,6 +2,7 @@ const express = require("express");
 const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { getInvoicesByUser, getInvoiceByServerId } = require("../lib/billing");
+const { withExpiry } = require("../lib/expiry");
 const ptero = require("../lib/pterodactyl");
 
 const router = express.Router();
@@ -30,7 +31,7 @@ router.get("/servers", async (req, res) => {
              ORDER BY s.created_at DESC`,
             [req.session.userId]
         );
-        res.json({ servers: result.rows });
+        res.json({ servers: withExpiry(result.rows) });
     } catch (err) {
         console.error("API /servers error", err);
         res.status(500).json({ error: "Erreur interne du serveur." });
@@ -57,7 +58,7 @@ router.get(
                 return res.status(404).json({ error: "Ce serveur n'existe pas ou ne t'appartient pas." });
             }
 
-            const server = result.rows[0];
+            const server = withExpiry(result.rows[0]);
             let pteroStatus = null;
             let pteroError = null;
             let eggs = [];

@@ -18,7 +18,7 @@ const clientRoutes = require("./routes/client");
 const supportRoutes = require("./routes/support");
 const apiRoutes = require("./routes/api");
 const adminRoutes = require("./routes/admin");
-const { checkUnpaidInvoices } = require("./lib/maintenance");
+const { checkUnpaidInvoices, checkExpiredServers } = require("./lib/maintenance");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -137,11 +137,15 @@ app.use((req, res) => {
 app.listen(PORT, () => {
     console.log(`PinCloud server running on http://localhost:${PORT}`);
 
-    // Vérification des factures impayées : suspension après 7 jours, suppression après 14 jours.
-    // Lancée au démarrage puis toutes les 6 heures.
+    // Tâches de maintenance, lancées au démarrage puis toutes les 6 heures :
+    // - factures impayées : suspension après 7 jours, suppression après 14 jours
+    // - abonnements échus : suspension à l'échéance, suppression après le délai
+    //   de rétention configuré dans /admin/settings
     const SIX_HOURS = 6 * 60 * 60 * 1000;
-    checkUnpaidInvoices().catch((err) => console.error("[Maintenance] Erreur initiale :", err));
-    setInterval(() => {
-        checkUnpaidInvoices().catch((err) => console.error("[Maintenance] Erreur :", err));
-    }, SIX_HOURS);
+    const runMaintenance = () => {
+        checkUnpaidInvoices().catch((err) => console.error("[Maintenance] Erreur impayés :", err));
+        checkExpiredServers().catch((err) => console.error("[Maintenance] Erreur échéances :", err));
+    };
+    runMaintenance();
+    setInterval(runMaintenance, SIX_HOURS);
 });
