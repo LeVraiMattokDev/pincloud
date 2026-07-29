@@ -134,15 +134,22 @@ EXPIRY_DELETE_AFTER_DAYS=7
 Un serveur sans échéance (`expires_at` vide) n'est jamais suspendu ni supprimé
 automatiquement : c'est l'option « Retirer l'échéance » du panel admin.
 
-Sur une base existante, applique la migration :
+### Migration
+
+La colonne `servers.expires_at` est ajoutée **automatiquement au démarrage**
+(`lib/migrate.js`) : aucune commande à lancer après un déploiement. La migration
+est idempotente et journalise `[Migration] Schéma à jour`.
+
+À la création de la colonne, les serveurs déjà déployés reçoivent une échéance
+(`création + durée payée`), avec un plancher de 7 jours pour qu'aucun ne soit
+suspendu ou supprimé immédiatement. Ce calcul n'a lieu qu'à ce moment : rejouer
+la migration ne redonne jamais d'échéance à un serveur dont un admin l'a retirée.
+
+Pour l'appliquer à la main (base non accessible depuis l'app, par exemple) :
 
 ```bash
 node db/run-sql.js db/add-server-expiry.sql
 ```
-
-Elle ajoute la colonne et calcule l'échéance des serveurs déjà déployés
-(`création + durée payée`), avec un plancher de 7 jours pour qu'aucun serveur en
-place ne soit suspendu ou supprimé immédiatement.
 
 ## Structure du panel admin
 

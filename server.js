@@ -19,6 +19,7 @@ const supportRoutes = require("./routes/support");
 const apiRoutes = require("./routes/api");
 const adminRoutes = require("./routes/admin");
 const { checkUnpaidInvoices, checkExpiredServers } = require("./lib/maintenance");
+const { runMigrations } = require("./lib/migrate");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -134,8 +135,20 @@ app.use((req, res) => {
     });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
     console.log(`PinCloud server running on http://localhost:${PORT}`);
+
+    // Migrations de schéma additives (idempotentes) : la gestion des échéances
+    // repose sur servers.expires_at. On l'applique au démarrage pour qu'un
+    // déploiement sans migration manuelle ne laisse pas la fonctionnalité cassée.
+    try {
+        const count = await runMigrations();
+        console.log(`[Migration] Schéma à jour (${count} migration(s) vérifiée(s)).`);
+    } catch (err) {
+        console.error("[Migration] ÉCHEC de la mise à jour du schéma :", err.message);
+        console.error("[Migration] La gestion des échéances sera indisponible. Applique la migration à la main :");
+        console.error("[Migration]   node db/run-sql.js db/add-server-expiry.sql");
+    }
 
     // Tâches de maintenance, lancées au démarrage puis toutes les 6 heures :
     // - factures impayées : suspension après 7 jours, suppression après 14 jours

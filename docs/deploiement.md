@@ -65,7 +65,8 @@ Points importants :
 # Crée les tables puis injecte les données initiales (admin, catalogue, contenu)
 npm run db:setup
 
-# Sur une base déjà en production, applique les migrations une par une :
+# Les migrations additives (ex. échéances des serveurs) sont appliquées
+# automatiquement au démarrage. Pour les forcer à la main :
 node db/run-sql.js db/add-server-expiry.sql
 ```
 
