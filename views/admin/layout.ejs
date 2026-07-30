@@ -2,13 +2,6 @@
 <html lang="fr">
 <head>
     <%- include('../partials/head') %>
-    <style>
-        .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
-        .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
-        .brutal-border { border: 2px solid #1b1b1b; }
-        .brutal-border-thick { border: 4px solid #1b1b1b; }
-        .brutal-button-hover:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0px 0px #1b1b1b; }
-    </style>
 </head>
 <body class="bg-background text-on-surface font-body-md min-h-screen flex selection:bg-primary selection:text-on-primary">
 
@@ -16,13 +9,18 @@
     <% const linkClass = (name) => 'flex items-center gap-3 text-on-surface-variant border-border-width-thin hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase ' + (active === name ? 'bg-secondary-container text-on-secondary-container border-on-surface shadow-[2px_2px_0px_0px_rgba(27,27,27,1)]' : 'border-transparent'); %>
     <% const sideLinkClass = (name) => 'flex items-center gap-3 px-4 py-3 transition-all active:translate-x-1 ' + (active === name ? 'bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface shadow-[2px_2px_0px_0px_rgba(27,27,27,1)]' : 'text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed'); %>
 
+    <!-- Lien d'évitement : visible uniquement au clavier. -->
+    <a href="#contenu" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[110] focus:bg-primary focus:text-on-primary focus:font-label-sm focus:text-label-sm focus:uppercase focus:px-4 focus:py-3 focus:border-border-width-thick focus:border-on-surface focus:shadow-[4px_4px_0px_0px_rgba(27,27,27,1)]">
+        Aller au contenu
+    </a>
+
     <!-- Mobile Header -->
     <div class="md:hidden fixed top-0 w-full z-50 bg-surface-container border-b-border-width-thick border-on-surface p-4 flex justify-between items-center">
         <div class="flex items-center gap-3">
             <img src="/images/logo.png" alt="PinCloud" class="w-8 h-8 object-contain">
             <a href="/" class="text-headline-md font-headline-md font-black text-primary uppercase">PinCloud</a>
         </div>
-        <button id="mobile-menu-btn" class="text-on-surface p-1" aria-label="Ouvrir le menu">
+        <button id="mobile-menu-btn" class="text-on-surface p-2 -mr-2" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="mobile-menu">
             <span id="menu-icon" class="material-symbols-outlined text-[32px]">menu</span>
         </button>
     </div>
@@ -148,7 +146,7 @@
     </nav>
 
     <!-- Main Content -->
-    <main class="flex-1 md:ml-64 p-margin-mobile md:p-margin-desktop min-h-screen pt-20 md:pt-4">
+    <main id="contenu" tabindex="-1" class="flex-1 md:ml-64 p-margin-mobile md:p-margin-desktop min-h-screen pt-20 md:pt-4">
         <%- body %>
     </main>
 

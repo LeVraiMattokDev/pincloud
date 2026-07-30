@@ -8,17 +8,13 @@
 
     <%- include('partials/nav', { active: 'configurer' }) %>
 
-    <main class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+    <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6">
             <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight"><%= content['configurer.header.title'] %></h1>
             <p class="font-body-lg text-body-lg text-on-surface-variant mt-2 max-w-2xl"><%= content['configurer.header.subtitle'] %></p>
         </header>
 
-        <% if (flash && flash.message) { %>
-            <div class="mb-6 p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
-                <%= flash.message %>
-            </div>
-        <% } %>
+        <%- include('partials/flash') %>
 
         <form action="/deploy" method="POST" id="deploy-form">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">

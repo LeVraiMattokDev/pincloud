@@ -2,18 +2,12 @@
 <html lang="fr">
 <head>
     <%- include('partials/head') %>
-    <style>
-        .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
-        .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
-        .brutal-border { border: 2px solid #1b1b1b; }
-        .brutal-border-thick { border: 4px solid #1b1b1b; }
-    </style>
 </head>
 <body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
 
     <%- include('partials/nav', { active: 'dashboard' }) %>
 
-    <main class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+    <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <div>
                 <a href="/invoices" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour aux factures</a>

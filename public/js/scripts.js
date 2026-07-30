@@ -24,19 +24,37 @@
     if (menuBtn && mobileMenu) {
         mobileMenu.classList.add("hidden-menu");
 
+        function setMenuOpen(open) {
+            mobileMenu.classList.toggle("open-menu", open);
+            mobileMenu.classList.toggle("hidden-menu", !open);
+            if (menuIcon) menuIcon.textContent = open ? "close" : "menu";
+            // Annonce l'état aux lecteurs d'écran et libelle l'action à venir.
+            menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+            menuBtn.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
+        }
+
         menuBtn.addEventListener("click", function () {
-            const isOpen = mobileMenu.classList.contains("open-menu");
-            if (isOpen) {
-                mobileMenu.classList.remove("open-menu");
-                mobileMenu.classList.add("hidden-menu");
-                if (menuIcon) menuIcon.textContent = "menu";
-            } else {
-                mobileMenu.classList.remove("hidden-menu");
-                mobileMenu.classList.add("open-menu");
-                if (menuIcon) menuIcon.textContent = "close";
+            setMenuOpen(!mobileMenu.classList.contains("open-menu"));
+        });
+
+        // Échap ferme le menu et rend le focus au bouton.
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && mobileMenu.classList.contains("open-menu")) {
+                setMenuOpen(false);
+                menuBtn.focus();
             }
         });
     }
+
+    // Fermeture des messages flash. Le message reste tant qu'il n'est pas fermé :
+    // une disparition automatique ferait rater l'information à qui lit lentement
+    // ou utilise un lecteur d'écran.
+    document.addEventListener("click", function (e) {
+        const close = e.target.closest ? e.target.closest(".js-flash-close") : null;
+        if (!close) return;
+        const flash = close.closest(".js-flash");
+        if (flash) flash.remove();
+    });
 
     // Libellé d'unité d'un slider d'option (RAM/stockage en Go)
     function optionUnitLabel(type, v) {
@@ -440,5 +458,142 @@
             deployBtn.classList.add("opacity-75");
         });
     }
+
+    // ---------------------- CONFIRMATION ----------------------
+    // Remplace les confirm() natifs : le dialogue système est hors charte,
+    // tronque les messages longs sur mobile et ne dit pas de quel site il vient.
+    // Les formulaires portent maintenant data-confirm="..." au lieu d'un
+    // onsubmit inline, ce qui permet aussi de passer scriptSrcAttr à 'none'.
+    let dialog = null;
+    let pending = null;
+
+    function buildDialog() {
+        if (dialog) return dialog;
+
+        const overlay = document.createElement("div");
+        overlay.className = "fixed inset-0 z-[100] hidden items-center justify-center p-margin-mobile";
+        overlay.style.backgroundColor = "rgba(27, 27, 27, 0.6)";
+        overlay.setAttribute("role", "dialog");
+        overlay.setAttribute("aria-modal", "true");
+        overlay.setAttribute("aria-labelledby", "confirm-title");
+        overlay.setAttribute("aria-describedby", "confirm-message");
+
+        const panel = document.createElement("div");
+        panel.className = "bg-surface brutal-border-thick neo-shadow-lg w-full max-w-md p-6";
+
+        const title = document.createElement("h2");
+        title.id = "confirm-title";
+        title.className = "font-headline-md text-headline-md uppercase mb-3";
+        title.textContent = "Confirmation";
+
+        const message = document.createElement("p");
+        message.id = "confirm-message";
+        message.className = "font-body-md text-body-md text-on-surface-variant mb-6";
+
+        const actions = document.createElement("div");
+        actions.className = "flex flex-col-reverse sm:flex-row sm:justify-end gap-3";
+
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "font-label-sm text-label-sm uppercase px-6 py-3 bg-surface text-on-surface brutal-border brutal-shadow-sm brutal-button-hover";
+        cancel.textContent = "Annuler";
+
+        const accept = document.createElement("button");
+        accept.type = "button";
+        accept.className = "font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all";
+        accept.textContent = "Confirmer";
+
+        actions.appendChild(cancel);
+        actions.appendChild(accept);
+        panel.appendChild(title);
+        panel.appendChild(message);
+        panel.appendChild(actions);
+        overlay.appendChild(panel);
+        document.body.appendChild(overlay);
+
+        cancel.addEventListener("click", closeDialog);
+        accept.addEventListener("click", function () {
+            const run = pending && pending.onAccept;
+            closeDialog();
+            if (run) run();
+        });
+        // Clic sur le fond (pas sur le panneau) : équivaut à annuler.
+        overlay.addEventListener("click", function (e) {
+            if (e.target === overlay) closeDialog();
+        });
+
+        dialog = { overlay: overlay, message: message, cancel: cancel, accept: accept };
+        return dialog;
+    }
+
+    function closeDialog() {
+        if (!dialog) return;
+        dialog.overlay.classList.add("hidden");
+        dialog.overlay.classList.remove("flex");
+        document.body.style.overflow = "";
+        const trigger = pending && pending.trigger;
+        pending = null;
+        // Rend le focus à l'élément qui a ouvert le dialogue.
+        if (trigger && typeof trigger.focus === "function") trigger.focus();
+    }
+
+    function openDialog(text, variant, onAccept, trigger) {
+        const d = buildDialog();
+        d.message.textContent = text;
+        d.accept.className =
+            "font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all " +
+            (variant === "primary" ? "bg-primary text-on-primary" : "bg-error text-on-error");
+        d.overlay.classList.remove("hidden");
+        d.overlay.classList.add("flex");
+        // Empêche le défilement de l'arrière-plan pendant que le dialogue est ouvert.
+        document.body.style.overflow = "hidden";
+        pending = { onAccept: onAccept, trigger: trigger };
+        d.accept.focus();
+    }
+
+    // Échap ferme, Tab reste enfermé entre les deux boutons.
+    document.addEventListener("keydown", function (e) {
+        if (!pending || !dialog) return;
+        if (e.key === "Escape") {
+            e.preventDefault();
+            closeDialog();
+            return;
+        }
+        if (e.key !== "Tab") return;
+        e.preventDefault();
+        const active = document.activeElement;
+        (active === dialog.accept ? dialog.cancel : dialog.accept).focus();
+    });
+
+    // Interception en phase de capture : le dialogue doit passer avant tout
+    // autre gestionnaire de soumission (feedback du bouton de déploiement, etc.).
+    document.addEventListener("submit", function (e) {
+        const form = e.target;
+        if (!form || !form.hasAttribute || !form.hasAttribute("data-confirm")) return;
+
+        // Deuxième passage, après confirmation : on laisse partir.
+        if (form.dataset.confirmed === "true") {
+            delete form.dataset.confirmed;
+            return;
+        }
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        // {champ} est remplacé par la valeur du champ correspondant du
+        // formulaire (nom de fichier, etc.). Injecté via textContent, donc
+        // jamais interprété comme du HTML.
+        const text = (form.dataset.confirm || "").replace(/\{(\w+)\}/g, function (match, name) {
+            const field = form.elements[name];
+            return field && typeof field.value === "string" ? field.value : "";
+        });
+
+        const submitter = e.submitter;
+        openDialog(text, form.dataset.confirmVariant, function () {
+            form.dataset.confirmed = "true";
+            if (typeof form.requestSubmit === "function") form.requestSubmit(submitter);
+            else form.submit();
+        }, submitter || document.activeElement);
+    }, true);
 
 })();

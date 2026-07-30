@@ -12,11 +12,7 @@
     <% } %>
 </header>
 
-<% if (flash && flash.message) { %>
-    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
-        <%= flash.message %>
-    </div>
-<% } %>
+<%- include('../partials/flash') %>
 
 <div class="bg-surface-container-lowest border-border-width-thick border-on-surface overflow-x-auto neo-shadow">
     <table class="w-full text-left whitespace-nowrap">

@@ -1,0 +1,19 @@
+<%
+// Message flash partagé. Centralisé ici pour qu'accessibilité et fermeture
+// soient identiques partout : le balisage était dupliqué à l'identique dans
+// 18 vues. `flash` est hérité des locals de la vue appelante.
+%>
+<% if (typeof flash !== 'undefined' && flash && flash.message) { %>
+    <% const isError = flash.type === 'error'; %>
+    <div class="js-flash relative mb-gutter p-4 pr-12 border-border-width-thick neo-shadow <%= isError ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %>"
+         role="<%= isError ? 'alert' : 'status' %>"
+         aria-live="<%= isError ? 'assertive' : 'polite' %>">
+        <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true"><%= isError ? 'error' : 'check_circle' %></span>
+            <span class="font-body-md text-body-md"><%= flash.message %></span>
+        </div>
+        <button type="button" class="js-flash-close absolute top-3 right-3 p-1 leading-none opacity-70 hover:opacity-100 transition-opacity" aria-label="Fermer le message">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+    </div>
+<% } %>

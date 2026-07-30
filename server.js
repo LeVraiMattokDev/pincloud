@@ -63,9 +63,11 @@ if (trustProxy > 0) {
 }
 
 // Security headers
-// Note: 'unsafe-inline' for scripts is required because Tailwind config is
-// defined inline in the HTML head. For a stricter CSP, move the config to
-// a script with a nonce or hash.
+// Note: 'unsafe-inline' dans scriptSrc reste nécessaire tant que la config
+// Tailwind est déclarée en ligne dans le <head>. En revanche scriptSrcAttr est
+// passé à 'none' : plus aucun attribut onclick/onsubmit inline dans les vues
+// (les confirmations passent par data-confirm et un gestionnaire délégué), donc
+// un XSS ne peut plus s'exécuter via un attribut d'événement injecté.
 app.use(helmet({
     contentSecurityPolicy: {
         directives: {
@@ -73,7 +75,7 @@ app.use(helmet({
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
             fontSrc: ["'self'", "https://fonts.gstatic.com"],
             scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.tailwindcss.com"],
-            scriptSrcAttr: ["'unsafe-inline'"],
+            scriptSrcAttr: ["'none'"],
             imgSrc: ["'self'", "data:", "https:"],
             connectSrc: ["'self'"],
         },

@@ -180,7 +180,7 @@
                         <td class="p-4 uppercase font-label-sm text-label-sm"><%= s.status %></td>
                         <td class="p-4 text-right">
                             <% if (user.role === 'admin') { %>
-                                <form action="/admin/servers/<%= s.id %>/delete" method="POST" class="inline" onsubmit="return confirm('Supprimer ce serveur ? Cette action est irréversible.');">
+                                <form action="/admin/servers/<%= s.id %>/delete" method="POST" class="inline" data-confirm="Supprimer ce serveur ? Cette action est irréversible.">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                     <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
                                         Supprimer

@@ -38,7 +38,7 @@
             </div>
             <div class="flex gap-2 mt-auto">
                 <a href="/admin/offers/<%= offer.id %>/edit" class="flex-1 text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase py-3 border-border-width-thick border-on-surface neo-shadow neo-hover transition-all">Modifier</a>
-                <form action="/admin/offers/<%= offer.id %>/delete" method="POST" class="flex-1" onsubmit="return confirm('Supprimer cette offre ?');">
+                <form action="/admin/offers/<%= offer.id %>/delete" method="POST" class="flex-1" data-confirm="Supprimer cette offre ?">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="w-full bg-error-container text-on-error-container font-label-sm text-label-sm uppercase py-3 border-border-width-thick border-error neo-shadow neo-hover transition-all">Supprimer</button>
                 </form>

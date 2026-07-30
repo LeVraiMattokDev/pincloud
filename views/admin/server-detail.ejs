@@ -18,11 +18,7 @@
     </div>
 </header>
 
-<% if (flash && flash.message) { %>
-    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
-        <%= flash.message %>
-    </div>
-<% } %>
+<%- include('../partials/flash') %>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter mb-gutter">
     <div class="lg:col-span-2 bg-surface border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg">
@@ -105,7 +101,7 @@
                         </form>
                     <% }) %>
                     <% if (expiry.hasExpiry) { %>
-                        <form action="/admin/servers/<%= server.id %>/expiry" method="POST" class="inline" onsubmit="return confirm('Retirer l\'échéance ? Le serveur ne sera plus jamais suspendu ni supprimé automatiquement.');">
+                        <form action="/admin/servers/<%= server.id %>/expiry" method="POST" class="inline" data-confirm="Retirer l'échéance ? Le serveur ne sera plus jamais suspendu ni supprimé automatiquement." data-confirm-variant="primary">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <input type="hidden" name="clear" value="1">
                             <button type="submit" class="bg-surface-container text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all">
@@ -122,7 +118,7 @@
 
             <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
                 <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Modifier la durée</h4>
-                <form action="/admin/servers/<%= server.id %>/update-period" method="POST" class="flex flex-col sm:flex-row gap-4" onsubmit="return confirm('Changer la durée ? Une nouvelle facture sera créée et la facture impayée éventuelle annulée.');">
+                <form action="/admin/servers/<%= server.id %>/update-period" method="POST" class="flex flex-col sm:flex-row gap-4" data-confirm="Changer la durée ? Une nouvelle facture sera créée et la facture impayée éventuelle annulée." data-confirm-variant="primary">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <select name="months" class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                         <% (billingPeriods || []).forEach(period => { %>
@@ -147,14 +143,14 @@
                         </button>
                     </form>
                 <% } else { %>
-                    <form action="/admin/servers/<%= server.id %>/suspend" method="POST" class="flex-1" onsubmit="return confirm('Suspendre ce serveur ?');">
+                    <form action="/admin/servers/<%= server.id %>/suspend" method="POST" class="flex-1" data-confirm="Suspendre ce serveur ?">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button type="submit" class="w-full bg-surface-container text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
                             Suspendre le serveur
                         </button>
                     </form>
                 <% } %>
-                <form action="/admin/servers/<%= server.id %>/delete" method="POST" class="flex-1" onsubmit="return confirm('Supprimer ce serveur ? Cette action est irréversible.');">
+                <form action="/admin/servers/<%= server.id %>/delete" method="POST" class="flex-1" data-confirm="Supprimer ce serveur ? Cette action est irréversible.">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="w-full bg-error-container text-on-error-container border-error font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick neo-shadow neo-hover neo-active transition-all">
                         Supprimer le serveur

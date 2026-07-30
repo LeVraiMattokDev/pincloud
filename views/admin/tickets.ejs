@@ -5,11 +5,7 @@
     <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Demandes de support des clients.</p>
 </header>
 
-<% if (flash && flash.message) { %>
-    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
-        <%= flash.message %>
-    </div>
-<% } %>
+<%- include('../partials/flash') %>
 
 <%
     const statusLabels = { open: 'Ouvert', in_progress: 'En cours', resolved: 'Résolu', closed: 'Fermé' };

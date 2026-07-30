@@ -5,11 +5,7 @@
     <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Configuration des intégrations Pterodactyl et Stripe. Les valeurs sont stockées en base de données et remplacent le fichier .env.</p>
 </header>
 
-<% if (flash && flash.message) { %>
-    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
-        <%= flash.message %>
-    </div>
-<% } %>
+<%- include('../partials/flash') %>
 
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
     <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Pterodactyl</h3>

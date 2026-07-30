@@ -4,11 +4,6 @@
     <%- include('partials/head') %>
     <meta name="csrf-token" content="<%= csrfToken %>">
     <style>
-        .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
-        .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
-        .brutal-border { border: 2px solid #1b1b1b; }
-        .brutal-border-thick { border: 4px solid #1b1b1b; }
-        .brutal-button-hover:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0px 0px #1b1b1b; }
         /* Onglets du dashboard */
         .dash-tab-active {
             background-color: #fdd400;
@@ -106,7 +101,7 @@
     </nav>
 
     <!-- Main Content Area -->
-    <main class="flex-1 md:ml-64 h-full overflow-y-auto bg-background p-margin-mobile md:p-margin-desktop pt-20 md:pt-4">
+    <main id="contenu" tabindex="-1" class="flex-1 md:ml-64 h-full overflow-y-auto bg-background p-margin-mobile md:p-margin-desktop pt-20 md:pt-4">
         <!-- Header -->
         <header class="mb-gutter flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
@@ -120,11 +115,7 @@
             </div>
         </header>
 
-        <% if (flash && flash.message) { %>
-            <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
-                <%= flash.message %>
-            </div>
-        <% } %>
+        <%- include('partials/flash') %>
 
 
 

@@ -16,11 +16,7 @@
     </div>
 </header>
 
-<% if (flash && flash.message) { %>
-    <div class="mb-gutter p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
-        <%= flash.message %>
-    </div>
-<% } %>
+<%- include('../partials/flash') %>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter mb-gutter">
     <div class="lg:col-span-2 bg-surface border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg">

@@ -2,19 +2,12 @@
 <html lang="fr">
 <head>
     <%- include('partials/head') %>
-    <style>
-        .brutal-shadow { box-shadow: 4px 4px 0px 0px #1b1b1b; }
-        .brutal-shadow-sm { box-shadow: 2px 2px 0px 0px #1b1b1b; }
-        .brutal-border { border: 2px solid #1b1b1b; }
-        .brutal-border-thick { border: 4px solid #1b1b1b; }
-        .brutal-button-hover:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0px 0px #1b1b1b; }
-    </style>
 </head>
 <body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
 
     <%- include('partials/nav', { active: 'dashboard' }) %>
 
-    <main class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+    <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <div>
                 <a href="/dashboard" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au dashboard</a>
@@ -32,11 +25,7 @@
 
         </header>
 
-        <% if (flash && flash.message) { %>
-            <div class="mb-6 p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
-                <%= flash.message %>
-            </div>
-        <% } %>
+        <%- include('partials/flash') %>
 
         <% if (pteroError) { %>
             <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
@@ -203,7 +192,7 @@
                     <span class="material-symbols-outlined text-[24px]">warning</span>
                     <p><strong>Attention :</strong> la réinstallation efface définitivement toutes les données du serveur (fichiers, bases de données, configuration). Cette action est irréversible.</p>
                 </div>
-                <form action="/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end" onsubmit="return confirm('Confirmer la réinstallation ? Toutes les données du serveur seront définitivement effacées.');">
+                <form action="/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end" data-confirm="Confirmer la réinstallation ? Toutes les données du serveur seront définitivement effacées.">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <div class="flex-1 w-full">
                         <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de serveur (Egg Pterodactyl)</label>
