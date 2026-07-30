@@ -344,13 +344,8 @@ router.get("/users", async (req, res, next) => {
         res.render("admin/users", {
             title: "Utilisateurs - Admin",
             active: "users",
-<<<<<<< HEAD
             users: result.rows.map(sanitizeUser),
-            flash: req.session.flash,
-=======
-            users: result.rows,
             flash: res.locals.flash,
->>>>>>> b66866eef1dde43623a75fa5ffde713594c86b73
         });
         delete req.session.flash;
     } catch (err) {
@@ -2574,8 +2569,9 @@ router.get("/settings", async (req, res, next) => {
         const values = {};
         const secretsSet = {};
         for (const key of SETTINGS_KEYS) {
-<<<<<<< HEAD
-            const value = stored[key] || process.env[key] || "";
+            // Comparaison explicite à "" : une valeur enregistrée à "0" (ex. délai
+            // de suppression désactivé) doit rester affichée telle quelle.
+            const value = stored[key] !== "" ? stored[key] : (process.env[key] || "");
             if (SECRET_SETTINGS_KEYS.has(key)) {
                 // Le champ part vide ; on indique seulement si une valeur existe.
                 secretsSet[key] = value !== "";
@@ -2583,22 +2579,13 @@ router.get("/settings", async (req, res, next) => {
             } else {
                 values[key] = value;
             }
-=======
-            // Comparaison explicite à "" : une valeur enregistrée à "0" (ex. délai
-            // de suppression désactivé) doit rester affichée telle quelle.
-            values[key] = stored[key] !== "" ? stored[key] : (process.env[key] || "");
->>>>>>> b66866eef1dde43623a75fa5ffde713594c86b73
         }
         res.render("admin/settings", {
             title: "Paramètres - Admin",
             active: "settings",
             values,
-<<<<<<< HEAD
             secretsSet,
-            flash: req.session.flash,
-=======
             flash: res.locals.flash,
->>>>>>> b66866eef1dde43623a75fa5ffde713594c86b73
         });
         delete req.session.flash;
     } catch (err) {

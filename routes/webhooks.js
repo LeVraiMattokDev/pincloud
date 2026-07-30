@@ -82,8 +82,15 @@ async function handleCheckoutSession(session) {
         return;
     }
 
-    await markInvoicePaid(invoice.id);
+    const paidNow = await markInvoicePaid(invoice.id);
     console.log(`[Stripe webhook] Facture ${invoice.id} marquée comme payée (session ${session.id}).`);
+
+    // markInvoicePaid ne renvoie une facture que sur la transition impayée -> payée :
+    // le renouvellement n'est donc appliqué qu'une seule fois, même si la page
+    // /success a déjà confirmé le paiement.
+    if (paidNow) {
+        await renewServerFromInvoice(paidNow);
+    }
 
     // Déploiement différé : le serveur n'est créé qu'après paiement confirmé.
     // fulfillPendingDeployment est idempotent (claim atomique) : si la page
@@ -133,38 +140,11 @@ router.post("/stripe", async (req, res) => {
     }
 
     try {
-<<<<<<< HEAD
         if (
             event.type === "checkout.session.completed" ||
             event.type === "checkout.session.async_payment_succeeded"
         ) {
             await handleCheckoutSession(event.data.object);
-=======
-        if (event.type === "checkout.session.completed") {
-            const session = event.data.object;
-            const invoiceId = session.metadata && session.metadata.invoice_id;
-            if (invoiceId) {
-                // markInvoicePaid ne renvoie une facture que sur la transition
-                // impayée -> payée : le renouvellement n'est donc appliqué qu'une fois,
-                // même si la page /success a déjà confirmé le paiement.
-                const paidNow = await markInvoicePaid(invoiceId);
-                console.log(`[Stripe webhook] Facture ${invoiceId} marquée comme payée (session ${session.id}).`);
-                if (paidNow) {
-                    await renewServerFromInvoice(paidNow);
-                }
-
-                // Déploiement différé : le serveur n'est créé qu'après paiement confirmé.
-                // fulfillPendingDeployment est idempotent (claim atomique) : si la page
-                // /deploy/success a déjà déployé, cet appel ne fait rien.
-                const invoice = await getInvoiceById(invoiceId);
-                if (invoice && invoice.status === "paid" && !invoice.server_id && invoice.pending_deployment) {
-                    await fulfillPendingDeployment(invoice);
-                    console.log(`[Stripe webhook] Serveur déployé pour la facture ${invoiceId}.`);
-                }
-            } else {
-                console.warn(`[Stripe webhook] checkout.session.completed sans invoice_id (session ${session.id}).`);
-            }
->>>>>>> b66866eef1dde43623a75fa5ffde713594c86b73
         }
         // Répondre 200 même pour les événements non gérés
         return res.status(200).json({ received: true });
