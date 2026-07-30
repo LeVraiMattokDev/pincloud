@@ -805,6 +805,7 @@ router.get(
 
             let backups = [];
             let backupsError = null;
+            let consoleError = null;
             await ptero.ensureConfig();
             if (ptero.isConfigured() && server.pterodactyl_uuid) {
                 try {
@@ -817,6 +818,16 @@ router.get(
                     backups = await ptero.listBackups(server.pterodactyl_uuid);
                 } catch (e) {
                     backupsError = e.message;
+                }
+
+                // La console se connecte au démon Wings du nœud, dont l'hôte
+                // diffère du panel et change d'un nœud à l'autre : on le
+                // découvre ici pour l'autoriser dans la CSP de cette page.
+                try {
+                    const socketInfo = await ptero.getConsoleSocket(server.pterodactyl_uuid);
+                    allowConsoleOrigin(res, ptero.originOf(socketInfo.socket));
+                } catch (e) {
+                    consoleError = e.message;
                 }
             }
 
@@ -833,6 +844,7 @@ router.get(
                 panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
                 backups,
                 backupsError,
+                consoleError,
                 // La console n'a de sens que si le serveur est réellement lié au panel.
                 consoleEnabled: ptero.isConfigured() && Boolean(server.pterodactyl_uuid),
             });
@@ -1040,6 +1052,19 @@ router.post(
 );
 
 // ---------------------- FILE MANAGER ----------------------
+
+// Étend connect-src de la réponse en cours avec l'origine du démon Wings.
+// helmet écrit l'en-tête avant que la route s'exécute, et l'hôte du nœud n'est
+// connu qu'après l'appel au panel : on complète donc l'en-tête déjà posé.
+function allowConsoleOrigin(res, origin) {
+    if (!origin) return;
+    const header = res.getHeader("Content-Security-Policy");
+    if (typeof header !== "string" || header.includes(origin)) return;
+    res.setHeader(
+        "Content-Security-Policy",
+        header.replace(/connect-src ([^;]*)/, (match, sources) => `connect-src ${sources} ${origin}`)
+    );
+}
 
 async function getUserServer(req, res, idParam) {
     const id = parseInt(idParam, 10);

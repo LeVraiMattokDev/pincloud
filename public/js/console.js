@@ -142,7 +142,22 @@
             socket = new WebSocket(creds.socket);
         } catch (err) {
             setState("Indisponible", "bg-error");
-            write("Connexion impossible : " + err.message, "error");
+            // SecurityError : le navigateur a refusé l'ouverture avant même de
+            // tenter la connexion. Deux causes possibles, et le message brut
+            // (« The operation is insecure ») ne permet pas de les distinguer.
+            if (err.name === "SecurityError") {
+                const insecure = creds.socket.indexOf("ws://") === 0 && window.location.protocol === "https:";
+                write(
+                    insecure
+                        ? "Connexion refusée : le nœud expose la console en ws:// alors que le site est en https. Active le TLS sur le démon Wings."
+                        : "Connexion refusée par la politique de sécurité du navigateur. L'origine " +
+                          creds.socket.replace(/^(wss?:\/\/[^/]+).*$/, "$1") +
+                          " n'est pas autorisée par la CSP.",
+                    "error"
+                );
+            } else {
+                write("Connexion impossible : " + err.message, "error");
+            }
             return;
         }
 
