@@ -89,7 +89,7 @@
                 <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6">
                     <%
                         const pillars = [
-                            ['dns', 'home.sovereignty.1', 'Nœuds en Suisse', 'Zurich et Genève. Tes fichiers de jeu et tes sauvegardes ne sortent pas du territoire.'],
+                            ['dns', 'home.sovereignty.1', 'Nœuds en Valais', 'Nos serveurs sont à Sierre, en Valais. Tes fichiers de jeu et tes sauvegardes ne sortent pas du territoire.'],
                             ['gavel', 'home.sovereignty.2', 'Droit suisse', 'Le traitement de tes données relève de la LPD et de la juridiction helvétique.'],
                             ['support_agent', 'home.sovereignty.3', 'Équipe suisse', "Le support est assuré depuis la Suisse, sans sous-traitance à l'étranger."],
                         ];
@@ -99,6 +99,38 @@
                             <span class="material-symbols-outlined text-[36px] text-primary mb-3 block" aria-hidden="true"><%= c(key + '.icon', icon) %></span>
                             <h3 class="font-headline-md text-headline-md uppercase mb-2"><%= c(key + '.title', defTitle) %></h3>
                             <p class="font-body-md text-body-md text-on-surface-variant"><%= c(key + '.description', defDesc) %></p>
+                        </div>
+                    <% }) %>
+                </div>
+            </div>
+
+            <%#
+                Implantations : ce qui tourne aujourd'hui et ce qui arrive.
+                Le statut « Bientôt » est explicite pour ne rien présenter comme
+                disponible avant que ça le soit.
+                Commentaire EJS, retiré au rendu : une note d'implémentation n'a
+                pas à figurer dans la source de la page publique.
+            %>
+            <div class="mt-10 md:mt-12 border-t-border-width-thick border-on-surface pt-8">
+                <h3 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-4">Nos localisations</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <%
+                        const datacenters = [
+                            ['🇨🇭', 'Sierre, Valais', 'Suisse', true],
+                            ['🇫🇷', 'France', 'Prochaine ouverture', false],
+                            ['🇩🇪', 'Allemagne', 'Prochaine ouverture', false],
+                        ];
+                    %>
+                    <% datacenters.forEach(([flag, place, note, live]) => { %>
+                        <div class="flex items-center gap-4 border-border-width-thin border-on-surface p-4 <%= live ? 'bg-surface neo-shadow-sm' : 'bg-transparent border-dashed opacity-80' %>">
+                            <span class="text-[28px] leading-none" aria-hidden="true"><%= flag %></span>
+                            <div class="min-w-0">
+                                <div class="font-body-lg text-body-lg font-bold truncate"><%= place %></div>
+                                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= note %></div>
+                            </div>
+                            <span class="ml-auto shrink-0 font-label-sm text-label-sm uppercase px-2 py-1 border-border-width-thin border-on-surface <%= live ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface-variant' %>">
+                                <%= live ? 'En ligne' : 'Bientôt' %>
+                            </span>
                         </div>
                     <% }) %>
                 </div>
@@ -115,32 +147,90 @@
             </div>
 
             <!-- Offres recommandées -->
-            <div class="mb-8">
-                <h3 class="font-headline-md text-headline-md uppercase text-on-surface-variant mb-6 text-center">Offres recommandées</h3>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    <% const featuredOffers = offers.filter(o => o.featured); %>
+            <%
+                const featuredOffers = offers.filter(o => o.featured);
+                // La grille s'adapte au nombre d'offres : figée à 3 colonnes, une
+                // seule offre s'étirait sur toute la largeur.
+                const gridClass = featuredOffers.length === 1
+                    ? 'md:grid-cols-1 max-w-lg mx-auto'
+                    : featuredOffers.length === 2
+                        ? 'md:grid-cols-2 max-w-4xl mx-auto'
+                        : 'md:grid-cols-3';
+            %>
+            <div class="mb-12">
+                <% if (featuredOffers.length > 0) { %>
+                    <h3 class="font-headline-md text-headline-md uppercase text-on-surface-variant mb-8 text-center">Offres recommandées</h3>
+                <% } %>
+
+                <div class="grid grid-cols-1 <%= gridClass %> gap-6 md:gap-8 items-stretch">
                     <% if (featuredOffers.length === 0) { %>
-                        <div class="md:col-span-3 text-center py-8">
-                            <p class="font-body-md text-body-md text-on-surface-variant">Aucune offre recommandée pour le moment.</p>
+                        <div class="md:col-span-3 border-border-width-thin border-dashed border-outline-variant p-10 text-center">
+                            <span class="material-symbols-outlined text-[40px] text-on-surface-variant mb-3 block" aria-hidden="true">inventory_2</span>
+                            <p class="font-body-lg text-body-lg text-on-surface mb-1">Aucune offre mise en avant pour l'instant.</p>
+                            <p class="font-label-sm text-label-sm uppercase text-on-surface-variant">Tout le catalogue reste accessible depuis le configurateur.</p>
                         </div>
                     <% } %>
-                    <% featuredOffers.forEach((offer) => { %>
-                        <div class="bg-primary border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg flex flex-col h-full">
-                            <div class="flex justify-between items-start mb-2">
-                                <div class="font-label-sm text-label-sm uppercase text-on-primary"><%= offer.category_name %></div>
-                                <div class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-2 py-1 border-border-width-thin border-on-surface">Le plus populaire</div>
+
+                    <% featuredOffers.forEach((offer, index) => { %>
+                        <%
+                            // Une seule offre porte la mise en avant principale : répéter
+                            // le même badge sur chaque carte annule l'effet de repère.
+                            // L'ordre vient de order_index, réglable dans l'admin.
+                            const isPrimary = index === 0;
+                            const specs = [];
+                            if (offer.vcpu) specs.push([offer.vcpu, 'vCPU']);
+                            if (offer.ram_gb) specs.push([offer.ram_gb + ' Go', 'RAM']);
+                            if (offer.storage_gb) specs.push([offer.storage_gb + ' Go', 'Stockage']);
+                        %>
+                        <div class="relative flex flex-col h-full border-border-width-thick border-on-surface p-6 md:p-8 transition-all
+                                    <%= isPrimary
+                                        ? 'bg-primary text-on-primary neo-shadow-lg md:-translate-y-3'
+                                        : 'bg-surface-container-lowest text-on-surface neo-shadow neo-hover' %>">
+
+                            <% if (isPrimary) { %>
+                                <div class="absolute -top-4 left-6 bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-3 py-1 border-border-width-thick border-on-surface">
+                                    Notre recommandation
+                                </div>
+                            <% } %>
+
+                            <div class="font-label-sm text-label-sm uppercase mb-2 <%= isPrimary ? 'text-on-primary opacity-80' : 'text-on-surface-variant' %>">
+                                <%= offer.category_name %>
                             </div>
-                            <h3 class="font-headline-md text-headline-md text-on-primary uppercase mb-4"><%= offer.name %></h3>
-                            <div class="text-[40px] md:text-[48px] font-headline-md text-on-primary mb-8 font-black"><%= offer.display_price %><span class="text-[18px] md:text-[20px] text-on-primary opacity-80">/mois</span></div>
-                            <ul class="flex flex-col gap-4 mb-8 flex-grow border-t-border-width-thin border-on-primary pt-6">
+                            <h4 class="font-headline-md text-headline-md uppercase mb-4"><%= offer.name %></h4>
+
+                            <div class="font-headline-lg text-[40px] md:text-[48px] font-black leading-none mb-1">
+                                <%= offer.display_price %>
+                            </div>
+                            <div class="font-label-sm text-label-sm uppercase mb-6 <%= isPrimary ? 'text-on-primary opacity-80' : 'text-on-surface-variant' %>">
+                                par mois
+                            </div>
+
+                            <!-- Caractéristiques chiffrées : ce sont elles qui permettent
+                                 de comparer deux offres d'un coup d'œil. -->
+                            <% if (specs.length > 0) { %>
+                                <div class="grid grid-cols-<%= specs.length %> gap-2 mb-6 border-y-border-width-thin <%= isPrimary ? 'border-on-primary' : 'border-on-surface' %> py-4">
+                                    <% specs.forEach(([value, label]) => { %>
+                                        <div class="text-center">
+                                            <div class="font-headline-md text-headline-md leading-none"><%= value %></div>
+                                            <div class="font-label-sm text-[11px] uppercase mt-1 <%= isPrimary ? 'text-on-primary opacity-80' : 'text-on-surface-variant' %>"><%= label %></div>
+                                        </div>
+                                    <% }) %>
+                                </div>
+                            <% } %>
+
+                            <ul class="flex flex-col gap-3 mb-8 flex-grow">
                                 <% offer.features.forEach(feature => { %>
-                                    <li class="flex items-center gap-3 font-body-md text-body-md text-on-primary">
-                                        <span class="material-symbols-outlined text-secondary-container">check_circle</span>
+                                    <li class="flex items-start gap-3 font-body-md text-body-md">
+                                        <span class="material-symbols-outlined text-[20px] shrink-0 <%= isPrimary ? 'text-secondary-container' : 'text-primary' %>" aria-hidden="true">check_circle</span>
                                         <%= feature %>
                                     </li>
                                 <% }) %>
                             </ul>
-                            <a href="/configurer" class="w-full text-center bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all mt-auto">Déployer <%= offer.name %></a>
+
+                            <a href="/configurer" class="w-full text-center font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all mt-auto
+                                      <%= isPrimary ? 'bg-secondary-container text-on-secondary-container' : 'bg-primary text-on-primary' %>">
+                                Choisir <%= offer.name %>
+                            </a>
                         </div>
                     <% }) %>
                 </div>
@@ -148,8 +238,8 @@
 
             <!-- Bouton Découvrir -->
             <div class="text-center mb-12">
-                <a href="/configurer" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2 justify-center">
-                    <span class="material-symbols-outlined">explore</span> Découvrir toutes les offres
+                <a href="/configurer" class="inline-flex items-center justify-center gap-2 bg-surface-container-lowest text-on-surface font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                    <span class="material-symbols-outlined" aria-hidden="true">explore</span> Découvrir toutes les offres
                 </a>
             </div>
 
