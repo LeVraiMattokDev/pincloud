@@ -107,6 +107,21 @@ const filesLimiter = clientLimiter({
     redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}/files`,
 });
 
+// La vérification de code promo est un oracle : sans limite, on peut énumérer
+// les codes valides. Réponse JSON (appel AJAX depuis /configurer).
+const promoLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: userKey,
+    handler: (req, res) =>
+        res.status(429).json({
+            valid: false,
+            message: "Trop de vérifications de code promo. Réessaie dans quelques minutes.",
+        }),
+});
+
 // ---------------------- CHEMINS DE FICHIERS ----------------------
 // Normalise un chemin fourni par le client : octets nuls supprimés, antislashs
 // convertis, segments vides / "." / ".." retirés. Le chemin résolu reste donc
@@ -339,6 +354,57 @@ router.post(
         }
     }
 );
+
+// POST /promo/validate : vérifie un code promo et renvoie sa remise, pour que le
+// récapitulatif de /configurer affiche le montant à payer sans avoir à déployer.
+// Le code n'est PAS consommé ici : l'incrémentation reste faite au paiement, et
+// buildDeploymentInvoice revalide tout côté serveur. La réponse est donc
+// purement indicative et ne peut pas servir à obtenir une remise non méritée.
+// Route publique : /configurer est accessible sans compte.
+router.post("/promo/validate", promoLimiter, async (req, res) => {
+    const code = typeof req.body.code === "string" ? req.body.code.trim() : "";
+    const offerSlug = typeof req.body.offer_slug === "string" ? req.body.offer_slug.trim() : "";
+
+    if (!code) {
+        return res.json({ valid: false, message: "Saisis un code promo." });
+    }
+    // promo_codes.code est en VARCHAR(50) : au-delà, inutile d'interroger la base.
+    if (code.length > 50) {
+        return res.json({ valid: false, message: "Code promo invalide." });
+    }
+
+    try {
+        const offerResult = await query(
+            `SELECT o.slug FROM offers o
+             JOIN categories c ON c.id = o.category_id
+             WHERE o.slug = $1 AND o.active = true AND c.active = true`,
+            [offerSlug]
+        );
+        if (offerResult.rows.length === 0) {
+            return res.json({ valid: false, message: "Sélectionne d'abord une offre." });
+        }
+
+        const promo = await getActivePromoCode(code, offerResult.rows[0].slug);
+        if (!promo) {
+            // Message unique, qui ne distingue pas inexistant / expiré / épuisé :
+            // sinon l'endpoint renseigne sur le catalogue de codes existants.
+            return res.json({
+                valid: false,
+                message: "Code promo invalide, expiré ou non applicable à cette offre.",
+            });
+        }
+
+        return res.json({
+            valid: true,
+            code: promo.code,
+            discount_type: promo.discount_type,
+            discount_value: parseFloat(promo.discount_value),
+        });
+    } catch (err) {
+        console.error("[Promo] Erreur de validation :", err.message);
+        return res.status(500).json({ valid: false, message: "Vérification impossible. Réessaie." });
+    }
+});
 
 // POST /deploy : crée la facture + session Stripe, le serveur n'est créé qu'après paiement
 router.post(

@@ -179,9 +179,16 @@
                     <!-- Section: Promo Code -->
                     <section>
                         <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">6. Code promo</h2>
-                        <input type="text" name="promo_code" placeholder="ex: BIENVENUE10 (optionnel)"
-                               class="w-full bg-surface border-border-width-thin border-on-surface p-4 font-body-md text-body-md uppercase focus:outline-none focus:border-primary neo-shadow-sm">
-                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">La réduction sera appliquée sur la facture si le code est valide.</p>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <input type="text" name="promo_code" id="promo-code" placeholder="ex: BIENVENUE10 (optionnel)" maxlength="50"
+                                   class="flex-1 bg-surface border-border-width-thin border-on-surface p-4 font-body-md text-body-md uppercase focus:outline-none focus:border-primary neo-shadow-sm">
+                            <button type="button" id="promo-apply"
+                                    class="font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container neo-shadow-sm neo-hover active:scale-[0.98] transition-all whitespace-nowrap">
+                                Valider
+                            </button>
+                        </div>
+                        <p id="promo-status" class="hidden font-label-sm text-label-sm mt-2 uppercase"></p>
+                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">La réduction s'affiche dans le récapitulatif dès que le code est validé.</p>
                     </section>
                 </div>
 
@@ -228,6 +235,10 @@
                             <div id="summary-discount-row" class="hidden flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-secondary">
                                 <span class="font-bold">Réduction durée</span>
                                 <span id="summary-discount">-0.00</span>
+                            </div>
+                            <div id="summary-promo-row" class="hidden flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-secondary">
+                                <span class="font-bold">Code promo <span id="summary-promo-code" class="font-label-sm text-label-sm uppercase"></span></span>
+                                <span id="summary-promo-discount">-0.00</span>
                             </div>
                         </div>
                         <div class="bg-secondary-container text-on-secondary-container p-4 border-border-width-thin border-on-surface mb-6 flex justify-between items-center">

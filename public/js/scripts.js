@@ -161,6 +161,11 @@
         });
     }
 
+    // Code promo validé côté serveur ({ code, discount_type, discount_value }).
+    // Purement indicatif : buildDeploymentInvoice revalide et recalcule tout au
+    // moment du paiement.
+    let appliedPromo = null;
+
     function updateSummary() {
         const plan = document.querySelector(".selected-plan");
         if (!plan) return;
@@ -205,7 +210,18 @@
         const monthlyTotal = planPrice + extrasTotal;
         const gross = monthlyTotal * months;
         const discountAmount = Math.round(gross * discountPercent) / 100;
-        const total = gross - discountAmount;
+        let total = Math.round((gross - discountAmount) * 100) / 100;
+
+        // Même règle que buildDeploymentInvoice côté serveur : la remise promo
+        // s'applique après la remise durée et est plafonnée au total restant.
+        let promoDiscount = 0;
+        if (appliedPromo) {
+            promoDiscount = appliedPromo.discount_type === "percent"
+                ? (total * appliedPromo.discount_value) / 100
+                : appliedPromo.discount_value;
+            promoDiscount = Math.min(Math.round(promoDiscount * 100) / 100, total);
+            total = Math.round((total - promoDiscount) * 100) / 100;
+        }
 
         const summaryPlanName = document.getElementById("summary-plan-name");
         const summaryPlanSpecs = document.getElementById("summary-plan-specs");
@@ -270,8 +286,134 @@
             }
         }
         if (summaryDiscount) summaryDiscount.textContent = "-" + discountAmount.toFixed(2) + " " + CURRENCY;
+
+        const summaryPromoRow = document.getElementById("summary-promo-row");
+        const summaryPromoCode = document.getElementById("summary-promo-code");
+        const summaryPromoDiscount = document.getElementById("summary-promo-discount");
+        if (summaryPromoRow) {
+            if (appliedPromo && promoDiscount > 0) {
+                summaryPromoRow.classList.remove("hidden");
+                summaryPromoRow.classList.add("flex");
+            } else {
+                summaryPromoRow.classList.add("hidden");
+                summaryPromoRow.classList.remove("flex");
+            }
+        }
+        // textContent : le libellé du code vient de la base, jamais interprété comme du HTML.
+        if (summaryPromoCode) summaryPromoCode.textContent = appliedPromo ? "(" + appliedPromo.code + ")" : "";
+        if (summaryPromoDiscount) summaryPromoDiscount.textContent = "-" + promoDiscount.toFixed(2) + " " + CURRENCY;
+
         if (summaryTotal) summaryTotal.textContent = total.toFixed(2) + " " + CURRENCY;
     }
+
+    // ---------------------- VALIDATION DU CODE PROMO ----------------------
+    const promoInput = document.getElementById("promo-code");
+    const promoBtn = document.getElementById("promo-apply");
+    const promoStatus = document.getElementById("promo-status");
+
+    function showPromoStatus(message, ok) {
+        if (!promoStatus) return;
+        promoStatus.textContent = message;
+        promoStatus.classList.remove("text-secondary", "text-error");
+        if (!message) {
+            promoStatus.classList.add("hidden");
+            return;
+        }
+        promoStatus.classList.remove("hidden");
+        promoStatus.classList.add(ok ? "text-secondary" : "text-error");
+    }
+
+    function selectedOfferSlug() {
+        const radio = document.querySelector("input[name='offer_slug']:checked");
+        return radio ? radio.value : "";
+    }
+
+    function validatePromo(silent) {
+        if (!promoInput) return;
+        const code = promoInput.value.trim();
+
+        if (!code) {
+            appliedPromo = null;
+            showPromoStatus("", true);
+            updateSummary();
+            return;
+        }
+
+        const csrfEl = document.querySelector("input[name='_csrf']");
+        if (promoBtn) {
+            promoBtn.disabled = true;
+            promoBtn.textContent = "…";
+        }
+
+        fetch("/promo/validate", {
+            method: "POST",
+            headers: {
+                "content-type": "application/json",
+                // Accept JSON : le middleware CSRF répond alors en JSON plutôt
+                // qu'avec une page d'erreur HTML.
+                accept: "application/json",
+                "x-csrf-token": csrfEl ? csrfEl.value : "",
+            },
+            body: JSON.stringify({ code: code, offer_slug: selectedOfferSlug() }),
+        })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                if (data && data.valid) {
+                    appliedPromo = data;
+                    showPromoStatus("Code « " + data.code + " » appliqué.", true);
+                } else {
+                    appliedPromo = null;
+                    showPromoStatus(
+                        silent
+                            ? "Le code promo n'est pas applicable à cette offre."
+                            : (data && data.message) || "Code promo invalide.",
+                        false
+                    );
+                }
+            })
+            .catch(function () {
+                appliedPromo = null;
+                showPromoStatus("Vérification impossible. Réessaie.", false);
+            })
+            .then(function () {
+                if (promoBtn) {
+                    promoBtn.disabled = false;
+                    promoBtn.textContent = "Valider";
+                }
+                updateSummary();
+            });
+    }
+
+    if (promoBtn) {
+        promoBtn.addEventListener("click", function () { validatePromo(false); });
+    }
+    if (promoInput) {
+        // Entrée dans le champ promo : on valide le code au lieu de soumettre le
+        // formulaire, qui déclencherait un déploiement.
+        promoInput.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                validatePromo(false);
+            }
+        });
+        // Le code saisi ne correspond plus à celui appliqué : on retire la remise
+        // pour ne pas afficher un total qui ne sera pas celui facturé.
+        promoInput.addEventListener("input", function () {
+            if (appliedPromo && promoInput.value.trim().toUpperCase() !== appliedPromo.code.toUpperCase()) {
+                appliedPromo = null;
+                showPromoStatus("", true);
+                updateSummary();
+            }
+        });
+    }
+
+    // Changer d'offre peut rendre le code inapplicable (applicable_offer_slug) :
+    // on revalide silencieusement plutôt que de laisser une remise erronée.
+    document.querySelectorAll("input[name='offer_slug']").forEach(function (radio) {
+        radio.addEventListener("change", function () {
+            if (appliedPromo) validatePromo(true);
+        });
+    });
 
     const locationInputs = document.querySelectorAll("input[name='location_id']");
     locationInputs.forEach(function (input) {
