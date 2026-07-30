@@ -241,6 +241,15 @@
         return h("h4", "font-headline-md text-headline-md uppercase mb-3 mt-6", text);
     }
 
+    // Couleur du bloc "Abonnement" selon l'urgence du renouvellement
+    const EXPIRY_CLASSES = {
+        expired: "bg-error-container text-on-error-container",
+        critical: "bg-error-container text-on-error-container",
+        soon: "bg-primary text-on-primary",
+        ok: "bg-secondary-container text-on-secondary-container",
+        none: "bg-surface-container text-on-surface",
+    };
+
     const POWER_ACTIONS = [
         { signal: "start", label: "Démarrer", icon: "play_arrow", cls: "bg-primary text-on-primary" },
         { signal: "stop", label: "Arrêter", icon: "stop", cls: "bg-secondary-container text-on-secondary-container" },
@@ -331,6 +340,21 @@
         });
         drawerContent.appendChild(powerGrid);
 
+        // Abonnement : échéance et temps restant
+        const expiry = server.expiry || { hasExpiry: false, level: "none", label: "Sans échéance", dateLabel: "—" };
+        drawerContent.appendChild(sectionTitle("Abonnement"));
+        const expiryBox = h("div", "brutal-border brutal-shadow p-4 " + (EXPIRY_CLASSES[expiry.level] || EXPIRY_CLASSES.none));
+        expiryBox.appendChild(h("p", "font-label-sm text-label-sm uppercase opacity-80", "Échéance"));
+        expiryBox.appendChild(h("p", "font-headline-md text-headline-md uppercase", expiry.hasExpiry ? expiry.dateLabel : "Illimitée"));
+        expiryBox.appendChild(h("p", "font-label-sm text-label-sm uppercase mt-1", expiry.label));
+        if (expiry.hasExpiry) {
+            const renewLink = h("a", "inline-flex items-center gap-2 mt-3 font-label-sm text-label-sm uppercase px-3 py-2 brutal-border bg-surface text-on-surface neo-shadow-sm neo-hover transition-all", "Renouveler");
+            renewLink.href = "/servers/" + server.id;
+            renewLink.appendChild(icon("autorenew", "text-[18px]"));
+            expiryBox.appendChild(renewLink);
+        }
+        drawerContent.appendChild(expiryBox);
+
         // Infos
         drawerContent.appendChild(sectionTitle("Informations"));
         const infos = h("div", "space-y-2 brutal-border brutal-shadow p-4 bg-surface");
@@ -339,6 +363,7 @@
         infos.appendChild(detailRow("Offre", server.offer_slug));
         infos.appendChild(detailRow("Statut", server.status));
         infos.appendChild(detailRow("Déployé le", formatDate(server.created_at)));
+        infos.appendChild(detailRow("Expire le", expiry.hasExpiry ? expiry.dateLabel : "—"));
         if (data.invoice) {
             infos.appendChild(detailRow("Facture", data.invoice.invoice_number + " (" + (data.invoice.status === "paid" ? "payée" : data.invoice.status === "cancelled" ? "annulée" : "impayée") + ")"));
         }

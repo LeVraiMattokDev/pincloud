@@ -72,6 +72,23 @@
         </div>
         <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">URL du webhook à configurer dans Stripe : /webhooks/stripe (événement checkout.session.completed).</p>
 
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Fin d'abonnement</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Suspension après l'échéance (jours)</label>
+                <input type="number" name="EXPIRY_SUSPEND_GRACE_DAYS" value="<%= values.EXPIRY_SUSPEND_GRACE_DAYS %>" min="0" placeholder="0"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">0 = suspension dès l'échéance dépassée.</p>
+            </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Suppression après l'échéance (jours)</label>
+                <input type="number" name="EXPIRY_DELETE_AFTER_DAYS" value="<%= values.EXPIRY_DELETE_AFTER_DAYS %>" min="0" placeholder="7"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">0 = jamais de suppression automatique. Défaut : 7 jours.</p>
+            </div>
+        </div>
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Vérification toutes les 6 heures. Un serveur sans échéance n'est jamais suspendu ni supprimé automatiquement.</p>
+
         <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Affichage</h3>
         <div>
             <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise d'affichage</label>

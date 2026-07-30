@@ -44,6 +44,23 @@
                 <span class="text-on-surface-variant">Durée de facturation</span>
                 <span class="font-bold"><%= server.months || 1 %> mois</span>
             </div>
+            <%
+                const expiry = server.expiry || { hasExpiry: false, level: 'none', label: 'Sans échéance', dateLabel: '—' };
+                const expiryColors = {
+                    expired: 'bg-error-container text-on-error-container border-error',
+                    critical: 'bg-error-container text-on-error-container border-error',
+                    soon: 'bg-primary text-on-primary border-on-surface',
+                    ok: 'bg-secondary-container text-on-secondary-container border-on-surface',
+                    none: 'bg-surface-variant text-on-surface border-on-surface',
+                };
+            %>
+            <div class="flex justify-between items-center border-b border-dashed border-outline-variant pb-2 gap-3">
+                <span class="text-on-surface-variant">Échéance</span>
+                <span class="flex items-center gap-2 flex-wrap justify-end">
+                    <span class="font-bold"><%= expiry.hasExpiry ? expiry.dateLabel : 'Aucune' %></span>
+                    <span class="inline-block border-border-width-thin <%= expiryColors[expiry.level] || expiryColors.none %> px-2 py-1 font-label-sm text-label-sm uppercase"><%= expiry.label %></span>
+                </span>
+            </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                 <span class="text-on-surface-variant">Adresse IP</span>
                 <span class="font-bold"><%= server.ip_address || '—' %></span>
@@ -59,6 +76,50 @@
         </div>
 
         <% if (user.role === 'admin') { %>
+            <%
+                // Valeur du champ datetime-local : heure locale du serveur, format YYYY-MM-DDTHH:mm
+                const expiryInput = expiry.expiresAt
+                    ? new Date(expiry.expiresAt.getTime() - expiry.expiresAt.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+                    : '';
+            %>
+            <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Modifier l'échéance</h4>
+
+                <form action="/admin/servers/<%= server.id %>/expiry" method="POST" class="flex flex-col sm:flex-row gap-4 mb-4">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="datetime-local" name="expires_at" value="<%= expiryInput %>" required
+                           class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                    <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        Fixer la date
+                    </button>
+                </form>
+
+                <div class="flex flex-wrap gap-2 mb-4">
+                    <% [1, 3, 6, 12].forEach(months => { %>
+                        <form action="/admin/servers/<%= server.id %>/expiry" method="POST" class="inline">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="add_months" value="<%= months %>">
+                            <button type="submit" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all">
+                                + <%= months %> mois
+                            </button>
+                        </form>
+                    <% }) %>
+                    <% if (expiry.hasExpiry) { %>
+                        <form action="/admin/servers/<%= server.id %>/expiry" method="POST" class="inline" onsubmit="return confirm('Retirer l\'échéance ? Le serveur ne sera plus jamais suspendu ni supprimé automatiquement.');">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="clear" value="1">
+                            <button type="submit" class="bg-surface-container text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all">
+                                Retirer l'échéance
+                            </button>
+                        </form>
+                    <% } %>
+                </div>
+                <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">
+                    « + N mois » s'ajoute au temps restant. Sans échéance, le serveur n'expire jamais.
+                    À l'échéance le serveur est suspendu, puis supprimé après le délai de rétention défini dans les paramètres.
+                </p>
+            </div>
+
             <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
                 <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Modifier la durée</h4>
                 <form action="/admin/servers/<%= server.id %>/update-period" method="POST" class="flex flex-col sm:flex-row gap-4" onsubmit="return confirm('Changer la durée ? Une nouvelle facture sera créée et la facture impayée éventuelle annulée.');">

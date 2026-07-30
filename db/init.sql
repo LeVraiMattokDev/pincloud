@@ -163,10 +163,14 @@ CREATE TABLE servers (
     pterodactyl_uuid VARCHAR(50),
     pterodactyl_allocation_id INTEGER,
     months INTEGER NOT NULL DEFAULT 1,
+    -- Échéance de l'abonnement : NULL = serveur sans limite de durée.
+    -- Passée cette date, le serveur est suspendu puis supprimé (voir lib/maintenance.js).
+    expires_at TIMESTAMP,
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_servers_user ON servers(user_id);
+CREATE INDEX idx_servers_expires_at ON servers(expires_at);
 
 CREATE TABLE invoices (
     id SERIAL PRIMARY KEY,

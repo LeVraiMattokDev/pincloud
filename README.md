@@ -105,6 +105,52 @@ npm start
 
 Change ces credentials immédiatement en production.
 
+## Durée des serveurs (échéances)
+
+Chaque serveur porte une échéance (`servers.expires_at`) posée au déploiement :
+`date de déploiement + durée payée`. Elle est visible côté client (tableau de bord,
+fiche serveur) et modifiable dans `/admin/servers/:id`.
+
+Cycle de vie appliqué par la tâche de maintenance (au démarrage puis toutes les 6 h) :
+
+1. **Échéance dépassée** → le serveur est suspendu (Pterodactyl + base).
+2. **Après le délai de rétention** → le serveur est supprimé définitivement.
+3. **Renouvellement payé** → l'échéance est prolongée de la durée facturée et le
+   serveur suspendu pour expiration est réactivé automatiquement.
+
+Le client renouvelle depuis la fiche de son serveur : une facture est générée puis
+réglée via Stripe. La durée choisie s'ajoute au temps restant (rien n'est perdu).
+
+Les deux délais se règlent dans `/admin/settings` (section « Fin d'abonnement ») ou
+via `.env` :
+
+```env
+# Jours de tolérance après l'échéance avant suspension (0 = immédiat)
+EXPIRY_SUSPEND_GRACE_DAYS=0
+# Jours après l'échéance avant suppression définitive (0 = jamais)
+EXPIRY_DELETE_AFTER_DAYS=7
+```
+
+Un serveur sans échéance (`expires_at` vide) n'est jamais suspendu ni supprimé
+automatiquement : c'est l'option « Retirer l'échéance » du panel admin.
+
+### Migration
+
+La colonne `servers.expires_at` est ajoutée **automatiquement au démarrage**
+(`lib/migrate.js`) : aucune commande à lancer après un déploiement. La migration
+est idempotente et journalise `[Migration] Schéma à jour`.
+
+À la création de la colonne, les serveurs déjà déployés reçoivent une échéance
+(`création + durée payée`), avec un plancher de 7 jours pour qu'aucun ne soit
+suspendu ou supprimé immédiatement. Ce calcul n'a lieu qu'à ce moment : rejouer
+la migration ne redonne jamais d'échéance à un serveur dont un admin l'a retirée.
+
+Pour l'appliquer à la main (base non accessible depuis l'app, par exemple) :
+
+```bash
+node db/run-sql.js db/add-server-expiry.sql
+```
+
 ## Structure du panel admin
 
 Accessible uniquement aux utilisateurs avec `role = 'admin'` :

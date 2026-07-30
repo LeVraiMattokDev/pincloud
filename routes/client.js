@@ -4,10 +4,11 @@ const rateLimit = require("express-rate-limit");
 const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
-const { buildDeploymentInvoice, fulfillPendingDeployment, computeExtraResources } = require("../lib/deploy");
+const { buildDeploymentInvoice, buildRenewalInvoice, fulfillPendingDeployment, computeExtraResources } = require("../lib/deploy");
 const { getContentValue } = require("../lib/content");
 const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid, createInvoice, cancelInvoice } = require("../lib/billing");
 const { generateInvoicePdf } = require("../lib/pdf");
+const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
 
@@ -170,19 +171,21 @@ router.get("/dashboard", async (req, res, next) => {
         // Fetch real Pterodactyl status for each server (parallel)
         const servers = await Promise.all(
             serversResult.rows.map(async (server) => {
+                // expiry : échéance de l'abonnement + temps restant, affichés sur la carte
+                const base = withExpiry(server);
                 if (ptero.isConfigured() && server.pterodactyl_uuid) {
                     try {
                         const status = await ptero.getServerStatus(server.pterodactyl_uuid);
                         return {
-                            ...server,
+                            ...base,
                             ptero_status: status.current_state,
                             ptero_resources: status.resources,
                         };
                     } catch (e) {
-                        return { ...server, ptero_status: null, ptero_resources: null };
+                        return { ...base, ptero_status: null, ptero_resources: null };
                     }
                 }
-                return { ...server, ptero_status: null, ptero_resources: null };
+                return { ...base, ptero_status: null, ptero_resources: null };
             })
         );
 
@@ -584,7 +587,10 @@ router.get("/deploy/success", async (req, res, next) => {
                     String(session.metadata.invoice_id) === String(invoice.id)
                 ) {
                     const updated = await markInvoicePaid(invoice.id);
-                    if (updated) invoice = updated;
+                    if (updated) {
+                        invoice = updated;
+                        await renewServerFromInvoice(updated);
+                    }
                 }
             } catch (e) {
                 console.error("Stripe session retrieve error", e);
@@ -668,7 +674,7 @@ router.get(
                 });
             }
 
-            const server = result.rows[0];
+            const server = withExpiry(result.rows[0]);
             let pteroStatus = null;
             let pteroError = null;
             let eggs = [];
@@ -680,6 +686,11 @@ router.get(
             } catch (e) {
                 console.error("Invoice load error", e);
             }
+
+            // Durées proposées dans le bloc "Renouveler l'abonnement"
+            const periodsResult = await query(
+                "SELECT * FROM billing_periods WHERE active = true ORDER BY order_index, months"
+            );
 
             try {
                 const eggsResult = await query(
@@ -722,6 +733,7 @@ router.get(
                 pteroError,
                 eggs,
                 eggsError,
+                billingPeriods: periodsResult.rows,
                 offerLimits: pteroLimits,
                 panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
             });
@@ -768,6 +780,94 @@ router.post(
         } catch (err) {
             console.error("Power action error", err);
             req.session.flash = { type: "error", message: err.message || "Erreur lors de l'action." };
+            return res.redirect(`/servers/${req.params.id}`);
+        }
+    }
+);
+
+// POST /servers/:id/renew : renouvelle l'abonnement d'un serveur.
+// Crée une facture liée au serveur puis redirige vers Stripe ; l'échéance est
+// prolongée à la confirmation du paiement (voir renewServerFromInvoice).
+router.post(
+    "/servers/:id/renew",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("months").isInt({ min: 1 }).withMessage("Durée invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/servers/${req.params.id}`);
+        }
+
+        try {
+            const serverResult = await query(
+                "SELECT * FROM servers WHERE id = $1 AND user_id = $2",
+                [req.params.id, req.session.userId]
+            );
+            if (serverResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/dashboard");
+            }
+            const server = serverResult.rows[0];
+
+            // La durée demandée doit être une période de facturation active
+            const periodResult = await query(
+                "SELECT * FROM billing_periods WHERE months = $1 AND active = true",
+                [parseInt(req.body.months, 10)]
+            );
+            if (periodResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Durée de renouvellement invalide." };
+                return res.redirect(`/servers/${server.id}`);
+            }
+            const period = periodResult.rows[0];
+
+            const pricing = await buildRenewalInvoice({
+                server,
+                months: period.months,
+                durationDiscountPercent: parseFloat(period.discount_percent),
+            });
+
+            const invoice = await createInvoice({
+                userId: req.session.userId,
+                serverId: server.id,
+                amount: pricing.amount,
+                currency: pricing.currency,
+                description: pricing.description,
+                items: pricing.items,
+                dueDays: 14,
+            });
+
+            // Renouvellement gratuit (offre à 0) : on valide sans passer par Stripe
+            if (pricing.amount <= 0) {
+                const paidInvoice = await markInvoicePaid(invoice.id);
+                if (paidInvoice) await renewServerFromInvoice(paidInvoice);
+                req.session.flash = { type: "success", message: `Serveur renouvelé pour ${period.name}.` };
+                return res.redirect(`/servers/${server.id}`);
+            }
+
+            await stripeLib.ensureConfig();
+            if (!stripeLib.isConfigured()) {
+                req.session.flash = {
+                    type: "error",
+                    message: `Le paiement en ligne n'est pas configuré. Facture ${invoice.invoice_number} créée, contacte le support pour la régler.`,
+                };
+                return res.redirect(`/invoices/${invoice.id}`);
+            }
+
+            const baseUrl = `${req.protocol}://${req.get("host")}`;
+            const session = await stripeLib.createCheckoutSession({
+                invoice,
+                user: { email: req.session.userEmail, name: req.session.userName },
+                successUrl: `${baseUrl}/invoices/${invoice.id}/success?session_id={CHECKOUT_SESSION_ID}`,
+                cancelUrl: `${baseUrl}/invoices/${invoice.id}/cancel`,
+            });
+
+            return res.redirect(303, session.url);
+        } catch (err) {
+            console.error("Renew error", err);
+            req.session.flash = { type: "error", message: err.message || "Erreur lors du renouvellement." };
             return res.redirect(`/servers/${req.params.id}`);
         }
     }
@@ -1235,7 +1335,11 @@ router.get(
                         String(session.metadata.invoice_id) === String(invoice.id)
                     ) {
                         const updated = await markInvoicePaid(invoice.id);
-                        if (updated) invoice = updated;
+                        if (updated) {
+                            invoice = updated;
+                            // Renouvellement : prolonge l'échéance du serveur facturé.
+                            await renewServerFromInvoice(updated);
+                        }
                     }
                 } catch (e) {
                     console.error("Stripe session retrieve error", e);

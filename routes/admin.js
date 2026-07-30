@@ -5,9 +5,10 @@ const { query } = require("../config/database");
 const { requireAdmin, requireStaffOrAdmin } = require("../middleware/auth");
 const { getContentBlocks } = require("../lib/content");
 const { getAllInvoices, getInvoiceById, getInvoiceByServerId, markInvoicePaid, cancelInvoice, createInvoice } = require("../lib/billing");
-const { deployServer, buildDeploymentInvoice } = require("../lib/deploy");
+const { deployServer, buildDeploymentInvoice, extrasFromInvoice } = require("../lib/deploy");
 const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoicePreviewHtml } = require("../lib/pdf");
 const { getSettings, setSetting } = require("../lib/settings");
+const { withExpiry, setServerExpiry, extendServerExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const ptero = require("../lib/pterodactyl");
 const stripeLib = require("../lib/stripe");
 const discord = require("../lib/discord");
@@ -132,7 +133,7 @@ router.get("/tickets", async (req, res, next) => {
             title: "Tickets - Admin",
             active: "tickets",
             tickets: result.rows,
-            flash: req.session.flash,
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
@@ -192,7 +193,7 @@ router.get(
                 title: `Ticket #${data.ticket.id} - Admin`,
                 active: "tickets",
                 ...data,
-                flash: req.session.flash,
+                flash: res.locals.flash,
             });
             delete req.session.flash;
         } catch (err) {
@@ -343,8 +344,13 @@ router.get("/users", async (req, res, next) => {
         res.render("admin/users", {
             title: "Utilisateurs - Admin",
             active: "users",
+<<<<<<< HEAD
             users: result.rows.map(sanitizeUser),
             flash: req.session.flash,
+=======
+            users: result.rows,
+            flash: res.locals.flash,
+>>>>>>> b66866eef1dde43623a75fa5ffde713594c86b73
         });
         delete req.session.flash;
     } catch (err) {
@@ -549,8 +555,8 @@ router.get("/servers", async (req, res, next) => {
         res.render("admin/servers", {
             title: "Serveurs - Admin",
             active: "servers",
-            servers: result.rows,
-            flash: req.session.flash,
+            servers: withExpiry(result.rows),
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
@@ -596,13 +602,13 @@ router.get(
             res.render("admin/server-detail", {
                 title: `Serveur ${serverResult.rows[0].name} - Admin`,
                 active: "servers",
-                server: serverResult.rows[0],
+                server: withExpiry(serverResult.rows[0]),
                 invoices: invoicesResult.rows,
                 billingPeriods: periodsResult.rows,
                 panelUrl: serverResult.rows[0].pterodactyl_uuid
                     ? ptero.getPanelUrl(serverResult.rows[0].pterodactyl_uuid)
                     : null,
-                flash: req.session.flash,
+                flash: res.locals.flash,
             });
             delete req.session.flash;
         } catch (err) {
@@ -655,17 +661,7 @@ router.post(
 
             if (offer && lastInvoice) {
                 // Extras mensuels reconstruits depuis la dernière facture
-                const lastItems = Array.isArray(lastInvoice.items) ? lastInvoice.items : [];
-                const extras = lastItems
-                    .filter((item) => item.type === "extra")
-                    .map((item) => {
-                        const itemMonths = parseInt(item.months, 10) || 1;
-                        return {
-                            type: "extra",
-                            name: (item.name || "Option").replace(/\s*\(\d+\s*mois\)\s*$/, ""),
-                            price: Math.round(((parseFloat(item.price) || 0) / itemMonths) * 100) / 100,
-                        };
-                    });
+                const extras = extrasFromInvoice(lastInvoice);
 
                 if (lastInvoice.status === "unpaid") {
                     await cancelInvoice(lastInvoice.id);
@@ -695,6 +691,83 @@ router.post(
             } else {
                 req.session.flash = { type: "success", message: `Durée passée à ${period.name}.` };
             }
+            return res.redirect(`/admin/servers/${server.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/servers/:id/expiry : modifie l'échéance d'un serveur.
+// Trois modes : date précise (expires_at), ajout de N mois (add_months),
+// ou suppression de l'échéance (clear = serveur sans limite de durée).
+router.post(
+    "/servers/:id/expiry",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("expires_at").optional({ checkFalsy: true }).isISO8601().withMessage("Date d'échéance invalide."),
+        body("add_months").optional({ checkFalsy: true }).isInt({ min: 1, max: 120 }).withMessage("Nombre de mois invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/servers/${req.params.id}`);
+        }
+
+        try {
+            const serverResult = await query("SELECT * FROM servers WHERE id = $1", [req.params.id]);
+            const server = serverResult.rows[0];
+            if (!server) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/servers");
+            }
+
+            let updated = null;
+            if (req.body.clear) {
+                updated = await setServerExpiry(server.id, null);
+                req.session.flash = {
+                    type: "success",
+                    message: `Échéance retirée : "${server.name}" n'expire plus.`,
+                };
+            } else if (req.body.add_months) {
+                const months = parseInt(req.body.add_months, 10);
+                updated = await extendServerExpiry(server.id, months);
+                req.session.flash = {
+                    type: "success",
+                    message: `${months} mois ajouté(s) : échéance au ${new Date(updated.expires_at).toLocaleDateString("fr-CH")}.`,
+                };
+            } else if (req.body.expires_at) {
+                const date = new Date(req.body.expires_at);
+                if (Number.isNaN(date.getTime())) {
+                    req.session.flash = { type: "error", message: "Date d'échéance invalide." };
+                    return res.redirect(`/admin/servers/${server.id}`);
+                }
+                updated = await setServerExpiry(server.id, date);
+                req.session.flash = {
+                    type: "success",
+                    message: `Échéance fixée au ${date.toLocaleDateString("fr-CH")}.`,
+                };
+            } else {
+                req.session.flash = { type: "error", message: "Aucune échéance fournie." };
+                return res.redirect(`/admin/servers/${server.id}`);
+            }
+
+            // Un serveur suspendu pour cause d'expiration redevient actif dès que
+            // l'échéance repasse dans le futur (ou qu'elle est retirée).
+            const stillExpired = updated && updated.expires_at && new Date(updated.expires_at) <= new Date();
+            if (updated && server.status === "suspended" && !stillExpired) {
+                if (server.pterodactyl_server_id && ptero.isConfigured()) {
+                    try {
+                        await ptero.unsuspendServer(server.pterodactyl_server_id);
+                    } catch (e) {
+                        console.error("Pterodactyl unsuspend error", e);
+                    }
+                }
+                await query("UPDATE servers SET status = 'running' WHERE id = $1", [server.id]);
+                req.session.flash.message += " Serveur réactivé.";
+            }
+
             return res.redirect(`/admin/servers/${server.id}`);
         } catch (err) {
             next(err);
@@ -992,7 +1065,7 @@ router.get("/offers", async (req, res, next) => {
             title: "Offres - Admin",
             active: "offers",
             offers: result.rows,
-            flash: req.session.flash,
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
@@ -1498,7 +1571,7 @@ router.get("/options", async (req, res, next) => {
             title: "Options - Admin",
             active: "options",
             options: result.rows,
-            flash: req.session.flash,
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
@@ -1674,7 +1747,7 @@ router.get("/locations", async (req, res, next) => {
             title: "Localisations - Admin",
             active: "locations",
             locations: result.rows,
-            flash: req.session.flash,
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
@@ -1821,7 +1894,7 @@ router.get("/categories", async (req, res, next) => {
             title: "Catégories - Admin",
             active: "categories",
             categories: result.rows,
-            flash: req.session.flash,
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
@@ -1973,7 +2046,7 @@ router.get("/content", async (req, res, next) => {
             title: "Contenu - Admin",
             active: "content",
             blocks,
-            flash: req.session.flash,
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
@@ -2008,7 +2081,7 @@ router.get("/invoices", async (req, res, next) => {
             title: "Factures - Admin",
             active: "invoices",
             invoices,
-            flash: req.session.flash,
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
@@ -2150,7 +2223,7 @@ router.get(
                 title: `Facture ${invoice.invoice_number} - Admin`,
                 active: "invoices",
                 invoice,
-                flash: req.session.flash,
+                flash: res.locals.flash,
             });
             delete req.session.flash;
         } catch (err) {
@@ -2202,9 +2275,15 @@ router.post(
 
         try {
             const invoice = await markInvoicePaid(req.params.id);
+            // Facture de renouvellement : prolonge l'échéance du serveur facturé.
+            const renewed = invoice ? await renewServerFromInvoice(invoice) : null;
             req.session.flash = {
                 type: invoice ? "success" : "error",
-                message: invoice ? "Facture marquée comme payée." : "Impossible de marquer cette facture comme payée.",
+                message: invoice
+                    ? renewed
+                        ? `Facture marquée comme payée. Échéance du serveur prolongée au ${new Date(renewed.expires_at).toLocaleDateString("fr-CH")}.`
+                        : "Facture marquée comme payée."
+                    : "Impossible de marquer cette facture comme payée.",
             };
             res.redirect(`/admin/invoices/${req.params.id}`);
         } catch (err) {
@@ -2474,6 +2553,8 @@ const SETTINGS_KEYS = [
     "STRIPE_WEBHOOK_SECRET",
     "STRIPE_CURRENCY",
     "CURRENCY",
+    "EXPIRY_SUSPEND_GRACE_DAYS",
+    "EXPIRY_DELETE_AFTER_DAYS",
 ];
 
 // Clés dont la valeur ne doit jamais repartir dans le HTML : le formulaire les
@@ -2493,6 +2574,7 @@ router.get("/settings", async (req, res, next) => {
         const values = {};
         const secretsSet = {};
         for (const key of SETTINGS_KEYS) {
+<<<<<<< HEAD
             const value = stored[key] || process.env[key] || "";
             if (SECRET_SETTINGS_KEYS.has(key)) {
                 // Le champ part vide ; on indique seulement si une valeur existe.
@@ -2501,13 +2583,22 @@ router.get("/settings", async (req, res, next) => {
             } else {
                 values[key] = value;
             }
+=======
+            // Comparaison explicite à "" : une valeur enregistrée à "0" (ex. délai
+            // de suppression désactivé) doit rester affichée telle quelle.
+            values[key] = stored[key] !== "" ? stored[key] : (process.env[key] || "");
+>>>>>>> b66866eef1dde43623a75fa5ffde713594c86b73
         }
         res.render("admin/settings", {
             title: "Paramètres - Admin",
             active: "settings",
             values,
+<<<<<<< HEAD
             secretsSet,
             flash: req.session.flash,
+=======
+            flash: res.locals.flash,
+>>>>>>> b66866eef1dde43623a75fa5ffde713594c86b73
         });
         delete req.session.flash;
     } catch (err) {
@@ -2545,7 +2636,7 @@ router.get("/pdf-template", async (req, res, next) => {
             active: "pdf-template",
             templateHtml,
             previewHtml: buildInvoicePreviewHtml(templateHtml),
-            flash: req.session.flash,
+            flash: res.locals.flash,
         });
         delete req.session.flash;
     } catch (err) {
