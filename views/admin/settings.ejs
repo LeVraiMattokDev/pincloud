@@ -22,7 +22,8 @@
         </div>
         <div>
             <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Clé API (Application)</label>
-            <input type="text" name="PTERODACTYL_API_KEY" value="<%= values.PTERODACTYL_API_KEY %>" placeholder="ptla_..."
+            <input type="password" name="PTERODACTYL_API_KEY" value="" autocomplete="new-password"
+                   placeholder="<%= secretsSet && secretsSet.PTERODACTYL_API_KEY ? 'Définie — laisser vide pour conserver' : 'ptla_...' %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -52,13 +53,15 @@
         </div>
         <div>
             <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Clé secrète</label>
-            <input type="password" name="STRIPE_SECRET_KEY" value="<%= values.STRIPE_SECRET_KEY %>" placeholder="sk_live_..." autocomplete="new-password"
+            <input type="password" name="STRIPE_SECRET_KEY" value="" autocomplete="new-password"
+                   placeholder="<%= secretsSet && secretsSet.STRIPE_SECRET_KEY ? 'Définie — laisser vide pour conserver' : 'sk_live_...' %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
                 <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Secret du webhook</label>
-                <input type="password" name="STRIPE_WEBHOOK_SECRET" value="<%= values.STRIPE_WEBHOOK_SECRET %>" placeholder="whsec_..." autocomplete="new-password"
+                <input type="password" name="STRIPE_WEBHOOK_SECRET" value="" autocomplete="new-password"
+                       placeholder="<%= secretsSet && secretsSet.STRIPE_WEBHOOK_SECRET ? 'Défini — laisser vide pour conserver' : 'whsec_...' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>

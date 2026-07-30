@@ -8,6 +8,24 @@ function generateToken(req) {
     return req.session.csrfToken;
 }
 
+// Comparaison à temps constant. Un `!==` classique s'arrête au premier octet
+// différent : le temps de réponse laisse fuiter le token octet par octet, ce
+// qui permet de le reconstituer et de monter une attaque CSRF valide.
+function safeCompare(a, b) {
+    if (typeof a !== "string" || typeof b !== "string" || a.length === 0 || b.length === 0) {
+        return false;
+    }
+    const bufA = Buffer.from(a, "utf8");
+    const bufB = Buffer.from(b, "utf8");
+    if (bufA.length !== bufB.length) {
+        // timingSafeEqual exige des buffers de même taille : on effectue quand
+        // même une comparaison factice pour garder un temps de réponse stable.
+        crypto.timingSafeEqual(bufA, bufA);
+        return false;
+    }
+    return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function csrfProtection(req, res, next) {
     res.locals.csrfToken = generateToken(req);
 
@@ -19,10 +37,20 @@ function csrfProtection(req, res, next) {
         ? req.body._csrf
         : req.headers["x-csrf-token"];
 
-    if (!token || token !== req.session.csrfToken) {
+    const expected = req.session ? req.session.csrfToken : null;
+
+    if (!safeCompare(token, expected)) {
+        const message = "Le token de sécurité CSRF est manquant ou invalide. Recharge la page et réessaie.";
+
+        // Les appels AJAX du dashboard attendent du JSON : une page HTML les
+        // ferait échouer silencieusement au lieu d'afficher l'erreur.
+        if (req.path.startsWith("/api/") || (req.headers.accept || "").includes("application/json")) {
+            return res.status(403).json({ error: message });
+        }
+
         return res.status(403).render("error", {
             title: "Token invalide",
-            message: "Le token de sécurité CSRF est manquant ou invalide. Recharge la page et réessaie.",
+            message,
             user: res.locals.user,
         });
     }

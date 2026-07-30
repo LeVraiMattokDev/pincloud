@@ -47,30 +47,62 @@ function requireGuest(req, res, next) {
 
 async function setUser(req, res, next) {
     res.locals.openTicketsCount = 0;
-    if (req.session && req.session.userId) {
-        res.locals.user = {
-            id: req.session.userId,
-            email: req.session.userEmail,
-            name: req.session.userName,
-            role: req.session.userRole,
-        };
+    res.locals.user = null;
 
-        // Badge support : nombre de tickets ouverts du client
-        if (req.session.userRole === "client") {
-            try {
-                const result = await query(
-                    "SELECT COUNT(*) AS count FROM tickets WHERE user_id = $1 AND status IN ('open', 'in_progress')",
-                    [req.session.userId]
-                );
-                res.locals.openTicketsCount = parseInt(result.rows[0].count, 10) || 0;
-            } catch (err) {
-                // La table tickets n'existe peut-être pas encore : on ignore
-                res.locals.openTicketsCount = 0;
-            }
-        }
-    } else {
-        res.locals.user = null;
+    if (!req.session || !req.session.userId) {
+        return next();
     }
+
+    // Le rôle et l'état du compte sont relus en base à chaque requête. Sinon ils
+    // restent figés dans la session : un compte rétrogradé, suspendu ou supprimé
+    // conserve ses droits jusqu'à l'expiration du cookie.
+    let user;
+    try {
+        const result = await query(
+            "SELECT id, email, name, role, active FROM users WHERE id = $1",
+            [req.session.userId]
+        );
+        user = result.rows[0];
+    } catch (err) {
+        return next(err);
+    }
+
+    if (!user || !user.active) {
+        // On vide l'identité sans détruire la session : les garde-fous en aval
+        // (requireAuth, garde de l'API) produisent la bonne réponse et le token
+        // CSRF de la requête en cours reste valide.
+        delete req.session.userId;
+        delete req.session.userEmail;
+        delete req.session.userName;
+        delete req.session.userRole;
+        return next();
+    }
+
+    req.session.userEmail = user.email;
+    req.session.userName = user.name;
+    req.session.userRole = user.role;
+
+    res.locals.user = {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+    };
+
+    // Badge support : nombre de tickets ouverts du client
+    if (user.role === "client") {
+        try {
+            const result = await query(
+                "SELECT COUNT(*) AS count FROM tickets WHERE user_id = $1 AND status IN ('open', 'in_progress')",
+                [user.id]
+            );
+            res.locals.openTicketsCount = parseInt(result.rows[0].count, 10) || 0;
+        } catch (err) {
+            // La table tickets n'existe peut-être pas encore : on ignore
+            res.locals.openTicketsCount = 0;
+        }
+    }
+
     next();
 }
 

@@ -20,6 +20,20 @@ variables `ADMIN_EMAIL` et `ADMIN_PASSWORD` du fichier `.env`.
 > Ces identifiants sont publics (ils figurent dans ce dépôt). Les laisser
 > inchangés revient à laisser la porte d'administration ouverte à tout le monde.
 
+Depuis le durcissement du seed, `NODE_ENV=production` applique automatiquement
+deux garde-fous :
+
+- les comptes de démo `staff@demo.ch` et `client@demo.ch` ne sont **pas créés**
+  (le compte staff donnait accès au panel admin avec un mot de passe public) ;
+- le seed **échoue** si `ADMIN_PASSWORD` n'est pas défini, au lieu de retomber
+  silencieusement sur `PinCloud2026!`.
+
+Pour créer quand même les comptes de démo en production (déconseillé, par
+exemple sur un environnement de recette), passe `SEED_DEMO_ACCOUNTS=true`.
+
+Attention : en développement, relancer `npm run db:seed` **réinitialise** les
+mots de passe des comptes de démo à leurs valeurs par défaut.
+
 ## Comment changer un mot de passe
 
 ### Son propre mot de passe (tous les rôles)

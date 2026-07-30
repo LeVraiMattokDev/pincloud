@@ -60,9 +60,11 @@ Points importants :
 npm run db:setup
 ```
 
-> Le seed crée les comptes de démo (voir
-> [comptes.md](comptes.md)). Change leurs mots de passe immédiatement, ou supprime
-> les comptes `staff@demo.ch` / `client@demo.ch` depuis `/admin/users`.
+> Avec `NODE_ENV=production`, le seed ne crée **que** le compte admin : les
+> comptes de démo `staff@demo.ch` / `client@demo.ch` sont ignorés, et le seed
+> échoue si `ADMIN_PASSWORD` n'est pas défini (voir [comptes.md](comptes.md)).
+> Si tu as déjà seedé cette base avant ce durcissement, supprime ces deux
+> comptes depuis `/admin/users`.
 
 ## 4. Lancer l'application
 

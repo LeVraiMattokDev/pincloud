@@ -1,4 +1,5 @@
 const express = require("express");
+const rateLimit = require("express-rate-limit");
 const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { getInvoicesByUser, getInvoiceByServerId } = require("../lib/billing");
@@ -17,6 +18,55 @@ router.use((req, res, next) => {
 function firstError(req) {
     const errors = validationResult(req);
     return errors.isEmpty() ? null : errors.array()[0].msg;
+}
+
+// Limitation de débit par compte (et non par IP) sur les actions coûteuses
+// relayées vers Pterodactyl ou écrivant en base.
+function apiLimiter({ windowMs, max, message }) {
+    return rateLimit({
+        windowMs,
+        max,
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: (req) => (req.session && req.session.userId ? `u${req.session.userId}` : `ip${req.ip}`),
+        handler: (req, res) => res.status(429).json({ error: message }),
+    });
+}
+
+const powerLimiter = apiLimiter({
+    windowMs: 5 * 60 * 1000,
+    max: 30,
+    message: "Trop d'actions sur ce serveur. Réessaie dans quelques minutes.",
+});
+
+const reinstallLimiter = apiLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 5,
+    message: "Trop de réinstallations demandées. Réessaie dans une heure.",
+});
+
+const filesLimiter = apiLimiter({
+    windowMs: 5 * 60 * 1000,
+    max: 120,
+    message: "Trop de requêtes sur les fichiers. Réessaie dans quelques minutes.",
+});
+
+const messageLimiter = apiLimiter({
+    windowMs: 10 * 60 * 1000,
+    max: 20,
+    message: "Trop de messages envoyés. Réessaie dans quelques minutes.",
+});
+
+// Normalise un chemin fourni par le client : octets nuls supprimés, antislashs
+// convertis, segments vides / "." / ".." retirés, pour que le chemin résolu
+// reste sous la racine du serveur de jeu.
+function normalizePteroPath(input) {
+    const segments = String(input === undefined || input === null ? "" : input)
+        .replace(/\0/g, "")
+        .replace(/\\/g, "/")
+        .split("/")
+        .filter((segment) => segment !== "" && segment !== "." && segment !== "..");
+    return "/" + segments.join("/");
 }
 
 // GET /api/servers — liste des serveurs du client
@@ -110,6 +160,7 @@ router.get(
 // POST /api/servers/:id/power — action power (start/stop/restart/kill)
 router.post(
     "/servers/:id/power",
+    powerLimiter,
     [
         param("id").isInt().withMessage("ID invalide."),
         body("signal").isIn(["start", "stop", "restart", "kill"]).withMessage("Action invalide."),
@@ -144,6 +195,7 @@ router.post(
 // POST /api/servers/:id/reinstall — changement d'egg + réinstallation
 router.post(
     "/servers/:id/reinstall",
+    reinstallLimiter,
     [
         param("id").isInt().withMessage("ID invalide."),
         body("egg_id").isInt().withMessage("Egg invalide."),
@@ -201,6 +253,7 @@ router.post(
 // GET /api/servers/:id/files?dir=/ — liste des fichiers d'un dossier
 router.get(
     "/servers/:id/files",
+    filesLimiter,
     [param("id").isInt().withMessage("ID invalide.")],
     async (req, res) => {
         const errMsg = firstError(req);
@@ -220,7 +273,7 @@ router.get(
                 return res.status(400).json({ error: "Ce serveur n'est pas lié à Pterodactyl." });
             }
 
-            const directory = (req.query.dir || "/").toString();
+            const directory = normalizePteroPath(req.query.dir);
 
             await ptero.ensureConfig();
             if (!ptero.isConfigured()) {
@@ -302,9 +355,11 @@ router.get(
 // POST /api/tickets/:id/messages — répondre à un ticket
 router.post(
     "/tickets/:id/messages",
+    messageLimiter,
     [
         param("id").isInt().withMessage("ID invalide."),
-        body("message").trim().notEmpty().withMessage("Le message est requis."),
+        body("message").trim().notEmpty().withMessage("Le message est requis.")
+            .isLength({ max: 5000 }).withMessage("Le message ne peut pas dépasser 5000 caractères."),
     ],
     async (req, res) => {
         const errMsg = firstError(req);
@@ -329,7 +384,10 @@ router.post(
 
             // Une réponse du client rouvre un ticket résolu
             const newStatus = ticketResult.rows[0].status === "resolved" ? "open" : ticketResult.rows[0].status;
-            await query("UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2", [newStatus, req.params.id]);
+            await query(
+                "UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3",
+                [newStatus, req.params.id, req.session.userId]
+            );
 
             res.json({ ok: true, message: "Message envoyé.", status: newStatus });
         } catch (err) {

@@ -1,4 +1,5 @@
 const express = require("express");
+const rateLimit = require("express-rate-limit");
 const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
@@ -6,6 +7,32 @@ const discord = require("../lib/discord");
 
 const router = express.Router();
 router.use("/support", requireAuth);
+
+// Anti-spam : chaque ticket/message déclenche une notification Discord,
+// on limite donc les écritures par compte.
+const ticketLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000, // 1 heure
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => String(req.session.userId || req.ip),
+    handler: (req, res) => {
+        req.session.flash = { type: "error", message: "Trop de tickets créés. Réessaie dans un moment." };
+        res.redirect("/support");
+    },
+});
+
+const messageLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => String(req.session.userId || req.ip),
+    handler: (req, res) => {
+        req.session.flash = { type: "error", message: "Trop de messages envoyés. Réessaie dans un moment." };
+        res.redirect(`/support/${req.params.id}`);
+    },
+});
 
 // GET /support
 router.get("/support", async (req, res, next) => {
@@ -41,6 +68,7 @@ router.get("/support/new", (req, res) => {
 // POST /support
 router.post(
     "/support",
+    ticketLimiter,
     [
         body("subject").trim().notEmpty().withMessage("Le sujet est requis."),
         body("priority").isIn(["low", "normal", "high", "urgent"]).withMessage("Priorité invalide."),
@@ -131,6 +159,7 @@ router.get(
 // POST /support/:id/messages
 router.post(
     "/support/:id/messages",
+    messageLimiter,
     [
         param("id").isInt().withMessage("ID invalide."),
         body("message").trim().notEmpty().withMessage("Le message est requis."),

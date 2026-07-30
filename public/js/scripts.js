@@ -3,8 +3,9 @@
 (function () {
     "use strict";
 
-    // Devise d'affichage (définie par le serveur via window.PINCLOUD_CURRENCY)
-    const CURRENCY = window.PINCLOUD_CURRENCY || "EUR";
+    // Devise d'affichage (fournie par le serveur via <meta name="pincloud-currency">)
+    const currencyMeta = document.querySelector('meta[name="pincloud-currency"]');
+    const CURRENCY = (currencyMeta && currencyMeta.content) || "EUR";
 
     // Mobile menu toggle
     const menuBtn = document.getElementById("mobile-menu-btn");
@@ -225,19 +226,31 @@
         const summaryPlanFeatures = document.getElementById("summary-plan-features");
         if (summaryPlanFeatures) {
             const features = (plan.dataset.features || "").split("|").filter(Boolean);
+            summaryPlanFeatures.textContent = "";
             if (features.length > 0) {
-                summaryPlanFeatures.innerHTML =
-                    '<div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Inclus dans l\'offre :</div>' +
-                    '<ul class="space-y-1">' +
-                    features.map(function (f) {
-                        return '<li class="flex items-center gap-2 font-body-md text-body-md">' +
-                            '<span class="material-symbols-outlined text-primary text-[16px]">check_circle</span>' +
-                            f + '</li>';
-                    }).join('') +
-                    '</ul>';
+                // Construction par nœuds DOM : le libellé d'une feature vient de
+                // la base (éditable en admin) et ne doit jamais être interprété
+                // comme du HTML.
+                const heading = document.createElement("div");
+                heading.className = "font-label-sm text-label-sm uppercase text-on-surface-variant mb-2";
+                heading.textContent = "Inclus dans l'offre :";
+                summaryPlanFeatures.appendChild(heading);
+
+                const ul = document.createElement("ul");
+                ul.className = "space-y-1";
+                features.forEach(function (f) {
+                    const li = document.createElement("li");
+                    li.className = "flex items-center gap-2 font-body-md text-body-md";
+                    const check = document.createElement("span");
+                    check.className = "material-symbols-outlined text-primary text-[16px]";
+                    check.textContent = "check_circle";
+                    li.appendChild(check);
+                    li.appendChild(document.createTextNode(f));
+                    ul.appendChild(li);
+                });
+                summaryPlanFeatures.appendChild(ul);
                 summaryPlanFeatures.classList.remove("hidden");
             } else {
-                summaryPlanFeatures.innerHTML = "";
                 summaryPlanFeatures.classList.add("hidden");
             }
         }

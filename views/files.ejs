@@ -119,7 +119,7 @@
                                                     Éditer
                                                 </a>
                                             <% } %>
-                                            <form action="/servers/<%= server.id %>/files/delete" method="POST" class="inline" onsubmit="return confirm('Supprimer <%= file.name %> ?');">
+                                            <form action="/servers/<%= server.id %>/files/delete" method="POST" class="inline" onsubmit="return confirm('Supprimer ' + this.elements.file.value + ' ?');">
                                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                 <input type="hidden" name="dir" value="<%= directory %>">
                                                 <input type="hidden" name="file" value="<%= file.name %>">

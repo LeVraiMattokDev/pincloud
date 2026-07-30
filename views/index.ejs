@@ -7,6 +7,21 @@
 
     <%- include('partials/nav', { active: 'home' }) %>
 
+    <%
+        // Contenu CMS de type "html" : on échappe tout, puis on ré-autorise
+        // uniquement quelques balises de mise en forme. Un compte staff ne doit
+        // pas pouvoir injecter de script sur la page publique.
+        function richText(value) {
+            const escaped = String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&#34;')
+                .replace(/'/g, '&#39;');
+            return escaped.replace(/&lt;(\/?)(br|strong|b|em|i|u|small)\s*(\/?)&gt;/gi, '<$1$2$3>');
+        }
+    %>
+
     <!-- Hero Section -->
     <header class="relative w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-16 md:py-32 flex flex-col items-center text-center">
         <div class="flex flex-col gap-6 z-10 max-w-3xl">
@@ -15,7 +30,7 @@
                 <%= content['home.hero.badge'] %>
             </div>
             <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase">
-                <%- content['home.hero.title'] %>
+                <%- richText(content['home.hero.title']) %>
             </h1>
             <p class="font-body-lg text-body-lg text-on-surface-variant max-w-md mx-auto">
                 <%= content['home.hero.description'] %>

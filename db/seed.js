@@ -9,8 +9,17 @@ async function seed() {
     try {
         await client.query("BEGIN");
 
-        // Default admin account
+        const isProduction = process.env.NODE_ENV === "production";
+
+        // Default admin account.
+        // En production, on refuse le mot de passe par défaut : il est publié
+        // dans le README et docs/comptes.md, donc connu de tout le monde.
         const adminEmail = process.env.ADMIN_EMAIL || "admin@pincloud.ch";
+        if (isProduction && !process.env.ADMIN_PASSWORD) {
+            throw new Error(
+                "ADMIN_PASSWORD doit être défini en production : le mot de passe par défaut est public."
+            );
+        }
         const adminPassword = process.env.ADMIN_PASSWORD || "PinCloud2026!";
         const adminHash = await bcrypt.hash(adminPassword, 12);
 
@@ -21,52 +30,60 @@ async function seed() {
             [adminEmail, adminHash, "Administrateur"]
         );
 
-        // Default demo client
-        const clientHash = await bcrypt.hash("DemoClient2026!", 12);
-        await client.query(
-            `INSERT INTO users (
-                email, password_hash, name, role, active,
-                phone, address, city, postal_code, country, company, vat_number
-             )
-             VALUES ($1, $2, $3, 'client', true, $4, $5, $6, $7, $8, $9, $10)
-             ON CONFLICT (email) DO UPDATE SET
-                password_hash = EXCLUDED.password_hash,
-                name = EXCLUDED.name,
-                role = EXCLUDED.role,
-                active = EXCLUDED.active,
-                phone = EXCLUDED.phone,
-                address = EXCLUDED.address,
-                city = EXCLUDED.city,
-                postal_code = EXCLUDED.postal_code,
-                country = EXCLUDED.country,
-                company = EXCLUDED.company,
-                vat_number = EXCLUDED.vat_number`,
-            [
-                "client@demo.ch",
-                clientHash,
-                "Client Démo",
-                "+41 79 000 00 00",
-                "Rue du Lac 42",
-                "Lausanne",
-                "1003",
-                "Suisse",
-                "Démo Sàrl",
-                "CHE-123.456.789",
-            ]
-        );
+        // Comptes de démonstration : mots de passe en dur et documentés
+        // publiquement. Le compte staff donne accès au panel admin, donc on ne
+        // les crée jamais en production (SEED_DEMO_ACCOUNTS=true pour forcer).
+        const seedDemoAccounts = !isProduction || process.env.SEED_DEMO_ACCOUNTS === "true";
+        if (!seedDemoAccounts) {
+            console.log("Comptes de démo ignorés (NODE_ENV=production).");
+        } else {
+            // Default demo client
+            const clientHash = await bcrypt.hash("DemoClient2026!", 12);
+            await client.query(
+                `INSERT INTO users (
+                    email, password_hash, name, role, active,
+                    phone, address, city, postal_code, country, company, vat_number
+                 )
+                 VALUES ($1, $2, $3, 'client', true, $4, $5, $6, $7, $8, $9, $10)
+                 ON CONFLICT (email) DO UPDATE SET
+                    password_hash = EXCLUDED.password_hash,
+                    name = EXCLUDED.name,
+                    role = EXCLUDED.role,
+                    active = EXCLUDED.active,
+                    phone = EXCLUDED.phone,
+                    address = EXCLUDED.address,
+                    city = EXCLUDED.city,
+                    postal_code = EXCLUDED.postal_code,
+                    country = EXCLUDED.country,
+                    company = EXCLUDED.company,
+                    vat_number = EXCLUDED.vat_number`,
+                [
+                    "client@demo.ch",
+                    clientHash,
+                    "Client Démo",
+                    "+41 79 000 00 00",
+                    "Rue du Lac 42",
+                    "Lausanne",
+                    "1003",
+                    "Suisse",
+                    "Démo Sàrl",
+                    "CHE-123.456.789",
+                ]
+            );
 
-        // Default demo staff
-        const staffHash = await bcrypt.hash("Staff2026!", 12);
-        await client.query(
-            `INSERT INTO users (email, password_hash, name, role, active)
-             VALUES ($1, $2, $3, 'staff', true)
-             ON CONFLICT (email) DO UPDATE SET
-                password_hash = EXCLUDED.password_hash,
-                name = EXCLUDED.name,
-                role = EXCLUDED.role,
-                active = EXCLUDED.active`,
-            ["staff@demo.ch", staffHash, "Staff Démo"]
-        );
+            // Default demo staff
+            const staffHash = await bcrypt.hash("Staff2026!", 12);
+            await client.query(
+                `INSERT INTO users (email, password_hash, name, role, active)
+                 VALUES ($1, $2, $3, 'staff', true)
+                 ON CONFLICT (email) DO UPDATE SET
+                    password_hash = EXCLUDED.password_hash,
+                    name = EXCLUDED.name,
+                    role = EXCLUDED.role,
+                    active = EXCLUDED.active`,
+                ["staff@demo.ch", staffHash, "Staff Démo"]
+            );
+        }
 
         // Locations
         const locations = [

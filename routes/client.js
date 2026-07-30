@@ -1,5 +1,6 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
+const rateLimit = require("express-rate-limit");
 const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
@@ -13,6 +14,134 @@ const ptero = require("../lib/pterodactyl");
 const router = express.Router();
 // requireAuth limité aux préfixes privés pour ne pas intercepter les 404 publiques
 router.use(["/dashboard", "/profile", "/deploy", "/servers", "/invoices"], requireAuth);
+
+// Fait tourner l'identifiant de session puis supprime les autres sessions du
+// compte (table gérée par connect-pg-simple). À appeler après un changement de
+// mot de passe ou d'email : sans ça, un cookie volé reste valide jusqu'à son
+// expiration, ce qui vide de son sens le changement d'identifiants.
+function rotateSession(req, successMessage, callback) {
+    const userId = req.session.userId;
+    const identity = {
+        userId,
+        userEmail: req.session.userEmail,
+        userName: req.session.userName,
+        userRole: req.session.userRole,
+    };
+
+    req.session.regenerate(async (err) => {
+        if (err) return callback(err);
+
+        Object.assign(req.session, identity);
+        req.session.csrfToken = null; // nouveau token généré à la requête suivante
+        req.session.profileSuccess = successMessage;
+
+        try {
+            await query(
+                "DELETE FROM session WHERE sess ->> 'userId' = $1 AND sid <> $2",
+                [String(userId), req.sessionID]
+            );
+        } catch (dbErr) {
+            // Révocation best-effort : ne doit jamais faire échouer le changement.
+            console.error("Revoke sessions error", dbErr);
+        }
+
+        req.session.save(callback);
+    });
+}
+
+// ---------------------- LIMITATION DE DÉBIT ----------------------
+// Les actions coûteuses (création de serveur, actions Pterodactyl, écritures
+// fichiers, sessions de paiement) sont limitées par compte, pas par IP, pour
+// qu'un compte authentifié ne puisse pas les répéter en boucle.
+function userKey(req) {
+    return req.session && req.session.userId ? `u${req.session.userId}` : `ip${req.ip}`;
+}
+
+function clientLimiter({ windowMs, max, message, redirectTo }) {
+    return rateLimit({
+        windowMs,
+        max,
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: userKey,
+        handler: (req, res) => {
+            req.session.flash = { type: "error", message };
+            return res.redirect(typeof redirectTo === "function" ? redirectTo(req) : redirectTo);
+        },
+    });
+}
+
+const deployLimiter = clientLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    message: "Trop de déploiements demandés. Réessaie dans une heure.",
+    redirectTo: "/configurer",
+});
+
+const payLimiter = clientLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: "Trop de tentatives de paiement. Réessaie plus tard.",
+    redirectTo: (req) => `/invoices/${encodeURIComponent(req.params.id)}`,
+});
+
+const powerLimiter = clientLimiter({
+    windowMs: 5 * 60 * 1000,
+    max: 30,
+    message: "Trop d'actions sur ce serveur. Réessaie dans quelques minutes.",
+    redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}`,
+});
+
+const reinstallLimiter = clientLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 5,
+    message: "Trop de réinstallations demandées. Réessaie dans une heure.",
+    redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}`,
+});
+
+const filesLimiter = clientLimiter({
+    windowMs: 5 * 60 * 1000,
+    max: 60,
+    message: "Trop d'opérations sur les fichiers. Réessaie dans quelques minutes.",
+    redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}/files`,
+});
+
+// ---------------------- CHEMINS DE FICHIERS ----------------------
+// Normalise un chemin fourni par le client : octets nuls supprimés, antislashs
+// convertis, segments vides / "." / ".." retirés. Le chemin résolu reste donc
+// toujours sous la racine du serveur de jeu, quelle que soit l'entrée.
+function normalizePteroPath(input) {
+    const segments = String(input === undefined || input === null ? "" : input)
+        .replace(/\0/g, "")
+        .replace(/\\/g, "/")
+        .split("/")
+        .filter((segment) => segment !== "" && segment !== "." && segment !== "..");
+    return "/" + segments.join("/");
+}
+
+// Même normalisation, mais sous forme relative (sans "/" initial) : utilisée
+// pour les noms passés à Pterodactyl avec une racine séparée. Renvoie "" si le
+// nom ne contient rien d'exploitable après nettoyage.
+function normalizePteroName(input) {
+    return normalizePteroPath(input).replace(/^\//, "");
+}
+
+// N'autorise que des URL http(s) publiques pour le téléchargement distant
+// effectué par le daemon Pterodactyl (prévention SSRF).
+const PRIVATE_HOST_RE = /^(localhost|127(\.\d+){3}|0\.0\.0\.0|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|169\.254(\.\d+){2}|\[?::1\]?|\[?f[cd][0-9a-f]{2}:.*|.*\.local|.*\.internal)$/i;
+
+function isSafePullUrl(rawUrl) {
+    let parsed;
+    try {
+        parsed = new URL(String(rawUrl));
+    } catch (e) {
+        return false;
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.replace(/^\[|\]$/g, "");
+    if (!host || PRIVATE_HOST_RE.test(host)) return false;
+    return true;
+}
 
 // Libellé d'unité d'une option-slider (les sliders RAM/stockage sont en Go)
 function optionUnitLabel(resourceType, value) {
@@ -157,8 +286,10 @@ router.post(
 
             await query("UPDATE users SET email = $1 WHERE id = $2", [email, req.session.userId]);
             req.session.userEmail = email;
-            req.session.profileSuccess = "Email mis à jour.";
-            res.redirect("/profile");
+            return rotateSession(req, "Email mis à jour.", (sessionErr) => {
+                if (sessionErr) return next(sessionErr);
+                res.redirect("/profile");
+            });
         } catch (err) {
             next(err);
         }
@@ -170,7 +301,9 @@ router.post(
     "/profile/password",
     [
         body("current_password").notEmpty().withMessage("Le mot de passe actuel est requis."),
-        body("new_password").isLength({ min: 8 }).withMessage("Le nouveau mot de passe doit faire au moins 8 caractères."),
+        // Borne haute : bcrypt ignore au-delà de 72 octets, deux mots de passe
+        // partageant ce préfixe seraient interchangeables.
+        body("new_password").isLength({ min: 8, max: 72 }).withMessage("Le nouveau mot de passe doit faire entre 8 et 72 caractères."),
         body("new_password_confirm").custom((value, { req }) => {
             if (value !== req.body.new_password) throw new Error("Les mots de passe ne correspondent pas.");
             return true;
@@ -194,8 +327,10 @@ router.post(
 
             const hash = await bcrypt.hash(new_password, 12);
             await query("UPDATE users SET password_hash = $1 WHERE id = $2", [hash, req.session.userId]);
-            req.session.profileSuccess = "Mot de passe mis à jour.";
-            res.redirect("/profile");
+            return rotateSession(req, "Mot de passe mis à jour.", (sessionErr) => {
+                if (sessionErr) return next(sessionErr);
+                res.redirect("/profile");
+            });
         } catch (err) {
             next(err);
         }
@@ -205,10 +340,16 @@ router.post(
 // POST /deploy : crée la facture + session Stripe, le serveur n'est créé qu'après paiement
 router.post(
     "/deploy",
+    deployLimiter,
     [
         body("offer_slug").trim().notEmpty().withMessage("Une offre est requise."),
         body("location_id").isInt().withMessage("Une localisation est requise."),
-        body("server_name").trim().notEmpty().withMessage("Un nom de serveur est requis."),
+        // Le nom est borné à la taille de la colonne servers.name (VARCHAR(100)) :
+        // au-delà, le serveur serait créé sur Pterodactyl puis l'INSERT échouerait,
+        // laissant un serveur orphelin facturé à personne.
+        body("server_name").trim().notEmpty().withMessage("Un nom de serveur est requis.")
+            .isLength({ max: 100 }).withMessage("Le nom du serveur ne peut pas dépasser 100 caractères.")
+            .matches(/^[^\u0000-\u001f\u007f]+$/).withMessage("Le nom du serveur contient des caractères invalides."),
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -593,6 +734,7 @@ router.get(
 // POST /servers/:id/power
 router.post(
     "/servers/:id/power",
+    powerLimiter,
     [
         param("id").isInt().withMessage("ID invalide."),
         body("signal").isIn(["start", "stop", "restart", "kill"]).withMessage("Action invalide."),
@@ -634,6 +776,7 @@ router.post(
 // POST /servers/:id/reinstall
 router.post(
     "/servers/:id/reinstall",
+    reinstallLimiter,
     [
         param("id").isInt().withMessage("ID invalide."),
         body("egg_id").isInt().withMessage("Egg invalide."),
@@ -701,6 +844,11 @@ router.post(
 
 async function getUserServer(req, res, idParam) {
     const id = parseInt(idParam, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+        req.session.flash = { type: "error", message: "Serveur introuvable." };
+        res.redirect("/dashboard");
+        return null;
+    }
     const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
         id,
         req.session.userId,
@@ -726,7 +874,7 @@ router.get("/servers/:id/files", async (req, res, next) => {
         if (!data) return;
         const { id, server } = data;
 
-        const directory = (req.query.dir || "/").toString();
+        const directory = normalizePteroPath(req.query.dir);
         let files = [];
         let filesError = null;
 
@@ -763,11 +911,12 @@ router.get("/servers/:id/files/edit", async (req, res, next) => {
         if (!data) return;
         const { id, server } = data;
 
-        const filePath = (req.query.file || "").toString();
-        const directory = (req.query.dir || "/").toString();
+        const filePath = normalizePteroName(req.query.file) ? normalizePteroPath(req.query.file) : "";
+        const directory = normalizePteroPath(req.query.dir);
         let fileContent = "";
         let filesError = null;
 
+        await ptero.ensureConfig();
         if (ptero.isConfigured() && filePath) {
             try {
                 fileContent = await ptero.getFileContents(server.pterodactyl_uuid, filePath);
@@ -792,21 +941,23 @@ router.get("/servers/:id/files/edit", async (req, res, next) => {
 });
 
 // POST /servers/:id/files/save
-router.post("/servers/:id/files/save", async (req, res, next) => {
+router.post("/servers/:id/files/save", filesLimiter, async (req, res, next) => {
     try {
         const data = await getUserServer(req, res, req.params.id);
         if (!data) return;
         const { id, server } = data;
 
-        const { file_path, content, dir } = req.body;
-        if (!file_path) {
-            req.session.flash = { type: "error", message: "Chemin du fichier manquant." };
-            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        const { content } = req.body;
+        const dir = normalizePteroPath(req.body.dir);
+        const filePath = normalizePteroPath(req.body.file_path);
+        if (filePath === "/") {
+            req.session.flash = { type: "error", message: "Chemin du fichier manquant ou invalide." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
         }
 
-        await ptero.writeFile(server.pterodactyl_uuid, file_path, content || "");
+        await ptero.writeFile(server.pterodactyl_uuid, filePath, typeof content === "string" ? content : "");
         req.session.flash = { type: "success", message: "Fichier sauvegardé." };
-        return res.redirect(`/servers/${id}/files/edit?file=${encodeURIComponent(file_path)}&dir=${encodeURIComponent(dir || "/")}`);
+        return res.redirect(`/servers/${id}/files/edit?file=${encodeURIComponent(filePath)}&dir=${encodeURIComponent(dir)}`);
     } catch (err) {
         console.error("File save error", err);
         req.session.flash = { type: "error", message: err.message || "Erreur lors de la sauvegarde." };
@@ -815,21 +966,22 @@ router.post("/servers/:id/files/save", async (req, res, next) => {
 });
 
 // POST /servers/:id/files/delete
-router.post("/servers/:id/files/delete", async (req, res, next) => {
+router.post("/servers/:id/files/delete", filesLimiter, async (req, res, next) => {
     try {
         const data = await getUserServer(req, res, req.params.id);
         if (!data) return;
         const { id, server } = data;
 
-        const { file, dir } = req.body;
+        const dir = normalizePteroPath(req.body.dir);
+        const file = normalizePteroName(req.body.file);
         if (!file) {
-            req.session.flash = { type: "error", message: "Fichier manquant." };
-            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+            req.session.flash = { type: "error", message: "Fichier manquant ou invalide." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
         }
 
-        await ptero.deleteFiles(server.pterodactyl_uuid, dir || "/", [file]);
+        await ptero.deleteFiles(server.pterodactyl_uuid, dir, [file]);
         req.session.flash = { type: "success", message: "Fichier supprimé." };
-        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
     } catch (err) {
         console.error("File delete error", err);
         req.session.flash = { type: "error", message: err.message || "Erreur lors de la suppression." };
@@ -838,21 +990,23 @@ router.post("/servers/:id/files/delete", async (req, res, next) => {
 });
 
 // POST /servers/:id/files/rename
-router.post("/servers/:id/files/rename", async (req, res, next) => {
+router.post("/servers/:id/files/rename", filesLimiter, async (req, res, next) => {
     try {
         const data = await getUserServer(req, res, req.params.id);
         if (!data) return;
         const { id, server } = data;
 
-        const { from, to, dir } = req.body;
+        const dir = normalizePteroPath(req.body.dir);
+        const from = normalizePteroName(req.body.from);
+        const to = normalizePteroName(req.body.to);
         if (!from || !to) {
-            req.session.flash = { type: "error", message: "Noms manquants." };
-            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+            req.session.flash = { type: "error", message: "Noms manquants ou invalides." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
         }
 
-        await ptero.renameFile(server.pterodactyl_uuid, dir || "/", from, to);
+        await ptero.renameFile(server.pterodactyl_uuid, dir, from, to);
         req.session.flash = { type: "success", message: "Fichier renommé." };
-        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
     } catch (err) {
         console.error("File rename error", err);
         req.session.flash = { type: "error", message: err.message || "Erreur lors du renommage." };
@@ -861,21 +1015,22 @@ router.post("/servers/:id/files/rename", async (req, res, next) => {
 });
 
 // POST /servers/:id/files/mkdir
-router.post("/servers/:id/files/mkdir", async (req, res, next) => {
+router.post("/servers/:id/files/mkdir", filesLimiter, async (req, res, next) => {
     try {
         const data = await getUserServer(req, res, req.params.id);
         if (!data) return;
         const { id, server } = data;
 
-        const { name, dir } = req.body;
+        const dir = normalizePteroPath(req.body.dir);
+        const name = normalizePteroName(req.body.name);
         if (!name) {
-            req.session.flash = { type: "error", message: "Nom du dossier manquant." };
-            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+            req.session.flash = { type: "error", message: "Nom du dossier manquant ou invalide." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
         }
 
-        await ptero.createDirectory(server.pterodactyl_uuid, dir || "/", name);
+        await ptero.createDirectory(server.pterodactyl_uuid, dir, name);
         req.session.flash = { type: "success", message: "Dossier créé." };
-        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
     } catch (err) {
         console.error("Mkdir error", err);
         req.session.flash = { type: "error", message: err.message || "Erreur lors de la création du dossier." };
@@ -884,21 +1039,29 @@ router.post("/servers/:id/files/mkdir", async (req, res, next) => {
 });
 
 // POST /servers/:id/files/pull
-router.post("/servers/:id/files/pull", async (req, res, next) => {
+router.post("/servers/:id/files/pull", filesLimiter, async (req, res, next) => {
     try {
         const data = await getUserServer(req, res, req.params.id);
         if (!data) return;
         const { id, server } = data;
 
-        const { url, file_name, dir } = req.body;
-        if (!url || !file_name) {
+        const { url } = req.body;
+        const dir = normalizePteroPath(req.body.dir);
+        const fileName = normalizePteroName(req.body.file_name);
+        if (!url || !fileName) {
             req.session.flash = { type: "error", message: "URL ou nom de fichier manquant." };
-            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
+        }
+        // Le téléchargement est effectué par le daemon : on n'accepte que des URL
+        // http(s) publiques pour éviter qu'il serve de relais vers le réseau interne.
+        if (!isSafePullUrl(url)) {
+            req.session.flash = { type: "error", message: "URL invalide : seules les adresses http(s) publiques sont autorisées." };
+            return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
         }
 
-        await ptero.pullFile(server.pterodactyl_uuid, dir || "/", url, file_name);
+        await ptero.pullFile(server.pterodactyl_uuid, dir, url, fileName);
         req.session.flash = { type: "success", message: "Fichier téléchargé." };
-        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir || "/")}`);
+        return res.redirect(`/servers/${id}/files?dir=${encodeURIComponent(dir)}`);
     } catch (err) {
         console.error("Pull error", err);
         req.session.flash = { type: "error", message: err.message || "Erreur lors du téléchargement." };
@@ -1003,6 +1166,7 @@ async function getOwnInvoice(req, res) {
 // POST /invoices/:id/pay : crée une session Stripe Checkout et redirige
 router.post(
     "/invoices/:id/pay",
+    payLimiter,
     [param("id").isInt().withMessage("ID invalide.")],
     async (req, res, next) => {
         const errors = validationResult(req);

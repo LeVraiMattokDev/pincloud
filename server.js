@@ -22,10 +22,43 @@ const { checkUnpaidInvoices } = require("./lib/maintenance");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+// Secret de session : en production, un fallback silencieux permettrait à
+// quiconque connaît la valeur par défaut (elle est dans le dépôt) de forger un
+// cookie de session signé et de se faire passer pour n'importe quel compte.
+// On refuse donc de démarrer plutôt que de dégrader silencieusement.
+const DEV_SESSION_SECRET = "dev-secret-change-me";
+const WEAK_SESSION_SECRETS = [
+    DEV_SESSION_SECRET,
+    "change_this_to_a_very_long_random_string_in_production",
+    "changeme",
+    "secret",
+];
+const sessionSecret = process.env.SESSION_SECRET;
+if (IS_PRODUCTION && (!sessionSecret || sessionSecret.length < 32 || WEAK_SESSION_SECRETS.includes(sessionSecret))) {
+    console.error(
+        "[Sécurité] SESSION_SECRET est manquant, trop court (< 32 caractères) ou laissé à sa valeur d'exemple.\n" +
+        "Génère-en un avec : node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\"\n" +
+        "Démarrage interrompu."
+    );
+    process.exit(1);
+}
+const SESSION_SECRET = sessionSecret || DEV_SESSION_SECRET;
 
 // Trust proxy if configured (for production behind reverse proxy)
-if (parseInt(process.env.TRUST_PROXY, 10) > 0) {
-    app.set("trust proxy", parseInt(process.env.TRUST_PROXY, 10));
+// Valeur = nombre de proxies de confiance. Trop haute, X-Forwarded-For devient
+// falsifiable et le rate limiting est contournable ; absente derrière un proxy,
+// toutes les requêtes partagent l'IP du proxy et se bloquent mutuellement.
+const trustProxy = parseInt(process.env.TRUST_PROXY, 10);
+if (trustProxy > 0) {
+    app.set("trust proxy", trustProxy);
+} else if (IS_PRODUCTION) {
+    console.warn(
+        "[Sécurité] TRUST_PROXY n'est pas défini. Derrière un reverse proxy, toutes les " +
+        "requêtes seront vues avec l'IP du proxy et le rate limiting deviendra global. " +
+        "Définis TRUST_PROXY au nombre de proxies devant l'application (typiquement 1)."
+    );
 }
 
 // Security headers
@@ -46,6 +79,10 @@ app.use(helmet({
     },
 }));
 
+// Fichiers statiques : servis avant la session et setUser, pour ne pas créer de
+// session ni interroger la base à chaque requête d'asset.
+app.use(express.static(path.join(__dirname, "public")));
+
 // Webhook Stripe : monté AVANT les body parsers globaux et la protection CSRF,
 // car Stripe envoie un corps brut signé (express.raw requis pour la vérification).
 app.use("/webhooks", express.raw({ type: "application/json" }), webhookRoutes);
@@ -61,14 +98,20 @@ app.use(session({
         tableName: "session",
         createTableIfMissing: true,
     }),
-    secret: process.env.SESSION_SECRET || "dev-secret-change-me",
+    secret: SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
+    rolling: true, // fenêtre glissante : l'inactivité expire la session, pas l'usage
     name: "pincloud.sid",
     cookie: {
-        secure: process.env.NODE_ENV === "production",
+        secure: IS_PRODUCTION,
         httpOnly: true,
-        maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
+        // 24 h au lieu de 7 jours : réduit la fenêtre d'exploitation d'un cookie
+        // volé. `rolling` prolonge la session tant que l'utilisateur est actif.
+        maxAge: 1000 * 60 * 60 * 24,
+        // "lax" est requis : Stripe renvoie l'utilisateur sur /deploy/success et
+        // /invoices/:id/success par une navigation top-level cross-site, que
+        // "strict" bloquerait. Les endpoints mutants sont protégés par CSRF.
         sameSite: "lax",
     },
 }));
@@ -83,19 +126,47 @@ app.use((req, res, next) => {
 // Set current user in locals
 app.use(setUser);
 
-// Static files
-app.use(express.static(path.join(__dirname, "public")));
+// Rate limiting
+// Les limiteurs ne comptent que les requêtes mutantes : charger le formulaire
+// (GET) ne doit pas consommer le quota de tentatives.
+const onlyMutations = (req) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
 
-// Rate limiting on auth routes
+// Tentatives d'authentification : volontairement bas, c'est la porte d'entrée
+// visée par le credential stuffing.
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 20,
+    max: 8,
     standardHeaders: true,
     legacyHeaders: false,
+    skip: onlyMutations,
     message: "Trop de tentatives. Réessaie plus tard.",
 });
 app.use("/login", authLimiter);
 app.use("/register", authLimiter);
+
+// Endpoints qui vérifient le mot de passe courant : même surface de bruteforce
+// que /login, mais depuis une session déjà ouverte.
+const credentialLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: onlyMutations,
+    message: "Trop de tentatives. Réessaie plus tard.",
+});
+app.use("/profile/password", credentialLimiter);
+app.use("/profile/email", credentialLimiter);
+
+// API JSON : garde-fou générique contre l'abus (actions power, réinstallations,
+// messages de tickets) sans gêner l'usage normal du dashboard.
+const apiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Trop de requêtes. Réessaie dans une minute." },
+});
+app.use("/api", apiLimiter);
 
 // Template engine with layouts
 app.engine("ejs", engine);
@@ -115,13 +186,46 @@ app.use("/admin", adminRoutes);
 
 // Error handler
 app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(err.status || 500).render("error", {
+    // Ne jamais journaliser l'objet d'erreur brut : une erreur axios porte
+    // `config.headers.Authorization`, ce qui écrirait la clé API Pterodactyl
+    // en clair dans les logs.
+    console.error(`[Erreur] ${req.method} ${req.originalUrl} :`, err && err.message, err && err.stack);
+
+    // Réponse déjà commencée (ex : PDF envoyé en flux) : on ne peut plus rendre
+    // de page, on laisse Express fermer proprement la connexion.
+    if (res.headersSent) {
+        return next(err);
+    }
+
+    const message = IS_PRODUCTION
+        ? "Une erreur est survenue."
+        : err.message || "Erreur interne du serveur.";
+    const status = err.status || err.statusCode || 500;
+
+    // Une erreur survenue avant la session (parsing du corps, store indisponible)
+    // laisse res.locals vide : on rétablit les valeurs attendues par les vues,
+    // sinon le rendu échoue à son tour et Express expose la stack par défaut.
+    res.locals.user = res.locals.user || null;
+    res.locals.csrfToken = res.locals.csrfToken || "";
+    res.locals.openTicketsCount = res.locals.openTicketsCount || 0;
+    res.locals.flash = res.locals.flash || null;
+
+    res.status(status);
+
+    if (req.path.startsWith("/api/") || (req.headers.accept || "").includes("application/json")) {
+        return res.json({ error: message });
+    }
+
+    res.render("error", {
         title: "Erreur",
-        message: process.env.NODE_ENV === "production"
-            ? "Une erreur est survenue."
-            : err.message || "Erreur interne du serveur.",
+        message,
         user: res.locals.user,
+    }, (renderErr, html) => {
+        if (renderErr) {
+            console.error("Erreur pendant le rendu de la page d'erreur", renderErr);
+            return res.type("text/plain").send(message);
+        }
+        res.send(html);
     });
 });
 

@@ -20,8 +20,11 @@ router.use(requireStaffOrAdmin);
 router.use((req, res, next) => {
     if (req.session.userRole === "admin") return next();
 
-    const path = req.path;
-    const isDashboard = path === "/" || path === "";
+    // Express matche les routes sans tenir compte de la casse ni du slash final :
+    // la comparaison doit faire pareil, sinon "/users/new/" ou "/users/New"
+    // contournent les exclusions ci-dessous.
+    const path = (req.path || "").toLowerCase().replace(/\/+$/, "") || "/";
+    const isDashboard = path === "/";
     const isTickets = path === "/tickets" || path.startsWith("/tickets/");
     const isInvoicesRead = (path === "/invoices" || path.startsWith("/invoices/")) && path !== "/invoices/new";
     const isUsersRead = (path === "/users" || path.startsWith("/users/")) && path !== "/users/new";
@@ -39,6 +42,27 @@ router.use((req, res, next) => {
 });
 
 // Helpers
+
+// Supprime les sessions actives d'un utilisateur (table gérée par connect-pg-simple).
+// Une suspension, une rétrogradation ou un changement de mot de passe doivent
+// couper immédiatement les sessions déjà ouvertes du compte, sans attendre
+// l'expiration du cookie (7 jours).
+async function revokeUserSessions(userId) {
+    try {
+        await query("DELETE FROM session WHERE sess ->> 'userId' = $1", [String(userId)]);
+    } catch (err) {
+        console.error("Revoke sessions error", err);
+    }
+}
+
+// Retire du contexte de rendu les colonnes sensibles de la table users
+// (hash bcrypt, mot de passe Pterodactyl en clair) : aucune vue n'en a besoin.
+function sanitizeUser(row) {
+    if (!row) return row;
+    const { password_hash, pterodactyl_password, ...safe } = row;
+    return safe;
+}
+
 function handleValidationErrors(view, title, extraData = {}) {
     return async (req, res, next) => {
         const errors = validationResult(req);
@@ -319,7 +343,7 @@ router.get("/users", async (req, res, next) => {
         res.render("admin/users", {
             title: "Utilisateurs - Admin",
             active: "users",
-            users: result.rows,
+            users: result.rows.map(sanitizeUser),
             flash: req.session.flash,
         });
         delete req.session.flash;
@@ -422,13 +446,14 @@ router.get("/users/:id/edit", async (req, res, next) => {
             return res.redirect("/admin/users");
         }
         const flash = res.locals.flash;
+        const safeUser = sanitizeUser(userResult.rows[0]);
         res.render("admin/user-form", {
             title: "Modifier utilisateur - Admin",
             active: "users",
-            userEdit: userResult.rows[0],
+            userEdit: safeUser,
             error: flash && flash.type === "error" ? flash.message : null,
             flash,
-            values: userResult.rows[0],
+            values: safeUser,
             servers: serversResult.rows,
             invoices: invoicesResult.rows,
             offers: offersResult.rows,
@@ -835,6 +860,42 @@ router.post(
                 });
             }
 
+            const currentResult = await query("SELECT role FROM users WHERE id = $1", [id]);
+            if (currentResult.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Utilisateur introuvable." };
+                return res.redirect("/admin/users");
+            }
+            const currentRole = currentResult.rows[0].role;
+
+            // Garde-fous : on ne se retire pas soi-même le rôle admin et on garde
+            // toujours au moins un administrateur actif (sinon plus personne ne peut
+            // administrer la plateforme sans accès direct à la base).
+            if (currentRole === "admin" && role !== "admin") {
+                let roleError = null;
+                if (id === req.session.userId) {
+                    roleError = "Tu ne peux pas retirer ton propre rôle administrateur.";
+                } else {
+                    const admins = await query(
+                        "SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND active = true AND id <> $1",
+                        [id]
+                    );
+                    if (parseInt(admins.rows[0].count, 10) === 0) {
+                        roleError = "Il doit rester au moins un administrateur actif.";
+                    }
+                }
+                if (roleError) {
+                    return res.status(400).render("admin/user-form", {
+                        title: "Modifier utilisateur - Admin",
+                        active: "users",
+                        userEdit: { id },
+                        error: roleError,
+                        values: req.body,
+                        servers: [],
+                        invoices: [],
+                    });
+                }
+            }
+
             const updateFields = [
                 name, email, role, phone, address, city, postal_code, country, company || null, vat_number || null, id,
             ];
@@ -853,6 +914,12 @@ router.post(
                  WHERE id = $${passwordUpdate ? 12 : 11}`,
                 updateFields
             );
+
+            // Un changement de rôle ou de mot de passe doit invalider les sessions
+            // déjà ouvertes du compte concerné (hors la sienne).
+            if ((role !== currentRole || passwordUpdate) && id !== req.session.userId) {
+                await revokeUserSessions(id);
+            }
 
             req.session.flash = { type: "success", message: "Utilisateur mis à jour." };
             res.redirect("/admin/users");
@@ -880,7 +947,12 @@ router.post(
         }
 
         try {
-            await query("UPDATE users SET active = NOT active WHERE id = $1", [id]);
+            const result = await query("UPDATE users SET active = NOT active WHERE id = $1 RETURNING active", [id]);
+            // Suspendre un compte doit couper ses sessions en cours, sinon il conserve
+            // ses droits (staff/admin inclus) jusqu'à expiration du cookie.
+            if (result.rows[0] && result.rows[0].active === false) {
+                await revokeUserSessions(id);
+            }
             req.session.flash = { type: "success", message: "État utilisateur mis à jour." };
             res.redirect("/admin/users");
         } catch (err) {
@@ -2404,18 +2476,37 @@ const SETTINGS_KEYS = [
     "CURRENCY",
 ];
 
+// Clés dont la valeur ne doit jamais repartir dans le HTML : le formulaire les
+// affichait en clair dans l'attribut `value` (y compris pour un `type="password"`,
+// qui ne masque qu'à l'écran). Toute XSS admin, tout cache proxy/navigateur ou
+// toute capture d'écran exfiltrait les clés de paiement et du panel.
+const SECRET_SETTINGS_KEYS = new Set([
+    "PTERODACTYL_API_KEY",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+]);
+
 // GET /admin/settings
 router.get("/settings", async (req, res, next) => {
     try {
         const stored = await getSettings(SETTINGS_KEYS);
         const values = {};
+        const secretsSet = {};
         for (const key of SETTINGS_KEYS) {
-            values[key] = stored[key] || process.env[key] || "";
+            const value = stored[key] || process.env[key] || "";
+            if (SECRET_SETTINGS_KEYS.has(key)) {
+                // Le champ part vide ; on indique seulement si une valeur existe.
+                secretsSet[key] = value !== "";
+                values[key] = "";
+            } else {
+                values[key] = value;
+            }
         }
         res.render("admin/settings", {
             title: "Paramètres - Admin",
             active: "settings",
             values,
+            secretsSet,
             flash: req.session.flash,
         });
         delete req.session.flash;
@@ -2429,6 +2520,9 @@ router.post("/settings", async (req, res, next) => {
     try {
         for (const key of SETTINGS_KEYS) {
             const value = req.body[key] !== undefined ? String(req.body[key]).trim() : "";
+            // Champ secret laissé vide = valeur inchangée (elle n'est plus
+            // pré-remplie dans le formulaire, un enregistrement l'effacerait).
+            if (value === "" && SECRET_SETTINGS_KEYS.has(key)) continue;
             await setSetting(key, value);
         }
         await ptero.refreshConfig();
