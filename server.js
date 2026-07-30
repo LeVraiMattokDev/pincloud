@@ -19,6 +19,7 @@ const supportRoutes = require("./routes/support");
 const apiRoutes = require("./routes/api");
 const adminRoutes = require("./routes/admin");
 const { checkUnpaidInvoices, checkExpiredServers } = require("./lib/maintenance");
+const ptero = require("./lib/pterodactyl");
 const { runMigrations } = require("./lib/migrate");
 
 const app = express();
@@ -77,7 +78,11 @@ app.use(helmet({
             scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.tailwindcss.com"],
             scriptSrcAttr: ["'none'"],
             imgSrc: ["'self'", "data:", "https:"],
-            connectSrc: ["'self'"],
+            // La console temps réel ouvre une WebSocket directement vers le
+            // panel Pterodactyl. Son URL est modifiable à chaud dans
+            // /admin/settings, d'où une directive évaluée à chaque requête
+            // plutôt qu'une valeur figée au démarrage.
+            connectSrc: ["'self'", () => ptero.getSocketOrigin() || "'self'"],
         },
     },
 }));

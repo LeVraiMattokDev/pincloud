@@ -1,0 +1,229 @@
+// PinCloud - Console temps réel (WebSocket Pterodactyl)
+//
+// Le navigateur ne reçoit jamais la clé API : il demande à PinCloud un jeton de
+// courte durée propre au serveur, puis se connecte directement au panel.
+// Pterodactyl signale l'expiration du jeton avant qu'elle survienne
+// ("token expiring") : on en redemande un et on le renvoie sur la même
+// connexion, sans coupure visible.
+
+(function () {
+    "use strict";
+
+    const root = document.querySelector("[data-console]");
+    if (!root) return;
+
+    const serverId = root.dataset.serverId;
+    const output = document.getElementById("console-output");
+    const input = document.getElementById("console-input");
+    const sendBtn = document.getElementById("console-send");
+    const form = document.getElementById("console-form");
+    const dot = document.getElementById("console-dot");
+    const stateText = document.getElementById("console-state-text");
+
+    const MAX_LINES = 500; // au-delà, le DOM devient lourd sur les serveurs bavards
+    let socket = null;
+    let closedByUs = false;
+    let retryDelay = 1000;
+    let running = false;
+
+    // ---------------------- Affichage ----------------------
+
+    function setState(label, color) {
+        if (stateText) stateText.textContent = label;
+        if (dot) dot.className = "w-3 h-3 " + color;
+    }
+
+    function write(text, tone) {
+        if (!output) return;
+        const atBottom = output.scrollHeight - output.scrollTop - output.clientHeight < 40;
+
+        const line = document.createElement("div");
+        // textContent : la sortie du serveur de jeu est du contenu non fiable
+        // (un joueur peut écrire ce qu'il veut dans le chat), jamais du HTML.
+        line.textContent = text;
+        if (tone === "system") line.className = "text-[#e9c400]";
+        if (tone === "error") line.className = "text-[#ff8a80]";
+        output.appendChild(line);
+
+        while (output.childElementCount > MAX_LINES) output.removeChild(output.firstChild);
+        // Ne force le défilement que si l'utilisateur suivait déjà le flux :
+        // sinon on l'arrache à la ligne qu'il est en train de lire.
+        if (atBottom) output.scrollTop = output.scrollHeight;
+    }
+
+    function setRunning(state) {
+        running = state;
+        const enabled = Boolean(socket && socket.readyState === WebSocket.OPEN && running);
+        if (input) input.disabled = !enabled;
+        if (sendBtn) sendBtn.disabled = !enabled;
+    }
+
+    function formatBytes(bytes) {
+        if (!bytes && bytes !== 0) return "—";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " Ko";
+        if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(0) + " Mo";
+        return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " Go";
+    }
+
+    function setStat(id, value) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+    }
+
+    function applyStats(raw) {
+        let stats;
+        try {
+            stats = typeof raw === "string" ? JSON.parse(raw) : raw;
+        } catch (e) {
+            return;
+        }
+        if (!stats) return;
+        setStat("stat-cpu", typeof stats.cpu_absolute === "number" ? stats.cpu_absolute.toFixed(1) + " %" : "—");
+        const mem = stats.memory_bytes;
+        setStat("stat-ram", formatBytes(mem));
+        setStat("stat-disk", formatBytes(stats.disk_bytes));
+        const net = stats.network || {};
+        setStat("stat-net", "↓ " + formatBytes(net.rx_bytes) + "  ↑ " + formatBytes(net.tx_bytes));
+        if (stats.state) applyState(stats.state);
+    }
+
+    const STATE_LABELS = {
+        running: ["En marche", "bg-secondary-fixed-dim"],
+        starting: ["Démarrage", "bg-primary"],
+        stopping: ["Arrêt", "bg-primary"],
+        offline: ["Hors ligne", "bg-error"],
+    };
+
+    function applyState(state) {
+        const known = STATE_LABELS[state] || [state, "bg-outline"];
+        setState(known[0], known[1]);
+        setRunning(state === "running");
+    }
+
+    // ---------------------- Connexion ----------------------
+
+    async function fetchCredentials() {
+        const res = await fetch("/servers/" + encodeURIComponent(serverId) + "/console-token", {
+            headers: { accept: "application/json" },
+        });
+        if (!res.ok) {
+            const body = await res.json().catch(function () { return {}; });
+            throw new Error(body.error || "Console indisponible.");
+        }
+        return res.json();
+    }
+
+    function send(event, args) {
+        if (!socket || socket.readyState !== WebSocket.OPEN) return;
+        socket.send(JSON.stringify({ event: event, args: args || [null] }));
+    }
+
+    async function refreshToken() {
+        try {
+            const creds = await fetchCredentials();
+            send("auth", [creds.token]);
+        } catch (err) {
+            write("Impossible de renouveler la session : " + err.message, "error");
+        }
+    }
+
+    async function connect() {
+        setState("Connexion…", "bg-outline");
+        let creds;
+        try {
+            creds = await fetchCredentials();
+        } catch (err) {
+            setState("Indisponible", "bg-error");
+            write(err.message, "error");
+            return; // inutile de réessayer en boucle si le serveur refuse
+        }
+
+        try {
+            socket = new WebSocket(creds.socket);
+        } catch (err) {
+            setState("Indisponible", "bg-error");
+            write("Connexion impossible : " + err.message, "error");
+            return;
+        }
+
+        socket.addEventListener("open", function () {
+            retryDelay = 1000;
+            send("auth", [creds.token]);
+        });
+
+        socket.addEventListener("message", function (raw) {
+            let payload;
+            try {
+                payload = JSON.parse(raw.data);
+            } catch (e) {
+                return;
+            }
+            const args = payload.args || [];
+            switch (payload.event) {
+                case "auth success":
+                    setState("Connectée", "bg-secondary-fixed-dim");
+                    // Rejoue l'historique récent puis demande l'état courant.
+                    send("send logs");
+                    send("send stats");
+                    break;
+                case "console output":
+                case "install output":
+                    // Retire les codes couleur ANSI, illisibles en texte brut.
+                    write(String(args[0] || "").replace(/\[[0-9;]*m/g, ""));
+                    break;
+                case "status":
+                    applyState(args[0]);
+                    write("— " + args[0] + " —", "system");
+                    break;
+                case "stats":
+                    applyStats(args[0]);
+                    break;
+                case "token expiring":
+                    refreshToken();
+                    break;
+                case "token expired":
+                    refreshToken();
+                    break;
+                case "daemon error":
+                case "jwt error":
+                    write(String(args[0] || "Erreur du démon"), "error");
+                    break;
+            }
+        });
+
+        socket.addEventListener("close", function () {
+            setRunning(false);
+            if (closedByUs) return;
+            setState("Reconnexion…", "bg-outline");
+            // Backoff exponentiel plafonné : un panel qui redémarre ne doit pas
+            // être martelé par tous les onglets ouverts.
+            window.setTimeout(connect, retryDelay);
+            retryDelay = Math.min(retryDelay * 2, 30000);
+        });
+
+        socket.addEventListener("error", function () {
+            setState("Erreur", "bg-error");
+        });
+    }
+
+    // ---------------------- Saisie ----------------------
+
+    if (form) {
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            const command = input.value.trim();
+            if (!command) return;
+            send("send command", [command]);
+            write("> " + command, "system");
+            input.value = "";
+        });
+    }
+
+    window.addEventListener("beforeunload", function () {
+        closedByUs = true;
+        if (socket) socket.close();
+    });
+
+    setRunning(false);
+    connect();
+})();

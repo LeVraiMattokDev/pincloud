@@ -151,7 +151,10 @@
                             <div class="space-y-2 font-label-sm text-label-sm uppercase">
                                 <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
                                     <span class="text-on-surface-variant">Localisation</span>
-                                    <span><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></span>
+                                    <span class="inline-flex items-center gap-1">
+                                        <%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %>
+                                        <span class="material-symbols-outlined text-[14px] text-secondary" title="Données hébergées en Suisse" aria-label="Données hébergées en Suisse">shield</span>
+                                    </span>
                                 </div>
                                 <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
                                     <span class="text-on-surface-variant">Adresse</span>

@@ -20,6 +20,14 @@
                 .replace(/'/g, '&#39;');
             return escaped.replace(/&lt;(\/?)(br|strong|b|em|i|u|small)\s*(\/?)&gt;/gi, '<$1$2$3>');
         }
+
+        // Valeur CMS avec repli : les blocs ajoutés après une installation
+        // existante n'ont pas encore de ligne en base tant que le seed n'a pas
+        // été rejoué. Sans repli, la page afficherait "undefined".
+        function c(key, fallback) {
+            const value = content[key];
+            return value === undefined || value === null || value === '' ? fallback : value;
+        }
     %>
 
     <!-- Hero Section -->
@@ -61,8 +69,45 @@
         </div>
     </section>
 
+    <!-- Souveraineté suisse -->
+    <section id="suisse" class="py-16 md:py-24">
+        <div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+                <div class="lg:col-span-5">
+                    <div class="inline-flex items-center gap-2 bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface neo-shadow px-4 py-2 font-label-sm text-label-sm uppercase mb-6">
+                        <span aria-hidden="true">🇨🇭</span>
+                        <%= c('home.sovereignty.badge', 'Juridiction suisse') %>
+                    </div>
+                    <h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4">
+                        <%= c('home.sovereignty.title', 'Tes données restent en Suisse.') %>
+                    </h2>
+                    <p class="font-body-lg text-body-lg text-on-surface-variant">
+                        <%= c('home.sovereignty.description', "Ce n'est pas qu'une adresse de facturation. L'infrastructure, les sauvegardes et l'équipe sont en Suisse, et c'est le droit suisse qui s'applique.") %>
+                    </p>
+                </div>
+
+                <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6">
+                    <%
+                        const pillars = [
+                            ['dns', 'home.sovereignty.1', 'Nœuds en Suisse', 'Zurich et Genève. Tes fichiers de jeu et tes sauvegardes ne sortent pas du territoire.'],
+                            ['gavel', 'home.sovereignty.2', 'Droit suisse', 'Le traitement de tes données relève de la LPD et de la juridiction helvétique.'],
+                            ['support_agent', 'home.sovereignty.3', 'Équipe suisse', "Le support est assuré depuis la Suisse, sans sous-traitance à l'étranger."],
+                        ];
+                    %>
+                    <% pillars.forEach(([icon, key, defTitle, defDesc]) => { %>
+                        <div class="bg-surface border-border-width-thick border-on-surface neo-shadow p-6 h-full">
+                            <span class="material-symbols-outlined text-[36px] text-primary mb-3 block" aria-hidden="true"><%= c(key + '.icon', icon) %></span>
+                            <h3 class="font-headline-md text-headline-md uppercase mb-2"><%= c(key + '.title', defTitle) %></h3>
+                            <p class="font-body-md text-body-md text-on-surface-variant"><%= c(key + '.description', defDesc) %></p>
+                        </div>
+                    <% }) %>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <!-- Pricing Section -->
-    <section class="py-16 md:py-24">
+    <section class="bg-surface-container border-y-border-width-thick border-on-surface py-16 md:py-24">
         <div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop">
             <div class="flex flex-col items-center mb-12 md:mb-16 text-center">
                 <h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4"><%= content['home.pricing.title'] %></h2>

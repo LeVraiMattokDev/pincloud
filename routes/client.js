@@ -107,6 +107,27 @@ const filesLimiter = clientLimiter({
     redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}/files`,
 });
 
+// Une sauvegarde consomme du disque et du temps CPU sur le nœud : on borne les
+// créations, restaurations et suppressions.
+const backupLimiter = clientLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 20,
+    message: "Trop d'opérations de sauvegarde. Réessaie dans une heure.",
+    redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}#sauvegardes`,
+});
+
+// Chaque ouverture de console demande un jeton au panel. La limite est large
+// (reconnexions et renouvellements de jeton sont normaux) mais bornée.
+const consoleLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: userKey,
+    handler: (req, res) =>
+        res.status(429).json({ error: "Trop de connexions à la console. Réessaie dans quelques minutes." }),
+});
+
 // La vérification de code promo est un oracle : sans limite, on peut énumérer
 // les codes valides. Réponse JSON (appel AJAX depuis /configurer).
 const promoLimiter = rateLimit({
@@ -782,12 +803,20 @@ router.get(
                 }
             }
 
+            let backups = [];
+            let backupsError = null;
             await ptero.ensureConfig();
             if (ptero.isConfigured() && server.pterodactyl_uuid) {
                 try {
                     pteroStatus = await ptero.getServerStatus(server.pterodactyl_uuid);
                 } catch (e) {
                     pteroError = e.message;
+                }
+                // Un échec de listage ne doit pas empêcher l'affichage de la page.
+                try {
+                    backups = await ptero.listBackups(server.pterodactyl_uuid);
+                } catch (e) {
+                    backupsError = e.message;
                 }
             }
 
@@ -802,6 +831,10 @@ router.get(
                 billingPeriods: periodsResult.rows,
                 offerLimits: pteroLimits,
                 panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
+                backups,
+                backupsError,
+                // La console n'a de sens que si le serveur est réellement lié au panel.
+                consoleEnabled: ptero.isConfigured() && Boolean(server.pterodactyl_uuid),
             });
         } catch (err) {
             next(err);
@@ -1034,6 +1067,93 @@ async function getUserServer(req, res, idParam) {
 }
 
 // GET /servers/:id/files
+// GET /servers/:id/console-token
+// Renvoie un jeton WebSocket de courte durée pour la console. La clé API ne
+// quitte jamais le serveur : le navigateur ne reçoit qu'un jeton propre à ce
+// serveur, que Pterodactyl fait expirer au bout de quelques minutes.
+router.get("/servers/:id/console-token", consoleLimiter, async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: "Serveur introuvable." });
+    }
+    try {
+        const result = await query(
+            "SELECT pterodactyl_uuid FROM servers WHERE id = $1 AND user_id = $2",
+            [id, req.session.userId]
+        );
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Serveur introuvable." });
+        }
+        const uuid = result.rows[0].pterodactyl_uuid;
+        if (!uuid) {
+            return res.status(409).json({ error: "Ce serveur n'est pas lié au panel." });
+        }
+        const socket = await ptero.getConsoleSocket(uuid);
+        return res.json(socket);
+    } catch (err) {
+        console.error("[Console] Jeton indisponible :", err.message);
+        return res.status(502).json({ error: "Console indisponible pour le moment." });
+    }
+});
+
+// ---------------------- SAUVEGARDES ----------------------
+
+// POST /servers/:id/backups : crée une sauvegarde
+router.post("/servers/:id/backups", backupLimiter, async (req, res, next) => {
+    const context = await getUserServer(req, res, req.params.id);
+    if (!context) return;
+    try {
+        const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 100) : "";
+        await ptero.createBackup(context.server.pterodactyl_uuid, name);
+        req.session.flash = { type: "success", message: "Sauvegarde lancée. Elle apparaîtra ici une fois terminée." };
+    } catch (err) {
+        // Cas courant : quota de slots atteint (l'option facturée fixe la limite).
+        req.session.flash = { type: "error", message: "Sauvegarde impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#sauvegardes`);
+});
+
+// POST /servers/:id/backups/:backupId/restore
+router.post("/servers/:id/backups/:backupId/restore", backupLimiter, async (req, res, next) => {
+    const context = await getUserServer(req, res, req.params.id);
+    if (!context) return;
+    try {
+        await ptero.restoreBackup(context.server.pterodactyl_uuid, req.params.backupId);
+        req.session.flash = { type: "success", message: "Restauration lancée. Le serveur redémarrera automatiquement." };
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Restauration impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#sauvegardes`);
+});
+
+// POST /servers/:id/backups/:backupId/delete
+router.post("/servers/:id/backups/:backupId/delete", backupLimiter, async (req, res, next) => {
+    const context = await getUserServer(req, res, req.params.id);
+    if (!context) return;
+    try {
+        await ptero.deleteBackup(context.server.pterodactyl_uuid, req.params.backupId);
+        req.session.flash = { type: "success", message: "Sauvegarde supprimée." };
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Suppression impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#sauvegardes`);
+});
+
+// GET /servers/:id/backups/:backupId/download
+// Pterodactyl renvoie une URL signée de courte durée : on y redirige plutôt que
+// de faire transiter l'archive par l'application.
+router.get("/servers/:id/backups/:backupId/download", backupLimiter, async (req, res, next) => {
+    const context = await getUserServer(req, res, req.params.id);
+    if (!context) return;
+    try {
+        const url = await ptero.getBackupDownloadUrl(context.server.pterodactyl_uuid, req.params.backupId);
+        return res.redirect(url);
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Téléchargement impossible : " + err.message };
+        return res.redirect(`/servers/${context.id}#sauvegardes`);
+    }
+});
+
 router.get("/servers/:id/files", async (req, res, next) => {
     try {
         const data = await getUserServer(req, res, req.params.id);
