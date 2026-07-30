@@ -7,6 +7,15 @@
     const currencyMeta = document.querySelector('meta[name="pincloud-currency"]');
     const CURRENCY = (currencyMeta && currencyMeta.content) || "EUR";
 
+    // Code promo validé côté serveur ({ code, discount_type, discount_value }).
+    // Purement indicatif : buildDeploymentInvoice revalide et recalcule tout au
+    // moment du paiement.
+    // Déclaré ici, en tête : updateSummary() le lit et est appelée dès
+    // l'initialisation (applyPlanStyles), donc avant la section « code promo ».
+    // Un `let` déclaré plus bas serait en zone morte temporelle à cet instant et
+    // ferait échouer tout le script.
+    let appliedPromo = null;
+
     // Mobile menu toggle
     const menuBtn = document.getElementById("mobile-menu-btn");
     const mobileMenu = document.getElementById("mobile-menu");
@@ -160,11 +169,6 @@
             updateSliderDisplay(slider);
         });
     }
-
-    // Code promo validé côté serveur ({ code, discount_type, discount_value }).
-    // Purement indicatif : buildDeploymentInvoice revalide et recalcule tout au
-    // moment du paiement.
-    let appliedPromo = null;
 
     function updateSummary() {
         const plan = document.querySelector(".selected-plan");
