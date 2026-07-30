@@ -13,8 +13,22 @@ const ptero = require("../lib/pterodactyl");
 const stripeLib = require("../lib/stripe");
 const discord = require("../lib/discord");
 
+const { getCurrency } = require("../lib/currency");
+
 const router = express.Router();
 router.use(requireStaffOrAdmin);
+
+// Devise d'affichage pour toutes les vues admin. Les libellés de prix étaient
+// codés en dur à « CHF » alors que la boutique peut tourner en EUR : un admin
+// saisissait un prix en croyant une devise et en facturait une autre.
+router.use(async (req, res, next) => {
+    try {
+        res.locals.displayCurrency = await getCurrency();
+    } catch (err) {
+        res.locals.displayCurrency = "EUR";
+    }
+    next();
+});
 
 // Le staff n'a accès qu'aux sections : dashboard, tickets (complet),
 // utilisateurs / factures / serveurs (lecture seule). Tout le reste exige le rôle admin.

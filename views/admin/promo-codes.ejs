@@ -30,7 +30,7 @@
                 <tr class="border-b-border-width-thin border-on-surface hover:bg-primary hover:text-on-primary transition-colors group">
                     <td class="p-4 font-bold uppercase"><%= pc.code %></td>
                     <td class="p-4">
-                        <%= pc.discount_type === 'percent' ? '-' + parseFloat(pc.discount_value) + ' %' : '-' + parseFloat(pc.discount_value).toFixed(2) + ' CHF' %>
+                        <%= pc.discount_type === 'percent' ? '-' + parseFloat(pc.discount_value) + ' %' : '-' + parseFloat(pc.discount_value).toFixed(2) + ' ' + displayCurrency %>
                     </td>
                     <td class="p-4 hidden md:table-cell"><%= pc.used_count %><%= pc.max_uses ? ' / ' + pc.max_uses : '' %></td>
                     <td class="p-4 hidden md:table-cell font-label-sm text-label-sm">

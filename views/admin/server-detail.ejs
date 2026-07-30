@@ -30,7 +30,7 @@
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                 <span class="text-on-surface-variant">Offre</span>
-                <span class="font-bold"><%= server.offer_name || server.offer_slug %><% if (server.offer_price) { %> — <%= parseFloat(server.offer_price).toFixed(2) %> CHF<% } %></span>
+                <span class="font-bold"><%= server.offer_name || server.offer_slug %><% if (server.offer_price) { %> — <%= parseFloat(server.offer_price).toFixed(2) %> <%= displayCurrency %><% } %></span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                 <span class="text-on-surface-variant">Localisation</span>

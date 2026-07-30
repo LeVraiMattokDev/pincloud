@@ -46,7 +46,7 @@
                 </select>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Prix (CHF)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Prix (<%= displayCurrency %>)</label>
                 <input type="number" name="price" step="0.01" min="0" required value="<%= values.price || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>

@@ -46,7 +46,7 @@
                         %>
                         <%= minV %> – <%= maxV %> <%= unitText %>
                     </td>
-                    <td class="p-4"><%= parseFloat(opt.price_per_unit).toFixed(2) %> CHF / <%= opt.resource_type === 'ram' || opt.resource_type === 'storage' ? 'Go' : opt.resource_type === 'cpu' ? '%' : 'backup' %></td>
+                    <td class="p-4"><%= parseFloat(opt.price_per_unit).toFixed(2) %> <%= displayCurrency %> / <%= opt.resource_type === 'ram' || opt.resource_type === 'storage' ? 'Go' : opt.resource_type === 'cpu' ? '%' : 'backup' %></td>
                     <td class="p-4">
                         <span class="inline-block border-border-width-thin border-on-surface <%= opt.active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface' %> px-2 py-1 font-label-sm text-label-sm uppercase">
                             <%= opt.active ? 'Actif' : 'Inactif' %>

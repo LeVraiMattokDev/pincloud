@@ -43,10 +43,10 @@
                 </select>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Prix par unité / mois (CHF) <span id="resource-unit" class="text-on-surface-variant"></span></label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Prix par unité / mois (<%= displayCurrency %>) <span id="resource-unit" class="text-on-surface-variant"></span></label>
                 <input type="number" name="price_per_unit" required min="0" step="0.01" value="<%= values.price_per_unit !== undefined && values.price_per_unit !== '' ? values.price_per_unit : '0' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Ex : 2.50 CHF par Go de RAM. Le client choisit 4 Go → 10 CHF/mois.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Ex : 2.50 <%= displayCurrency %> par Go de RAM. Le client choisit 4 Go → 10 <%= displayCurrency %>/mois.</p>
             </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
