@@ -35,6 +35,9 @@
         </div>
         <h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase mb-2">MRR estimé (<%= displayCurrency %>)</h3>
         <div class="font-headline-lg text-headline-lg text-on-surface"><%= stats.mrr.toFixed(2) %></div>
+        <% if (stats.mrrExtras > 0) { %>
+            <div class="font-label-sm text-label-sm text-secondary uppercase mt-1">dont <%= stats.mrrExtras.toFixed(2) %> d'options</div>
+        <% } %>
     </div>
 </div>
 

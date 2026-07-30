@@ -5,7 +5,7 @@ const { query } = require("../config/database");
 const { requireAdmin, requireStaffOrAdmin } = require("../middleware/auth");
 const { getContentBlocks } = require("../lib/content");
 const { getAllInvoices, getInvoiceById, getInvoiceByServerId, markInvoicePaid, cancelInvoice, createInvoice } = require("../lib/billing");
-const { deployServer, buildDeploymentInvoice, extrasFromInvoice } = require("../lib/deploy");
+const { deployServer, buildDeploymentInvoice, extrasFromInvoice, withMonthlyTotals } = require("../lib/deploy");
 const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoicePreviewHtml } = require("../lib/pdf");
 const { getSettings, setSetting } = require("../lib/settings");
 const { withExpiry, setServerExpiry, extendServerExpiry, renewServerFromInvoice } = require("../lib/expiry");
@@ -101,12 +101,20 @@ function handleValidationErrors(view, title, extraData = {}) {
 // GET /admin
 router.get("/", async (req, res, next) => {
     try {
-        const [users, servers, offers, mrr] = await Promise.all([
+        const [users, servers, offers, billable] = await Promise.all([
             query("SELECT COUNT(DISTINCT user_id) AS count FROM servers"),
             query("SELECT COUNT(*) AS count FROM servers"),
             query("SELECT COUNT(*) AS count FROM offers WHERE active = true"),
-            query("SELECT COALESCE(SUM(price), 0) AS total FROM offers o JOIN servers s ON o.slug = s.offer_slug"),
+            // Le MRR ne sommait que le prix des offres : les options souscrites
+            // (RAM, stockage, sauvegardes…) n'étaient jamais comptées.
+            query(`SELECT s.id, o.price AS offer_price
+                   FROM servers s
+                   LEFT JOIN offers o ON o.slug = s.offer_slug`),
         ]);
+
+        const withTotals = await withMonthlyTotals(billable.rows);
+        const mrr = withTotals.reduce((sum, server) => sum + server.monthly_total, 0);
+        const mrrExtras = withTotals.reduce((sum, server) => sum + server.extras_monthly, 0);
 
         res.render("admin/dashboard", {
             title: "PinCloud - Administration",
@@ -115,7 +123,8 @@ router.get("/", async (req, res, next) => {
                 users: users.rows[0].count,
                 servers: servers.rows[0].count,
                 offers: offers.rows[0].count,
-                mrr: parseFloat(mrr.rows[0].total),
+                mrr: Math.round(mrr * 100) / 100,
+                mrrExtras: Math.round(mrrExtras * 100) / 100,
             },
         });
     } catch (err) {
@@ -564,7 +573,7 @@ router.get("/servers", async (req, res, next) => {
         res.render("admin/servers", {
             title: "Serveurs - Admin",
             active: "servers",
-            servers: withExpiry(result.rows),
+            servers: withExpiry(await withMonthlyTotals(result.rows)),
             flash: res.locals.flash,
         });
         delete req.session.flash;
@@ -611,7 +620,7 @@ router.get(
             res.render("admin/server-detail", {
                 title: `Serveur ${serverResult.rows[0].name} - Admin`,
                 active: "servers",
-                server: withExpiry(serverResult.rows[0]),
+                server: withExpiry(await withMonthlyTotals(serverResult.rows[0])),
                 invoices: invoicesResult.rows,
                 billingPeriods: periodsResult.rows,
                 panelUrl: serverResult.rows[0].pterodactyl_uuid

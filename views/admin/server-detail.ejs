@@ -32,6 +32,18 @@
                 <span class="text-on-surface-variant">Offre</span>
                 <span class="font-bold"><%= server.offer_name || server.offer_slug %><% if (server.offer_price) { %> — <%= parseFloat(server.offer_price).toFixed(2) %> <%= displayCurrency %><% } %></span>
             </div>
+            <% if (server.extras && server.extras.length > 0) { %>
+                <% server.extras.forEach(extra => { %>
+                    <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                        <span class="text-on-surface-variant">Option</span>
+                        <span><%= extra.name %> — +<%= extra.price.toFixed(2) %> <%= displayCurrency %></span>
+                    </div>
+                <% }) %>
+            <% } %>
+            <div class="flex justify-between border-b-2 border-on-surface pb-2">
+                <span class="text-on-surface-variant font-bold">Total mensuel</span>
+                <span class="font-bold"><%= (server.monthly_total || 0).toFixed(2) %> <%= displayCurrency %>/mois</span>
+            </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                 <span class="text-on-surface-variant">Localisation</span>
                 <span class="font-bold"><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></span>
