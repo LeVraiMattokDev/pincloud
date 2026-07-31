@@ -5,6 +5,7 @@ const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
 const discord = require("../lib/discord");
 const { getBaseUrl, sendMailSafe, fireAndForget } = require("../lib/billing");
+const ticketsLib = require("../lib/tickets");
 
 const router = express.Router();
 router.use("/support", requireAuth);
@@ -16,12 +17,10 @@ router.use("/support", requireAuth);
 // propriétaire du ticket. Le rôle est relu en base à partir de l'identifiant de
 // session — jamais pris dans le corps de la requête, qui est sous le contrôle
 // de l'appelant.
-const STAFF_ROLES = new Set(["admin", "staff"]);
-
 async function notifyTicketReply(ticketId, authorUserId) {
     const authorResult = await query("SELECT id, role FROM users WHERE id = $1", [authorUserId]);
     const author = authorResult.rows[0];
-    if (!author || !STAFF_ROLES.has(author.role)) return { sent: false, reason: "author_is_client" };
+    if (!author || !ticketsLib.isStaffRole(author.role)) return { sent: false, reason: "author_is_client" };
 
     const ticketResult = await query(
         `SELECT t.id, t.subject, t.user_id, u.name AS owner_name, u.email AS owner_email
@@ -76,19 +75,51 @@ const messageLimiter = rateLimit({
 });
 
 // GET /support
+//
+// Deux catégories : les tickets en cours et les archives (statut « fermé »).
+// Un ticket résolu n'est pas archivé — le client peut encore y répondre, ce qui
+// le rouvre (voir POST /support/:id/messages). La vue est choisie par ?vue=,
+// donc navigable sans JavaScript et partageable.
 router.get("/support", async (req, res, next) => {
+    const view = req.query.vue === "archives" ? "archives" : "actifs";
     try {
+        // Le dernier message public sert d'aperçu et indique qui a parlé en
+        // dernier : c'est ce qui permet au client de voir d'un coup d'œil si
+        // l'équipe a répondu. LATERAL plutôt que N sous-requêtes.
         const result = await query(
             `SELECT t.*,
-                    (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id AND m.is_internal = false) AS message_count
+                    (SELECT COUNT(*) FROM ticket_messages m
+                      WHERE m.ticket_id = t.id AND m.is_internal = false) AS message_count,
+                    lm.message      AS last_message,
+                    lm.created_at   AS last_message_at,
+                    lm.author_role  AS last_message_role,
+                    lm.author_name  AS last_message_author
              FROM tickets t
+             LEFT JOIN LATERAL (
+                 SELECT m.message, m.created_at, u.role AS author_role, u.name AS author_name
+                 FROM ticket_messages m
+                 JOIN users u ON u.id = m.user_id
+                 WHERE m.ticket_id = t.id AND m.is_internal = false
+                 ORDER BY m.created_at DESC
+                 LIMIT 1
+             ) lm ON true
              WHERE t.user_id = $1
              ORDER BY t.updated_at DESC`,
             [req.session.userId]
         );
+
+        // Le partitionnement se fait en mémoire : un client a rarement plus de
+        // quelques dizaines de tickets, et les deux compteurs doivent de toute
+        // façon être affichés sur les deux onglets.
+        const archived = result.rows.filter((t) => ticketsLib.ARCHIVED_STATUSES.includes(t.status));
+        const active = result.rows.filter((t) => !ticketsLib.ARCHIVED_STATUSES.includes(t.status));
+
         res.render("support", {
             title: "PinCloud - Support",
-            tickets: result.rows,
+            view,
+            tickets: view === "archives" ? archived : active,
+            counts: { actifs: active.length, archives: archived.length },
+            totalCount: result.rows.length,
             flash: res.locals.flash,
         });
         delete req.session.flash;
@@ -163,8 +194,14 @@ router.get(
         }
 
         try {
+            // Le nom du membre assigné est affiché au client (« pris en charge
+            // par »). Seul le nom sort de la jointure : ni l'e-mail ni le rôle
+            // de l'équipe n'ont à être exposés côté client.
             const ticketResult = await query(
-                "SELECT * FROM tickets WHERE id = $1 AND user_id = $2",
+                `SELECT t.*, a.name AS assigned_to_name
+                 FROM tickets t
+                 LEFT JOIN users a ON a.id = t.assigned_to_user_id
+                 WHERE t.id = $1 AND t.user_id = $2`,
                 [req.params.id, req.session.userId]
             );
             if (ticketResult.rows.length === 0) {

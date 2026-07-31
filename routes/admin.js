@@ -136,28 +136,154 @@ router.get("/", async (req, res, next) => {
 
 // ---------------------- TICKETS ----------------------
 
+// Onglets de la file de tickets. Le filtre SQL est fixé ici, jamais construit
+// à partir de la requête : ?vue= ne sert qu'à choisir une entrée de cette table.
+const TICKET_VIEWS = {
+    "a-traiter": { label: "À traiter", statuses: ["open", "in_progress"] },
+    resolus: { label: "Résolus", statuses: ["resolved"] },
+    fermes: { label: "Fermés", statuses: ["closed"] },
+    tous: { label: "Tous", statuses: null },
+};
+
+// Idem pour le tri : liste blanche d'expressions ORDER BY, pas d'interpolation.
+const TICKET_SORTS = {
+    recent: {
+        label: "Activité récente",
+        sql: "t.updated_at DESC",
+    },
+    priorite: {
+        label: "Priorité",
+        sql: `CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, t.updated_at DESC`,
+    },
+    attente: {
+        // Les tickets où le client a parlé en dernier d'abord, du plus ancien
+        // au plus récent : c'est la file d'attente réelle du support.
+        label: "En attente de réponse",
+        sql: "waiting_on_us DESC, t.updated_at ASC",
+    },
+    ancien: { label: "Plus anciens", sql: "t.created_at ASC" },
+};
+
 // GET /admin/tickets
 router.get("/tickets", async (req, res, next) => {
+    const viewKey = Object.prototype.hasOwnProperty.call(TICKET_VIEWS, req.query.vue) ? req.query.vue : "a-traiter";
+    const sortKey = Object.prototype.hasOwnProperty.call(TICKET_SORTS, req.query.tri) ? req.query.tri : "recent";
+    const search = (req.query.q || "").trim().slice(0, 100);
+    const mineOnly = req.query.assigne === "moi";
+
     try {
-        const result = await query(`
+        const conditions = [];
+        const params = [];
+
+        const statuses = TICKET_VIEWS[viewKey].statuses;
+        if (statuses) {
+            params.push(statuses);
+            conditions.push(`t.status = ANY($${params.length})`);
+        }
+        // Un identifiant saisi tel quel (« 42 » ou « #42 ») cible aussi le
+        // ticket correspondant, en plus de la recherche texte.
+        const idSearch = /^#?\d+$/.test(search) ? parseInt(search.replace("#", ""), 10) : null;
+        if (search) {
+            params.push(`%${search}%`);
+            const p = `$${params.length}`;
+            let clause = `t.subject ILIKE ${p} OR u.name ILIKE ${p} OR u.email ILIKE ${p}`;
+            if (idSearch) {
+                params.push(idSearch);
+                clause += ` OR t.id = $${params.length}`;
+            }
+            // Parenthésé : ce bloc est un OR au sein d'une liste de AND.
+            conditions.push(`(${clause})`);
+        }
+        if (mineOnly) {
+            params.push(req.session.userId);
+            conditions.push(`t.assigned_to_user_id = $${params.length}`);
+        }
+
+        const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+
+        // `waiting_on_us` : le dernier message public vient-il du client ? C'est
+        // l'information qui manquait le plus dans la file — un ticket « en
+        // cours » dont l'équipe a déjà répondu n'appelle aucune action.
+        const listQuery = `
             SELECT t.*, u.name AS user_name, u.email AS user_email,
                    a.name AS assigned_to_name,
-                   (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id) AS message_count
+                   (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id) AS message_count,
+                   lm.message     AS last_message,
+                   lm.created_at  AS last_message_at,
+                   lm.author_name AS last_message_author,
+                   lm.author_role AS last_message_role,
+                   COALESCE(lm.author_role NOT IN ('admin', 'staff'), false) AS waiting_on_us
             FROM tickets t
             JOIN users u ON u.id = t.user_id
             LEFT JOIN users a ON a.id = t.assigned_to_user_id
-            ORDER BY CASE t.status
-                         WHEN 'open' THEN 0
-                         WHEN 'in_progress' THEN 1
-                         WHEN 'resolved' THEN 2
-                         ELSE 3
-                     END,
-                     t.updated_at DESC
-        `);
+            LEFT JOIN LATERAL (
+                SELECT m.message, m.created_at, au.name AS author_name, au.role AS author_role
+                FROM ticket_messages m
+                JOIN users au ON au.id = m.user_id
+                WHERE m.ticket_id = t.id AND m.is_internal = false
+                ORDER BY m.created_at DESC
+                LIMIT 1
+            ) lm ON true
+            ${where}
+            ORDER BY ${TICKET_SORTS[sortKey].sql}
+        `;
+
+        // Les compteurs des onglets ignorent l'onglet courant mais respectent
+        // la recherche : sinon on afficherait « Fermés (128) » alors qu'aucun
+        // ne correspond au terme cherché.
+        const countConditions = [];
+        const countParams = [];
+        if (search) {
+            countParams.push(`%${search}%`);
+            const p = `$${countParams.length}`;
+            let clause = `(t.subject ILIKE ${p} OR u.name ILIKE ${p} OR u.email ILIKE ${p}`;
+            if (idSearch) {
+                countParams.push(idSearch);
+                clause += ` OR t.id = $${countParams.length}`;
+            }
+            countConditions.push(`${clause})`);
+        }
+        if (mineOnly) {
+            countParams.push(req.session.userId);
+            countConditions.push(`t.assigned_to_user_id = $${countParams.length}`);
+        }
+        const countWhere = countConditions.length ? `WHERE ${countConditions.join(" AND ")}` : "";
+
+        const [listResult, countResult] = await Promise.all([
+            query(listQuery, params),
+            query(
+                `SELECT t.status, COUNT(*)::int AS n
+                 FROM tickets t JOIN users u ON u.id = t.user_id
+                 ${countWhere}
+                 GROUP BY t.status`,
+                countParams
+            ),
+        ]);
+
+        const byStatus = {};
+        let total = 0;
+        countResult.rows.forEach((row) => {
+            byStatus[row.status] = row.n;
+            total += row.n;
+        });
+        const counts = {
+            "a-traiter": (byStatus.open || 0) + (byStatus.in_progress || 0),
+            resolus: byStatus.resolved || 0,
+            fermes: byStatus.closed || 0,
+            tous: total,
+        };
+
         res.render("admin/tickets", {
             title: "Tickets - Admin",
             active: "tickets",
-            tickets: result.rows,
+            tickets: listResult.rows,
+            views: TICKET_VIEWS,
+            sorts: TICKET_SORTS,
+            viewKey,
+            sortKey,
+            search,
+            mineOnly,
+            counts,
             flash: res.locals.flash,
         });
         delete req.session.flash;
@@ -181,7 +307,7 @@ async function loadAdminTicket(req, res) {
         return null;
     }
 
-    const [messagesResult, staffResult] = await Promise.all([
+    const [messagesResult, staffResult, meResult] = await Promise.all([
         query(
             `SELECT m.*, u.name AS user_name, u.role AS user_role
              FROM ticket_messages m
@@ -191,12 +317,15 @@ async function loadAdminTicket(req, res) {
             [req.params.id]
         ),
         query("SELECT id, name, role FROM users WHERE role IN ('admin', 'staff') AND active = true ORDER BY name"),
+        // Sa propre signature, pour l'aperçu sous le formulaire de réponse.
+        query("SELECT support_signature FROM users WHERE id = $1", [req.session.userId]),
     ]);
 
     return {
         ticket: ticketResult.rows[0],
         messages: messagesResult.rows,
         staffUsers: staffResult.rows,
+        mySignature: (meResult.rows[0] && meResult.rows[0].support_signature) || "",
     };
 }
 
@@ -243,15 +372,34 @@ router.post(
 
         const isInternal = !!req.body.is_internal;
         try {
-            const ticketResult = await query("SELECT id, status FROM tickets WHERE id = $1", [req.params.id]);
+            // subject et priority servent à la notification Discord plus bas :
+            // sans eux, chaque alerte affichait « Ticket » / « normal ».
+            const ticketResult = await query(
+                "SELECT id, status, subject, priority FROM tickets WHERE id = $1",
+                [req.params.id]
+            );
             if (ticketResult.rows.length === 0) {
                 req.session.flash = { type: "error", message: "Ticket introuvable." };
                 return res.redirect("/admin/tickets");
             }
 
+            // Signature : recopiée dans le message au moment de l'envoi, jamais
+            // jointe à l'affichage. Un membre qui change sa signature ne doit
+            // pas réécrire ce que le client a déjà reçu. Elle est relue en base
+            // à partir de la session — le formulaire n'en transmet que la case
+            // à cocher, pas le texte, qui serait sous le contrôle du client.
+            // Une note interne ne porte pas de signature : elle ne quitte pas
+            // l'espace admin.
+            let signature = null;
+            if (!isInternal && req.body.append_signature) {
+                const meResult = await query("SELECT support_signature FROM users WHERE id = $1", [req.session.userId]);
+                const raw = meResult.rows[0] && meResult.rows[0].support_signature;
+                signature = raw && raw.trim() ? raw.trim() : null;
+            }
+
             await query(
-                "INSERT INTO ticket_messages (ticket_id, user_id, message, is_internal) VALUES ($1, $2, $3, $4)",
-                [req.params.id, req.session.userId, req.body.message.trim(), isInternal]
+                "INSERT INTO ticket_messages (ticket_id, user_id, message, is_internal, signature) VALUES ($1, $2, $3, $4, $5)",
+                [req.params.id, req.session.userId, req.body.message.trim(), isInternal, signature]
             );
 
             // Une réponse publique du staff passe le ticket en cours de traitement

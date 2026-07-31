@@ -133,6 +133,34 @@
                         </button>
                     </form>
                 </div>
+
+                <%#
+                    Signature support : réservée à l'équipe. La route
+                    POST /profile/signature refuse de toute façon les comptes
+                    client, cette condition n'est qu'un filtre d'affichage.
+                %>
+                <% if (account.role === 'admin' || account.role === 'staff') { %>
+                    <div id="signature" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+                        <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Signature support</h2>
+                        <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                            Ajoutée sous tes réponses aux tickets, séparée du corps du message. Elle est figée à l'envoi&nbsp;:
+                            la modifier ici ne change pas les messages déjà envoyés. Les notes internes n'en portent jamais.
+                        </p>
+                        <form action="/profile/signature" method="POST" class="flex flex-col gap-6">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <div>
+                                <label for="support_signature" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ta signature</label>
+                                <textarea id="support_signature" name="support_signature" rows="5" maxlength="1000"
+                                          placeholder="Marc — Équipe support PinCloud&#10;support@pincloud.ch"
+                                          class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= account.support_signature || '' %></textarea>
+                                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2">1000 caractères maximum. Laisse vide pour ne rien signer.</p>
+                            </div>
+                            <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                                Enregistrer la signature
+                            </button>
+                        </form>
+                    </div>
+                <% } %>
             </div>
         </div>
     </main>

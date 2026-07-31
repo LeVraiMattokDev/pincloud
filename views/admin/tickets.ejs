@@ -2,59 +2,144 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
     <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Tickets</h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Demandes de support des clients.</p>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">File de support. Les tickets fermés sont rangés dans leur propre onglet.</p>
 </header>
 
 <%- include('../partials/flash') %>
 
 <%
-    const statusLabels = { open: 'Ouvert', in_progress: 'En cours', resolved: 'Résolu', closed: 'Fermé' };
-    const statusClasses = {
-        open: 'bg-error-container text-on-error-container',
-        in_progress: 'bg-primary-fixed text-on-primary-fixed',
-        resolved: 'bg-secondary-container text-on-secondary-container',
-        closed: 'bg-surface-variant text-on-surface',
-    };
-    const priorityLabels = { low: 'Basse', normal: 'Normale', high: 'Haute', urgent: 'Urgente' };
+    // Toutes les navigations de cette page sont de simples liens : les filtres
+    // vivent dans l'URL, restent partageables entre membres de l'équipe et
+    // fonctionnent sans JavaScript.
+    function buildUrl(overrides) {
+        const params = new URLSearchParams();
+        const merged = Object.assign({ vue: viewKey, tri: sortKey, q: search, assigne: mineOnly ? 'moi' : '' }, overrides);
+        Object.keys(merged).forEach(key => {
+            if (merged[key]) params.set(key, merged[key]);
+        });
+        const qs = params.toString();
+        return qs ? `/admin/tickets?${qs}` : '/admin/tickets';
+    }
 %>
+
+<nav aria-label="Filtres de statut" class="flex flex-wrap gap-2 mb-4">
+    <% Object.keys(views).forEach(key => { %>
+        <a href="<%= buildUrl({ vue: key }) %>"
+           <%= viewKey === key ? 'aria-current="page"' : '' %>
+           class="inline-flex items-center gap-2 px-4 py-2 font-label-sm text-label-sm uppercase border-border-width-thick border-on-surface transition-all <%= viewKey === key ? 'bg-on-surface text-surface neo-shadow' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
+            <%= views[key].label %>
+            <span class="px-1.5 py-0.5 text-[11px] leading-none <%= viewKey === key ? 'bg-surface text-on-surface' : 'bg-surface-variant text-on-surface' %>"><%= counts[key] %></span>
+        </a>
+    <% }) %>
+</nav>
+
+<div class="mb-gutter flex flex-col md:flex-row md:items-end gap-4">
+    <form action="/admin/tickets" method="GET" class="flex flex-wrap items-end gap-3 grow">
+        <input type="hidden" name="vue" value="<%= viewKey %>">
+        <input type="hidden" name="tri" value="<%= sortKey %>">
+        <% if (mineOnly) { %><input type="hidden" name="assigne" value="moi"><% } %>
+        <div class="grow min-w-[200px]">
+            <label for="q" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Rechercher</label>
+            <input type="search" id="q" name="q" value="<%= search %>" placeholder="Sujet, client, e-mail ou #id"
+                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+        </div>
+        <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-5 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">Filtrer</button>
+        <% if (search) { %>
+            <a href="<%= buildUrl({ q: '' }) %>" class="font-label-sm text-label-sm uppercase px-5 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">Effacer</a>
+        <% } %>
+    </form>
+
+    <div class="flex flex-wrap items-end gap-3">
+        <div>
+            <span class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Trier par</span>
+            <div class="flex flex-wrap gap-2">
+                <% Object.keys(sorts).forEach(key => { %>
+                    <a href="<%= buildUrl({ tri: key }) %>"
+                       class="px-3 py-2 font-label-sm text-label-sm uppercase border-border-width-thin border-on-surface transition-all <%= sortKey === key ? 'bg-secondary-container text-on-secondary-container neo-shadow-sm' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
+                        <%= sorts[key].label %>
+                    </a>
+                <% }) %>
+            </div>
+        </div>
+        <a href="<%= buildUrl({ assigne: mineOnly ? '' : 'moi' }) %>"
+           class="px-4 py-3 font-label-sm text-label-sm uppercase border-border-width-thin border-on-surface transition-all <%= mineOnly ? 'bg-primary text-on-primary neo-shadow-sm' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
+            <%= mineOnly ? '✓ ' : '' %>Mes tickets
+        </a>
+    </div>
+</div>
 
 <% if (tickets.length === 0) { %>
     <div class="bg-surface-container-lowest border-border-width-thick border-on-surface neo-shadow p-8 text-center">
         <h3 class="font-headline-md text-headline-md uppercase mb-4">Aucun ticket</h3>
-        <p class="font-body-md text-body-md text-on-surface-variant">Aucune demande de support pour le moment.</p>
+        <p class="font-body-md text-body-md text-on-surface-variant">
+            <% if (search || mineOnly) { %>
+                Aucun ticket ne correspond à ce filtre.
+                <a href="/admin/tickets" class="text-primary underline">Réinitialiser</a>
+            <% } else if (viewKey === 'a-traiter') { %>
+                La file est vide. Rien n'attend l'équipe.
+            <% } else { %>
+                Aucun ticket dans cette catégorie.
+            <% } %>
+        </p>
     </div>
 <% } else { %>
     <div class="bg-surface-container-lowest border-border-width-thick border-on-surface overflow-x-auto neo-shadow">
-        <table class="w-full text-left whitespace-nowrap">
+        <table class="w-full text-left">
+            <caption class="sr-only"><%= views[viewKey].label %> — <%= tickets.length %> ticket(s)</caption>
             <thead>
                 <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">#</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Client</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Sujet</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Priorité</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Assigné à</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Mis à jour</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Action</th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Ticket</th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Client</th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Priorité</th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden lg:table-cell">Assigné à</th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Activité</th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Action</th>
                 </tr>
             </thead>
             <tbody class="font-body-md text-body-md">
                 <% tickets.forEach(ticket => { %>
-                    <tr class="border-b-border-width-thin border-on-surface hover:bg-primary hover:text-on-primary transition-colors group">
-                        <td class="p-4 font-bold">#<%= ticket.id %></td>
-                        <td class="p-4"><%= ticket.user_name %><br><span class="font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary"><%= ticket.user_email %></span></td>
-                        <td class="p-4"><%= ticket.subject %> <span class="font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary">(<%= ticket.message_count %> msg)</span></td>
-                        <td class="p-4 uppercase font-label-sm text-label-sm"><%= priorityLabels[ticket.priority] || ticket.priority %></td>
+                    <%
+                        // waiting_on_us : le dernier message public vient du
+                        // client. C'est le seul signal qui distingue un ticket
+                        // « en cours » déjà traité d'un ticket qui attend.
+                        const waiting = ticket.waiting_on_us && ticket.status !== 'closed';
+                    %>
+                    <tr class="border-b-border-width-thin border-on-surface hover:bg-surface-variant transition-colors align-top">
                         <td class="p-4">
-                            <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase <%= statusClasses[ticket.status] || '' %>">
-                                <%= statusLabels[ticket.status] || ticket.status %>
+                            <% if (waiting) { %>
+                                <span class="inline-block mb-1 px-2 py-0.5 border-border-width-thin border-on-surface bg-error-container text-on-error-container font-label-sm text-label-sm uppercase">Attend une réponse</span><br>
+                            <% } %>
+                            <a href="/admin/tickets/<%= ticket.id %>" class="font-bold hover:text-primary hover:underline">#<%= ticket.id %> — <%= ticket.subject %></a>
+                            <% if (ticket.last_message) { %>
+                                <div class="font-label-sm text-label-sm text-on-surface-variant mt-1 max-w-[340px]">
+                                    <%= ticketUi.isStaffRole(ticket.last_message_role) ? 'Nous' : 'Client' %> :
+                                    <%= ticketUi.excerpt(ticket.last_message, 80) %>
+                                </div>
+                            <% } %>
+                            <div class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= ticket.message_count %> message(s)</div>
+                        </td>
+                        <td class="p-4 whitespace-nowrap">
+                            <%= ticket.user_name %><br>
+                            <span class="font-label-sm text-label-sm text-on-surface-variant"><%= ticket.user_email %></span>
+                        </td>
+                        <td class="p-4">
+                            <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase whitespace-nowrap <%= ticketUi.priorityClass(ticket.priority) %>">
+                                <%= ticketUi.priorityLabel(ticket.priority) %>
                             </span>
                         </td>
-                        <td class="p-4 hidden md:table-cell"><%= ticket.assigned_to_name || '—' %></td>
-                        <td class="p-4 hidden md:table-cell"><%= new Date(ticket.updated_at).toLocaleDateString('fr-CH') %></td>
+                        <td class="p-4">
+                            <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase whitespace-nowrap <%= ticketUi.statusClass(ticket.status) %>">
+                                <%= ticketUi.statusLabel(ticket.status) %>
+                            </span>
+                        </td>
+                        <td class="p-4 hidden lg:table-cell whitespace-nowrap"><%= ticket.assigned_to_name || '—' %></td>
+                        <td class="p-4 hidden md:table-cell whitespace-nowrap">
+                            <time datetime="<%= ticketUi.isoDate(ticket.updated_at) %>" title="<%= ticketUi.fullDate(ticket.updated_at) %>"><%= ticketUi.relativeTime(ticket.updated_at) %></time>
+                        </td>
                         <td class="p-4 text-right">
-                            <a href="/admin/tickets/<%= ticket.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
-                                Voir
+                            <a href="/admin/tickets/<%= ticket.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-primary hover:text-on-primary transition-all font-label-sm text-label-sm uppercase whitespace-nowrap">
+                                Ouvrir
                             </a>
                         </td>
                     </tr>

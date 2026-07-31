@@ -7,71 +7,104 @@
 
     <%- include('partials/nav', { active: 'support' }) %>
 
-    <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
-        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <main id="contenu" tabindex="-1" class="max-w-[1100px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <div>
                 <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Support</h1>
                 <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Tes demandes d'assistance auprès de l'équipe PinCloud.</p>
             </div>
-            <a href="/support/new" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Nouveau ticket</a>
+            <a href="/support/new" class="shrink-0 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Nouveau ticket</a>
         </header>
 
         <%- include('partials/flash') %>
 
         <%
-            const statusLabels = { open: 'Ouvert', in_progress: 'En cours', resolved: 'Résolu', closed: 'Fermé' };
-            const statusClasses = {
-                open: 'bg-error-container text-on-error-container',
-                in_progress: 'bg-primary-fixed text-on-primary-fixed',
-                resolved: 'bg-secondary-container text-on-secondary-container',
-                closed: 'bg-surface-variant text-on-surface',
-            };
-            const priorityLabels = { low: 'Basse', normal: 'Normale', high: 'Haute', urgent: 'Urgente' };
+            // Les deux catégories sont de vrais liens : la navigation fonctionne
+            // sans JavaScript et l'URL est partageable.
+            const tabs = [
+                { key: 'actifs', href: '/support', label: 'En cours', count: counts.actifs },
+                { key: 'archives', href: '/support?vue=archives', label: 'Archivés', count: counts.archives },
+            ];
         %>
+
+        <% if (totalCount > 0) { %>
+            <nav aria-label="Catégories de tickets" class="flex flex-wrap gap-2 mb-6">
+                <% tabs.forEach(tab => { %>
+                    <a href="<%= tab.href %>"
+                       <%= view === tab.key ? 'aria-current="page"' : '' %>
+                       class="inline-flex items-center gap-2 px-4 py-2 font-label-sm text-label-sm uppercase brutal-border transition-all <%= view === tab.key ? 'bg-on-surface text-surface brutal-shadow' : 'bg-surface text-on-surface-variant hover:bg-surface-variant' %>">
+                        <%= tab.label %>
+                        <span class="px-1.5 py-0.5 text-[11px] leading-none <%= view === tab.key ? 'bg-surface text-on-surface' : 'bg-surface-variant text-on-surface' %>"><%= tab.count %></span>
+                    </a>
+                <% }) %>
+            </nav>
+        <% } %>
 
         <% if (tickets.length === 0) { %>
             <div class="bg-surface brutal-border brutal-shadow p-8 text-center">
-                <h2 class="font-headline-md text-headline-md uppercase mb-4">Aucun ticket</h2>
-                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Tu n'as pas encore de demande de support.</p>
-                <a href="/support/new" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Créer un ticket</a>
+                <% if (totalCount === 0) { %>
+                    <h2 class="font-headline-md text-headline-md uppercase mb-4">Aucun ticket</h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Tu n'as pas encore de demande de support. Une question sur ton serveur, ta facturation ou une panne&nbsp;? On répond vite.</p>
+                    <a href="/support/new" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Créer un ticket</a>
+                <% } else if (view === 'archives') { %>
+                    <h2 class="font-headline-md text-headline-md uppercase mb-4">Aucun ticket archivé</h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant">Les tickets fermés par l'équipe apparaîtront ici.</p>
+                <% } else { %>
+                    <h2 class="font-headline-md text-headline-md uppercase mb-4">Aucun ticket en cours</h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Tout est réglé. Tes anciens échanges restent consultables dans les archives.</p>
+                    <a href="/support?vue=archives" class="inline-block bg-surface-container-lowest text-on-surface font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Voir les archives</a>
+                <% } %>
             </div>
         <% } else { %>
-            <div class="bg-surface brutal-border brutal-shadow overflow-x-auto">
-                <table class="w-full text-left whitespace-nowrap">
-                    <thead>
-                        <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">#</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Sujet</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Priorité</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Messages</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Mis à jour</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody class="font-body-md text-body-md">
-                        <% tickets.forEach(ticket => { %>
-                            <tr class="border-b-border-width-thin border-on-surface hover:bg-surface-variant transition-colors">
-                                <td class="p-4 font-bold">#<%= ticket.id %></td>
-                                <td class="p-4"><%= ticket.subject %></td>
-                                <td class="p-4 uppercase font-label-sm text-label-sm"><%= priorityLabels[ticket.priority] || ticket.priority %></td>
-                                <td class="p-4">
-                                    <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase <%= statusClasses[ticket.status] || '' %>">
-                                        <%= statusLabels[ticket.status] || ticket.status %>
-                                    </span>
-                                </td>
-                                <td class="p-4 hidden md:table-cell"><%= ticket.message_count %></td>
-                                <td class="p-4 hidden md:table-cell"><%= new Date(ticket.updated_at).toLocaleDateString('fr-CH') %></td>
-                                <td class="p-4 text-right">
-                                    <a href="/support/<%= ticket.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface font-label-sm text-label-sm uppercase">
-                                        Voir
-                                    </a>
-                                </td>
-                            </tr>
-                        <% }) %>
-                    </tbody>
-                </table>
-            </div>
+            <ul class="flex flex-col gap-4">
+                <% tickets.forEach(ticket => { %>
+                    <%
+                        // Le dernier message vient-il de l'équipe ? C'est ce que
+                        // le client cherche du regard : « on m'a répondu ? ».
+                        const answered = ticketUi.isStaffRole(ticket.last_message_role);
+                    %>
+                    <li>
+                        <a href="/support/<%= ticket.id %>"
+                           class="group block bg-surface brutal-border brutal-shadow brutal-button-hover transition-all p-5 focus:outline-none focus-visible:bg-surface-variant">
+                            <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                                        <span class="font-label-sm text-label-sm text-on-surface-variant">#<%= ticket.id %></span>
+                                        <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.statusClass(ticket.status) %>">
+                                            <%= ticketUi.statusLabel(ticket.status) %>
+                                        </span>
+                                        <% if (ticket.priority === 'high' || ticket.priority === 'urgent') { %>
+                                            <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.priorityClass(ticket.priority) %>">
+                                                Priorité <%= ticketUi.priorityLabel(ticket.priority) %>
+                                            </span>
+                                        <% } %>
+                                        <% if (answered && ticket.status !== 'closed') { %>
+                                            <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase bg-primary text-on-primary">Réponse de l'équipe</span>
+                                        <% } %>
+                                    </div>
+                                    <h2 class="font-headline-md text-headline-md uppercase break-words group-hover:underline"><%= ticket.subject %></h2>
+                                </div>
+                                <span class="shrink-0 font-label-sm text-label-sm text-on-surface-variant">
+                                    <time datetime="<%= ticketUi.isoDate(ticket.updated_at) %>" title="<%= ticketUi.fullDate(ticket.updated_at) %>"><%= ticketUi.relativeTime(ticket.updated_at) %></time>
+                                </span>
+                            </div>
+
+                            <% if (ticket.last_message) { %>
+                                <p class="font-body-md text-body-md text-on-surface-variant border-l-4 border-outline-variant pl-3">
+                                    <strong class="text-on-surface"><%= answered ? 'Support' : 'Toi' %> :</strong>
+                                    <%= ticketUi.excerpt(ticket.last_message, 140) %>
+                                </p>
+                            <% } %>
+
+                            <div class="mt-3 pt-3 border-t-2 border-dashed border-outline-variant flex flex-wrap items-center gap-x-4 gap-y-1 font-label-sm text-label-sm text-on-surface-variant">
+                                <span><%= ticket.message_count %> message<%= Number(ticket.message_count) > 1 ? 's' : '' %></span>
+                                <span>Ouvert <%= ticketUi.relativeTime(ticket.created_at) %></span>
+                                <span class="ml-auto text-on-surface uppercase">Ouvrir →</span>
+                            </div>
+                        </a>
+                    </li>
+                <% }) %>
+            </ul>
         <% } %>
     </main>
 

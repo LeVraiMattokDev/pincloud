@@ -273,7 +273,8 @@ router.get("/dashboard", async (req, res, next) => {
 router.get("/profile", async (req, res, next) => {
     try {
         const result = await query(
-            `SELECT id, email, name, role, active, phone, address, city, postal_code, country, company, vat_number, created_at
+            `SELECT id, email, name, role, active, phone, address, city, postal_code, country, company, vat_number,
+                    support_signature, created_at
              FROM users WHERE id = $1`,
             [req.session.userId]
         );
@@ -323,6 +324,50 @@ router.post(
             if (wantsJson) return res.json({ ok: true, message: "Profil mis à jour." });
             req.session.profileSuccess = "Profil mis à jour.";
             res.redirect("/profile");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /profile/signature
+//
+// Signature apposée aux réponses de support. Réservée à l'équipe : la clause
+// `role IN ('admin', 'staff')` de l'UPDATE fait porter la règle par la base,
+// et pas seulement par la garde en amont — un client qui poste directement sur
+// cette route ne modifie aucune ligne.
+const MAX_SIGNATURE_LENGTH = 1000;
+
+router.post(
+    "/profile/signature",
+    [
+        body("support_signature")
+            .isLength({ max: MAX_SIGNATURE_LENGTH })
+            .withMessage(`La signature ne peut pas dépasser ${MAX_SIGNATURE_LENGTH} caractères.`),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.profileError = errors.array()[0].msg;
+            return res.redirect("/profile#signature");
+        }
+
+        if (req.session.userRole !== "admin" && req.session.userRole !== "staff") {
+            req.session.profileError = "Seule l'équipe support dispose d'une signature.";
+            return res.redirect("/profile");
+        }
+
+        // Une signature vide vaut « pas de signature » : on stocke NULL plutôt
+        // qu'une chaîne vide, pour que la case à cocher de réponse sache qu'il
+        // n'y a rien à apposer.
+        const raw = (req.body.support_signature || "").trim();
+        try {
+            await query(
+                "UPDATE users SET support_signature = $1 WHERE id = $2 AND role IN ('admin', 'staff')",
+                [raw || null, req.session.userId]
+            );
+            req.session.profileSuccess = raw ? "Signature enregistrée." : "Signature supprimée.";
+            res.redirect("/profile#signature");
         } catch (err) {
             next(err);
         }

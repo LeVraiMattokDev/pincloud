@@ -1,22 +1,24 @@
 <% layout('admin/layout') %>
 
-<%
-    const statusLabels = { open: 'Ouvert', in_progress: 'En cours', resolved: 'Résolu', closed: 'Fermé' };
-    const statusClasses = {
-        open: 'bg-error-container text-on-error-container',
-        in_progress: 'bg-primary-fixed text-on-primary-fixed',
-        resolved: 'bg-secondary-container text-on-secondary-container',
-        closed: 'bg-surface-variant text-on-surface',
-    };
-    const priorityLabels = { low: 'Basse', normal: 'Normale', high: 'Haute', urgent: 'Urgente' };
-%>
+<a href="/admin/tickets<%= ticket.status === 'closed' ? '?vue=fermes' : '' %>" class="inline-block mb-4 font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour aux tickets</a>
 
-<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-    <div>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Ticket #<%= ticket.id %></h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= ticket.subject %> — <%= ticket.user_name %> (<%= ticket.user_email %>)</p>
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
+    <div class="flex flex-wrap items-center gap-2 mb-2">
+        <span class="font-label-sm text-label-sm text-on-surface-variant">Ticket #<%= ticket.id %></span>
+        <span class="inline-block border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.statusClass(ticket.status) %>">
+            <%= ticketUi.statusLabel(ticket.status) %>
+        </span>
+        <span class="inline-block border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.priorityClass(ticket.priority) %>">
+            Priorité <%= ticketUi.priorityLabel(ticket.priority) %>
+        </span>
     </div>
-    <a href="/admin/tickets" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour aux tickets</a>
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase break-words"><%= ticket.subject %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">
+        <%= ticket.user_name %> — <a href="mailto:<%= ticket.user_email %>" class="underline hover:text-primary"><%= ticket.user_email %></a>
+    </p>
+    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">
+        Ouvert le <%= ticketUi.fullDate(ticket.created_at) %> · dernière activité <%= ticketUi.relativeTime(ticket.updated_at) %>
+    </p>
 </header>
 
 <%- include('../partials/flash') %>
@@ -24,30 +26,34 @@
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter mb-gutter">
     <div class="border-border-width-thick border-on-surface bg-surface p-5 neo-shadow">
         <h3 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-3">Statut</h3>
-        <span class="inline-block border-border-width-thin border-on-surface px-3 py-1 font-label-sm text-label-sm uppercase mb-4 <%= statusClasses[ticket.status] || '' %>">
-            <%= statusLabels[ticket.status] || ticket.status %>
-        </span>
         <form action="/admin/tickets/<%= ticket.id %>/status" method="POST" class="flex flex-col gap-3">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <select name="status" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                <% Object.keys(statusLabels).forEach(status => { %>
-                    <option value="<%= status %>" <%= ticket.status === status ? 'selected' : '' %>><%= statusLabels[status] %></option>
+            <label for="status" class="sr-only">Nouveau statut</label>
+            <select id="status" name="status" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                <% Object.keys(ticketUi.STATUS_LABELS).forEach(status => { %>
+                    <option value="<%= status %>" <%= ticket.status === status ? 'selected' : '' %>><%= ticketUi.STATUS_LABELS[status] %></option>
                 <% }) %>
             </select>
             <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">Changer le statut</button>
         </form>
+        <% if (ticket.status === 'closed') { %>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-3">Ticket archivé : le client ne peut plus y répondre.</p>
+        <% } %>
     </div>
+
     <div class="border-border-width-thick border-on-surface bg-surface p-5 neo-shadow">
         <h3 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-3">Priorité</h3>
-        <p class="font-headline-md text-headline-md uppercase"><%= priorityLabels[ticket.priority] || ticket.priority %></p>
-        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2">Créé le <%= new Date(ticket.created_at).toLocaleString('fr-CH') %></p>
+        <p class="font-headline-md text-headline-md uppercase"><%= ticketUi.priorityLabel(ticket.priority) %></p>
+        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2">Définie par le client à l'ouverture.</p>
     </div>
+
     <div class="border-border-width-thick border-on-surface bg-surface p-5 neo-shadow">
         <h3 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-3">Assignation</h3>
         <p class="font-body-md text-body-md mb-4">Assigné à : <strong><%= ticket.assigned_to_name || 'Personne' %></strong></p>
         <form action="/admin/tickets/<%= ticket.id %>/assign" method="POST" class="flex flex-col gap-3">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <select name="assigned_to_user_id" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+            <label for="assigned_to_user_id" class="sr-only">Membre de l'équipe</label>
+            <select id="assigned_to_user_id" name="assigned_to_user_id" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                 <option value="">— Non assigné —</option>
                 <% staffUsers.forEach(member => { %>
                     <option value="<%= member.id %>" <%= ticket.assigned_to_user_id === member.id ? 'selected' : '' %>>
@@ -61,35 +67,82 @@
 </div>
 
 <div class="border-border-width-thick border-on-surface bg-surface p-6 neo-shadow-lg mb-gutter">
-    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Conversation</h3>
-    <div class="flex flex-col gap-4">
-        <% messages.forEach(message => { %>
-            <% const isStaff = message.user_role === 'admin' || message.user_role === 'staff'; %>
-            <div class="border-border-width-thin border-on-surface neo-shadow p-5 <%= message.is_internal ? 'bg-error-container text-on-error-container border-dashed' : isStaff ? 'bg-primary-fixed' : 'bg-surface-container-lowest' %>">
-                <div class="flex justify-between items-center mb-3 border-b-2 border-dashed border-outline-variant pb-2">
-                    <span class="font-label-sm text-label-sm uppercase font-bold">
-                        <%= message.user_name %>
-                        <% if (isStaff) { %>(<%= message.user_role === 'admin' ? 'Admin' : 'Staff' %>)<% } %>
-                        <% if (message.is_internal) { %>— Note interne<% } %>
-                    </span>
-                    <span class="font-label-sm text-label-sm text-on-surface-variant"><%= new Date(message.created_at).toLocaleString('fr-CH') %></span>
+    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">
+        Conversation
+        <span class="font-label-sm text-label-sm text-on-surface-variant normal-case"><%= messages.length %> message(s), notes internes comprises</span>
+    </h3>
+    <ol class="flex flex-col gap-5">
+        <% messages.forEach((message, index) => { %>
+            <%
+                const isStaff = ticketUi.isStaffRole(message.user_role);
+                const isFirst = index === 0;
+            %>
+            <li class="flex gap-3">
+                <div aria-hidden="true"
+                     class="shrink-0 w-10 h-10 border-border-width-thin border-on-surface flex items-center justify-center font-label-sm text-label-sm font-bold <%= message.is_internal ? 'bg-error-container text-on-error-container' : isStaff ? 'bg-primary text-on-primary' : 'bg-secondary-container text-on-secondary-container' %>">
+                    <%= ticketUi.initials(message.user_name) %>
                 </div>
-                <p class="font-body-md text-body-md whitespace-pre-wrap"><%= message.message %></p>
-            </div>
+
+                <div class="min-w-0 flex-1 border-border-width-thin border-on-surface neo-shadow p-5 <%= message.is_internal ? 'bg-error-container text-on-error-container border-dashed' : isStaff ? 'bg-primary-fixed' : 'bg-surface-container-lowest' %>">
+                    <div class="flex flex-wrap justify-between items-baseline gap-2 mb-3 border-b-2 border-dashed border-outline-variant pb-2">
+                        <span class="font-label-sm text-label-sm uppercase font-bold">
+                            <%= message.user_name %>
+                            <% if (isStaff) { %>(<%= message.user_role === 'admin' ? 'Admin' : 'Staff' %>)<% } else { %>(Client)<% } %>
+                            <% if (message.is_internal) { %> — Note interne, invisible pour le client<% } %>
+                            <% if (isFirst && !message.is_internal) { %><span class="font-normal text-on-surface-variant"> · demande initiale</span><% } %>
+                        </span>
+                        <time datetime="<%= ticketUi.isoDate(message.created_at) %>" title="<%= ticketUi.fullDate(message.created_at) %>"
+                              class="font-label-sm text-label-sm <%= message.is_internal ? 'text-on-error-container' : 'text-on-surface-variant' %>">
+                            <%= ticketUi.relativeTime(message.created_at) %>
+                        </time>
+                    </div>
+
+                    <p class="font-body-md text-body-md whitespace-pre-wrap break-words"><%= message.message %></p>
+
+                    <% if (message.signature) { %>
+                        <div class="mt-4 pt-3 border-t-2 border-dashed border-outline-variant font-body-md text-body-md text-on-surface-variant whitespace-pre-wrap break-words"><%= message.signature %></div>
+                    <% } %>
+                </div>
+            </li>
         <% }) %>
-    </div>
+    </ol>
 </div>
 
 <div class="border-border-width-thick border-on-surface bg-surface p-6 neo-shadow-lg">
     <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Répondre</h3>
     <form action="/admin/tickets/<%= ticket.id %>/messages" method="POST" class="flex flex-col gap-4">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <textarea name="message" required rows="5" placeholder="Ta réponse..."
+        <label for="message" class="sr-only">Message</label>
+        <textarea id="message" name="message" required rows="6" placeholder="Ta réponse..."
                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm"></textarea>
-        <label class="flex items-center gap-3 font-label-sm text-label-sm uppercase cursor-pointer">
-            <input type="checkbox" name="is_internal" value="1" class="w-5 h-5 accent-primary">
-            Note interne (invisible pour le client)
-        </label>
+
+        <div class="flex flex-col gap-3 border-t-2 border-dashed border-outline-variant pt-4">
+            <label class="flex items-center gap-3 font-label-sm text-label-sm uppercase cursor-pointer">
+                <input type="checkbox" name="is_internal" value="1" class="w-5 h-5 accent-primary">
+                Note interne (invisible pour le client)
+            </label>
+
+            <%#
+                La signature est ajoutée par le serveur, qui la relit en base à
+                partir de la session : le formulaire n'envoie que la case cochée.
+                Une note interne n'en reçoit jamais — elle ne quitte pas l'admin.
+            %>
+            <% if (mySignature) { %>
+                <label class="flex items-start gap-3 font-label-sm text-label-sm uppercase cursor-pointer">
+                    <input type="checkbox" name="append_signature" value="1" checked class="w-5 h-5 accent-primary mt-0.5">
+                    <span>
+                        Ajouter ma signature
+                        <span class="block normal-case font-body-md text-body-md text-on-surface-variant mt-2 p-3 bg-surface-container-lowest border-border-width-thin border-outline-variant whitespace-pre-wrap break-words"><%= mySignature %></span>
+                    </span>
+                </label>
+            <% } else { %>
+                <p class="font-label-sm text-label-sm text-on-surface-variant">
+                    Aucune signature définie.
+                    <a href="/profile#signature" class="text-primary underline">Configure-la dans ton profil</a> pour l'ajouter automatiquement à tes réponses.
+                </p>
+            <% } %>
+        </div>
+
         <button type="submit" class="self-end bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
             Envoyer
         </button>

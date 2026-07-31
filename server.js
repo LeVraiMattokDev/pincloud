@@ -183,6 +183,14 @@ app.engine("ejs", engine);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
+// Libellés, couleurs et formatage des tickets, partagés par les vues client et
+// admin. app.locals plutôt que res.locals : ce sont des constantes, pas des
+// données de requête.
+//
+// Nommé `ticketUi` et pas `tickets` : les vues reçoivent déjà une variable
+// `tickets` (la liste), et un local de rendu masque toujours celui de l'app.
+app.locals.ticketUi = require("./lib/tickets");
+
 // CSRF protection for all POST/PUT/DELETE
 app.use(csrfProtection);
 
