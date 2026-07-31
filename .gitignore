@@ -6,3 +6,6 @@ node_modules/
 .idea/
 data/
 logs/
+
+# Sauvegardes produites par scripts/backup-db.sh
+backups/

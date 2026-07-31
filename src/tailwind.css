@@ -1,0 +1,6 @@
+/* Source du CSS compilé. Ne pas éditer public/css/tailwind.css : il est
+   régénéré par `npm run build:css`. Les styles néobrutalistes maison restent
+   dans public/css/styles.css, chargé séparément. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

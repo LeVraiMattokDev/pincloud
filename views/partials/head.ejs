@@ -1,97 +1,14 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title><%= title %></title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<%#
+    CSS compilé (npm run build:css) plutôt que le CDN Tailwind. Le CDN
+    recompilait la feuille dans le navigateur à chaque chargement : un
+    avertissement en console, une dépendance à un tiers pour que la page
+    s'affiche, et un éclair de contenu non stylé le temps du calcul.
+    La configuration du thème vit désormais dans tailwind.config.js.
+%>
+<link rel="stylesheet" href="/css/tailwind.css"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="/css/styles.css"/>
-<script id="tailwind-config">
-    tailwind.config = {
-        darkMode: "class",
-        theme: {
-            extend: {
-                colors: {
-                    "background": "#f9f9f9",
-                    "on-surface": "#1b1b1b",
-                    "inverse-surface": "#303030",
-                    "secondary-fixed-dim": "#e9c400",
-                    "secondary": "#705d00",
-                    "surface-tint": "#124af0",
-                    "inverse-on-surface": "#f1f1f1",
-                    "on-tertiary-fixed-variant": "#812800",
-                    "primary": "#0040e0",
-                    "on-primary": "#ffffff",
-                    "on-tertiary": "#ffffff",
-                    "primary-container": "#2e5bff",
-                    "secondary-fixed": "#ffe170",
-                    "on-primary-fixed-variant": "#0035be",
-                    "surface-container-highest": "#e2e2e2",
-                    "tertiary-fixed-dim": "#ffb59b",
-                    "on-primary-fixed": "#001356",
-                    "outline": "#747688",
-                    "surface": "#f9f9f9",
-                    "surface-container-high": "#e8e8e8",
-                    "on-secondary-container": "#6f5c00",
-                    "on-error": "#ffffff",
-                    "surface-container-low": "#f3f3f3",
-                    "error-container": "#ffdad6",
-                    "surface-variant": "#e2e2e2",
-                    "surface-container-lowest": "#ffffff",
-                    "secondary-container": "#fdd400",
-                    "primary-fixed-dim": "#b8c3ff",
-                    "outline-variant": "#c4c5d9",
-                    "on-background": "#1b1b1b",
-                    "on-tertiary-container": "#ffece6",
-                    "on-secondary": "#ffffff",
-                    "inverse-primary": "#b8c3ff",
-                    "on-tertiary-fixed": "#380d00",
-                    "surface-container": "#eeeeee",
-                    "on-secondary-fixed-variant": "#544600",
-                    "error": "#ba1a1a",
-                    "on-error-container": "#93000a",
-                    "tertiary-container": "#c24100",
-                    "primary-fixed": "#dde1ff",
-                    "surface-bright": "#f9f9f9",
-                    "on-primary-container": "#efefff",
-                    "on-surface-variant": "#434656",
-                    "surface-dim": "#dadada",
-                    "on-secondary-fixed": "#221b00",
-                    "tertiary-fixed": "#ffdbcf",
-                    "tertiary": "#993100"
-                },
-                borderRadius: {
-                    "DEFAULT": "0.25rem",
-                    "lg": "0.5rem",
-                    "xl": "0.75rem",
-                    "full": "9999px"
-                },
-                spacing: {
-                    "gutter": "24px",
-                    "margin-mobile": "16px",
-                    "border-width-thick": "4px",
-                    "unit": "4px",
-                    "margin-desktop": "48px",
-                    "border-width-thin": "2px"
-                },
-                fontFamily: {
-                    "body-lg": ["Archivo Narrow", "sans-serif"],
-                    "body-md": ["Archivo Narrow", "sans-serif"],
-                    "headline-lg-mobile": ["Bricolage Grotesque", "sans-serif"],
-                    "headline-lg": ["Bricolage Grotesque", "sans-serif"],
-                    "headline-md": ["Bricolage Grotesque", "sans-serif"],
-                    "label-sm": ["Space Mono", "monospace"],
-                    "headline-xl": ["Bricolage Grotesque", "sans-serif"]
-                },
-                fontSize: {
-                    "body-lg": ["18px", { lineHeight: "1.6", fontWeight: "500" }],
-                    "body-md": ["16px", { lineHeight: "1.5", fontWeight: "400" }],
-                    "headline-lg-mobile": ["32px", { lineHeight: "1.2", fontWeight: "800" }],
-                    "headline-lg": ["40px", { lineHeight: "1.2", letterSpacing: "-0.01em", fontWeight: "800" }],
-                    "headline-md": ["24px", { lineHeight: "1.3", fontWeight: "700" }],
-                    "label-sm": ["13px", { lineHeight: "1", fontWeight: "700" }],
-                    "headline-xl": ["64px", { lineHeight: "1.1", letterSpacing: "-0.02em", fontWeight: "800" }]
-                }
-            }
-        }
-    };
-</script>

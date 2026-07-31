@@ -5,6 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "build:css": "tailwindcss -i src/tailwind.css -o public/css/tailwind.css --minify",
+    "watch:css": "tailwindcss -i src/tailwind.css -o public/css/tailwind.css --watch",
     "dev": "node --watch server.js",
     "dev:full": "node db/dev-server.mjs",
     "db:start": "node db/start-postgres.mjs",
@@ -51,6 +53,9 @@
     "node": ">=18.0.0"
   },
   "devDependencies": {
-    "embedded-postgres": "^18.4.0-beta.17"
+    "@tailwindcss/container-queries": "^0.1.1",
+    "@tailwindcss/forms": "^0.5.11",
+    "embedded-postgres": "^18.4.0-beta.17",
+    "tailwindcss": "^3.4.19"
   }
 }

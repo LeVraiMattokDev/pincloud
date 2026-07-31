@@ -68,18 +68,25 @@ if (trustProxy > 0) {
 }
 
 // Security headers
-// Note: 'unsafe-inline' dans scriptSrc reste nécessaire tant que la config
-// Tailwind est déclarée en ligne dans le <head>. En revanche scriptSrcAttr est
-// passé à 'none' : plus aucun attribut onclick/onsubmit inline dans les vues
-// (les confirmations passent par data-confirm et un gestionnaire délégué), donc
-// un XSS ne peut plus s'exécuter via un attribut d'événement injecté.
+//
+// cdn.tailwindcss.com a disparu de scriptSrc : le CSS est compilé à la
+// construction (npm run build:css), plus aucun script tiers n'est chargé.
+//
+// 'unsafe-inline' reste nécessaire dans scriptSrc pour trois vues qui portent
+// encore un bloc <script> en ligne (files, offer-form, option-form). Les
+// déplacer dans /public/js — ou leur poser un nonce — permettrait de le
+// retirer ; c'est la dernière marche.
+//
+// scriptSrcAttr est à 'none' : plus aucun attribut onclick/onsubmit inline
+// dans les vues (les confirmations passent par data-confirm et un gestionnaire
+// délégué), donc un XSS ne peut pas s'exécuter via un attribut injecté.
 app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
             fontSrc: ["'self'", "https://fonts.gstatic.com"],
-            scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.tailwindcss.com"],
+            scriptSrc: ["'self'", "'unsafe-inline'"],
             scriptSrcAttr: ["'none'"],
             imgSrc: ["'self'", "data:", "https:"],
             // La console temps réel ouvre une WebSocket directement vers le

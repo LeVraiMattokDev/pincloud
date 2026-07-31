@@ -60,6 +60,21 @@ jobs:
       - name: Vérifier que tous les gabarits EJS compilent
         run: node scripts/check-views.js
 
+      # Le CSS compilé est versionné pour que le déploiement reste un simple
+      # `git pull && pm2 restart`. Il faut donc garantir qu'il est à jour :
+      # on le régénère et on refuse toute différence.
+      - name: Vérifier que le CSS compilé est à jour
+        run: |
+          cp public/css/tailwind.css /tmp/tailwind-committed.css
+          npm run build:css
+          if ! diff -q /tmp/tailwind-committed.css public/css/tailwind.css > /dev/null; then
+            echo "public/css/tailwind.css n'est pas à jour. Lance 'npm run build:css' et commite le résultat."
+            exit 1
+          fi
+
+      - name: Vérifier que le CSS couvre les classes utilisées
+        run: node scripts/check-css.js
+
       - name: Créer le schéma et les données de démonstration
         run: |
           npm run db:init
