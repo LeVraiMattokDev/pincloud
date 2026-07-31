@@ -4,7 +4,7 @@ const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireAdmin, requireStaffOrAdmin } = require("../middleware/auth");
 const { getContentBlocks } = require("../lib/content");
-const { getAllInvoices, getInvoiceById, getInvoiceByServerId, markInvoicePaid, cancelInvoice, createInvoice } = require("../lib/billing");
+const { getAllInvoices, getInvoiceById, getInvoiceByServerId, markInvoicePaid, cancelInvoice, createInvoice, fireAndForget } = require("../lib/billing");
 const { deployServer, buildDeploymentInvoice, extrasFromInvoice, withMonthlyTotals } = require("../lib/deploy");
 const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoicePreviewHtml } = require("../lib/pdf");
 const { getSettings, setSetting } = require("../lib/settings");
@@ -13,6 +13,7 @@ const ptero = require("../lib/pterodactyl");
 const stripeLib = require("../lib/stripe");
 const discord = require("../lib/discord");
 const mailer = require("../lib/mailer");
+const { notifyTicketReply } = require("./support");
 
 const { getCurrency } = require("../lib/currency");
 
@@ -262,6 +263,11 @@ router.post(
                 const ticket = { id: req.params.id, subject: ticketResult.rows[0].subject || "Ticket", priority: ticketResult.rows[0].priority || "normal", status: newStatus };
                 const user = { name: req.session.userName, email: req.session.userEmail };
                 discord.notifyTicketReplied(ticket, user, req.body.message.trim(), true).catch((e) => console.error("Discord notify error", e));
+                // Prévient le client par e-mail. C'est le seul endroit où
+                // l'équipe répond : les routes de routes/support.js filtrent le
+                // ticket sur user_id, l'auteur y est donc toujours le client.
+                // Détaché : un SMTP lent ne doit pas retarder la réponse admin.
+                fireAndForget(notifyTicketReply(req.params.id, req.session.userId), "notification « réponse au ticket »");
             }
 
             req.session.flash = { type: "success", message: isInternal ? "Note interne ajoutée." : "Réponse envoyée." };
@@ -2562,6 +2568,9 @@ router.post("/promo-codes/:id/delete", async (req, res, next) => {
 // ---------------------- SETTINGS ----------------------
 
 const SETTINGS_KEYS = [
+    // URL publique de l'application : source unique des liens envoyés par
+    // e-mail. Jamais déduite de l'en-tête Host d'une requête.
+    "APP_BASE_URL",
     "PTERODACTYL_URL",
     "PTERODACTYL_API_KEY",
     "PTERODACTYL_DEFAULT_NEST_ID",

@@ -4,9 +4,50 @@ const { body, param, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
 const discord = require("../lib/discord");
+const { getBaseUrl, sendMailSafe, fireAndForget } = require("../lib/billing");
 
 const router = express.Router();
 router.use("/support", requireAuth);
+
+// Notification « réponse du support ».
+//
+// Le client ne doit pas être notifié de ses propres messages : on ne notifie
+// que si l'auteur est un membre de l'équipe (users.role) ET qu'il n'est pas le
+// propriétaire du ticket. Le rôle est relu en base à partir de l'identifiant de
+// session — jamais pris dans le corps de la requête, qui est sous le contrôle
+// de l'appelant.
+const STAFF_ROLES = new Set(["admin", "staff"]);
+
+async function notifyTicketReply(ticketId, authorUserId) {
+    const authorResult = await query("SELECT id, role FROM users WHERE id = $1", [authorUserId]);
+    const author = authorResult.rows[0];
+    if (!author || !STAFF_ROLES.has(author.role)) return { sent: false, reason: "author_is_client" };
+
+    const ticketResult = await query(
+        `SELECT t.id, t.subject, t.user_id, u.name AS owner_name, u.email AS owner_email
+         FROM tickets t
+         JOIN users u ON u.id = t.user_id
+         WHERE t.id = $1`,
+        [ticketId]
+    );
+    const ticket = ticketResult.rows[0];
+    if (!ticket) return { sent: false, reason: "unknown_ticket" };
+    // Un membre de l'équipe qui écrit sur son propre ticket reste un client.
+    if (String(ticket.user_id) === String(author.id)) return { sent: false, reason: "author_is_owner" };
+
+    const baseUrl = await getBaseUrl();
+    return sendMailSafe(
+        "ticket.replied",
+        ticket.owner_email,
+        {
+            client_name: ticket.owner_name || "",
+            client_email: ticket.owner_email,
+            ticket_subject: ticket.subject || `Ticket #${ticket.id}`,
+            ticket_url: `${baseUrl}/support/${ticket.id}`,
+        },
+        ` (ticket #${ticket.id})`
+    );
+}
 
 // Anti-spam : chaque ticket/message déclenche une notification Discord,
 // on limite donc les écritures par compte.
@@ -173,7 +214,7 @@ router.post(
 
         try {
             const ticketResult = await query(
-                "SELECT id, status FROM tickets WHERE id = $1 AND user_id = $2",
+                "SELECT id, status, subject, priority FROM tickets WHERE id = $1 AND user_id = $2",
                 [req.params.id, req.session.userId]
             );
             if (ticketResult.rows.length === 0) {
@@ -199,6 +240,17 @@ router.post(
             const user = { name: req.session.userName, email: req.session.userEmail };
             discord.notifyTicketReplied(ticket, user, req.body.message.trim(), false).catch((e) => console.error("Discord notify error", e));
 
+            // Notification e-mail : notifyTicketReply détermine le rôle de
+            // l'auteur en base et ne notifie que le propriétaire d'un ticket
+            // auquel l'équipe a répondu. Ici l'auteur est par construction le
+            // propriétaire (le ticket est filtré sur user_id), donc rien ne
+            // part : un client n'est jamais notifié de son propre message.
+            // Détaché : un SMTP lent ne doit pas retarder la réponse HTTP.
+            fireAndForget(
+                notifyTicketReply(req.params.id, req.session.userId),
+                "notification « réponse au ticket »"
+            );
+
             req.session.flash = { type: "success", message: "Message envoyé." };
             res.redirect(`/support/${req.params.id}`);
         } catch (err) {
@@ -208,3 +260,6 @@ router.post(
 );
 
 module.exports = router;
+// Exposé pour la réponse de l'équipe, qui passe par POST /admin/tickets/:id/messages
+// (routes/admin.js) : une seule ligne y suffit pour brancher la notification.
+module.exports.notifyTicketReply = notifyTicketReply;

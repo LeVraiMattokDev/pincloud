@@ -1,8 +1,12 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
+const rateLimit = require("express-rate-limit");
 const { body, validationResult } = require("express-validator");
 const { query } = require("../config/database");
 const { requireGuest } = require("../middleware/auth");
+const { getSetting } = require("../lib/settings");
+const mailer = require("../lib/mailer");
+const verification = require("../lib/verification");
 
 const router = express.Router();
 
@@ -14,6 +18,10 @@ const DUMMY_PASSWORD_HASH = "$2a$12$8RyEsuC8nHwS5zkTOaSYQOmG91EUonoPaCUrkLJ6d1/o
 // bcrypt ne prend en compte que les 72 premiers octets : au-delà, deux mots de
 // passe différents partageant ce préfixe sont interchangeables.
 const MAX_PASSWORD_LENGTH = 72;
+
+const UNVERIFIED_LOGIN_MESSAGE =
+    "Ton adresse email n'est pas encore confirmée. Ouvre le lien reçu par email, " +
+    "ou demande l'envoi d'un nouveau lien de vérification.";
 
 // Régénère l'identifiant de session puis y réinstalle l'identité. Sans cette
 // étape, un identifiant de session posé à l'avance par un attaquant reste
@@ -28,6 +36,124 @@ function startSession(req, identity, callback) {
         req.session.save(callback);
     });
 }
+
+// ---------------------- URL PUBLIQUE ----------------------
+// Les liens envoyés par e-mail ne doivent JAMAIS être construits à partir de
+// req.get("host") : cet en-tête est fourni par le client. Un attaquant qui
+// déclenche un envoi avec un Host falsifié ferait parvenir à la victime un lien
+// de vérification pointant vers son propre site d'hameçonnage — le jeton lui
+// serait remis par la victime elle-même.
+//
+// Ordre de résolution : réglage en base (modifiable depuis l'admin), puis
+// variable d'environnement, puis repli local.
+function sanitizeBaseUrl(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return null;
+    let parsed;
+    try {
+        parsed = new URL(raw);
+    } catch (err) {
+        return null;
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname.replace(/\/+$/, "")}`;
+}
+
+async function getBaseUrl() {
+    let stored = null;
+    try {
+        stored = await getSetting("APP_BASE_URL", "");
+    } catch (err) {
+        console.error("[Auth] Lecture de APP_BASE_URL impossible :", err.message);
+    }
+
+    return (
+        sanitizeBaseUrl(stored) ||
+        sanitizeBaseUrl(process.env.APP_BASE_URL) ||
+        `http://localhost:${process.env.PORT || 3000}`
+    );
+}
+
+// ---------------------- LIMITATION DE DÉBIT ----------------------
+// Même esprit que les limiteurs de server.js : on ne compte que les requêtes
+// mutantes, sauf pour les routes GET qui consomment un jeton.
+const onlyMutations = (req) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
+
+// Renvoi d'un lien de vérification : chaque appel réussi expédie un e-mail vers
+// une adresse choisie par l'appelant. Limite volontairement très basse, c'est
+// un outil de harcèlement (mail bombing) et un oracle d'existence de compte.
+const resendLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 3,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: onlyMutations,
+    message: "Trop de demandes d'envoi. Réessaie dans quelques minutes.",
+});
+
+// Demande de réinitialisation : même surface d'abus.
+const forgotLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: onlyMutations,
+    message: "Trop de demandes de réinitialisation. Réessaie plus tard.",
+});
+
+// Consommation d'un jeton (vérification et réinitialisation) : un jeton de
+// 256 bits n'est pas devinable, la limite borne surtout le coût côté serveur.
+// Ici on compte AUSSI les GET, puisque /verifier/:token est mutant.
+const tokenLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: "Trop de tentatives. Réessaie plus tard.",
+});
+
+// ---------------------- MOT DE PASSE ----------------------
+// Règles communes à l'inscription et à la réinitialisation.
+function passwordProblem(password, confirmation, email) {
+    const value = String(password || "");
+    const address = String(email || "").toLowerCase();
+
+    if (value.length < 8) return "Le mot de passe doit faire au moins 8 caractères.";
+    if (value.length > MAX_PASSWORD_LENGTH) {
+        return `Le mot de passe ne doit pas dépasser ${MAX_PASSWORD_LENGTH} caractères.`;
+    }
+    if (address && (value.toLowerCase() === address || value.toLowerCase() === address.split("@")[0])) {
+        return "Le mot de passe ne peut pas être ton adresse email.";
+    }
+    if (value !== String(confirmation || "")) return "Les mots de passe ne correspondent pas.";
+    return null;
+}
+
+// ---------------------- ENVOIS ----------------------
+// Prépare et envoie le lien de vérification. Renvoie le résultat de mailer
+// ({ sent, reason }) : l'appelant décide quoi faire d'un échec.
+async function sendVerificationEmail(user) {
+    await mailer.ensureConfig();
+    if (!mailer.isEnabled()) {
+        return { sent: false, reason: "disabled" };
+    }
+
+    const token = await verification.createVerificationToken(user.id);
+    const baseUrl = await getBaseUrl();
+
+    try {
+        return await mailer.sendTemplate("account.verify", user.email, {
+            client_name: user.name,
+            client_email: user.email,
+            verify_url: `${baseUrl}/verifier/${token}`,
+        });
+    } catch (err) {
+        console.error("[Auth] Envoi du lien de vérification impossible :", err.message);
+        return { sent: false, reason: "error" };
+    }
+}
+
+// ---------------------- CONNEXION ----------------------
 
 // GET /login
 router.get("/login", requireGuest, (req, res) => {
@@ -79,6 +205,17 @@ router.post(
                 });
             }
 
+            // Adresse non confirmée : accès refusé. Le message n'est affiché
+            // qu'après une vérification réussie du mot de passe, il ne révèle
+            // donc rien de plus que ce que sait déjà le titulaire du compte.
+            if (!verification.isVerified(user)) {
+                return res.status(403).render("login", {
+                    title: "Connexion",
+                    error: UNVERIFIED_LOGIN_MESSAGE,
+                    values: req.body,
+                });
+            }
+
             return startSession(req, {
                 userId: user.id,
                 userEmail: user.email,
@@ -105,6 +242,8 @@ router.post(
         }
     }
 );
+
+// ---------------------- INSCRIPTION ----------------------
 
 // GET /register
 router.get("/register", requireGuest, (req, res) => {
@@ -174,9 +313,31 @@ router.post(
 
             // Le rôle n'est jamais lu depuis req.body : il est figé à 'client'
             // dans la requête INSERT ci-dessus, une escalade par champ caché est
-            // donc impossible. La session est régénérée comme au login.
+            // donc impossible.
+            const userId = result.rows[0].id;
+            const sent = await sendVerificationEmail({ id: userId, email, name });
+
+            if (sent.sent) {
+                // Compte en attente : aucune session n'est ouverte tant que
+                // l'adresse n'est pas confirmée.
+                return res.render("verify-sent", { title: "Confirme ton adresse", email });
+            }
+
+            // NE VERROUILLE PERSONNE (2/2) : si l'envoi d'e-mails est indisponible
+            // (MAIL_ENABLED à false — la valeur par défaut —, SMTP non configuré,
+            // gabarit désactivé, serveur SMTP en panne), exiger une confirmation
+            // rendrait l'inscription impossible pour tout le monde. Le compte est
+            // donc créé déjà vérifié et l'utilisateur connecté comme avant.
+            console.warn(
+                `[Auth] Vérification e-mail contournée pour ${email} : envoi indisponible (${sent.reason}). ` +
+                "Le compte est créé déjà vérifié — active MAIL_ENABLED et la configuration SMTP " +
+                "pour que la confirmation d'adresse s'applique."
+            );
+            await verification.clearVerificationTokens(userId);
+            await verification.markVerified(userId);
+
             return startSession(req, {
-                userId: result.rows[0].id,
+                userId,
                 userEmail: email,
                 userName: name,
                 userRole: "client",
@@ -201,6 +362,278 @@ router.post(
         }
     }
 );
+
+// ---------------------- VÉRIFICATION D'ADRESSE ----------------------
+
+// GET /verifier/:token — consomme le lien reçu par e-mail.
+// Volontairement pas de requireGuest : le jeton prouve la possession de
+// l'adresse, il doit fonctionner quel que soit l'état de la session.
+router.get("/verifier/:token", tokenLimiter, async (req, res) => {
+    try {
+        const outcome = await verification.consumeVerificationToken(req.params.token);
+        if (!outcome.ok) {
+            return res.status(400).render("verify-error", {
+                title: "Lien invalide",
+                reason: outcome.reason,
+            });
+        }
+
+        const result = await query(
+            "SELECT id, email, name, role, active FROM users WHERE id = $1",
+            [outcome.userId]
+        );
+        const user = result.rows[0];
+        if (!user) {
+            return res.status(400).render("verify-error", { title: "Lien invalide", reason: "invalid" });
+        }
+
+        await verification.markVerified(user.id);
+
+        if (!user.active) {
+            // Compte suspendu : l'adresse est confirmée, mais on n'ouvre pas de
+            // session (même règle qu'au login).
+            return res.status(403).render("login", {
+                title: "Connexion",
+                error: "Ce compte est suspendu.",
+                values: {},
+            });
+        }
+
+        const baseUrl = await getBaseUrl();
+        try {
+            await mailer.sendTemplate("account.welcome", user.email, {
+                client_name: user.name,
+                client_email: user.email,
+                dashboard_url: `${baseUrl}/dashboard`,
+            });
+        } catch (mailErr) {
+            // L'accueil est cosmétique : jamais bloquant.
+            console.error("[Auth] Envoi de l'e-mail de bienvenue impossible :", mailErr.message);
+        }
+
+        return startSession(req, {
+            userId: user.id,
+            userEmail: user.email,
+            userName: user.name,
+            userRole: user.role,
+        }, (sessionErr) => {
+            if (sessionErr) {
+                console.error("Session regenerate error", sessionErr);
+                return res.redirect("/login");
+            }
+            req.session.flash = { type: "success", message: "Ton adresse email est confirmée. Bienvenue !" };
+            return req.session.save(() =>
+                res.redirect(user.role === "admin" || user.role === "staff" ? "/admin" : "/dashboard")
+            );
+        });
+    } catch (err) {
+        console.error("Verify error", err);
+        return res.status(500).render("verify-error", { title: "Lien invalide", reason: "invalid" });
+    }
+});
+
+// GET /verification/renvoyer — page proposant de recevoir un nouveau lien.
+// Réutilise verify-error, qui porte déjà le formulaire de renvoi.
+router.get("/verification/renvoyer", (req, res) => {
+    res.render("verify-error", { title: "Renvoyer le lien de confirmation", reason: "invalid" });
+});
+
+// POST /verification/renvoyer
+// La réponse est strictement identique que le compte existe, soit déjà vérifié,
+// ou n'existe pas : ce formulaire est public, il ne doit pas servir d'annuaire.
+router.post(
+    "/verification/renvoyer",
+    resendLimiter,
+    [body("email").isEmail().normalizeEmail().withMessage("Adresse email invalide.")],
+    async (req, res) => {
+        const errors = validationResult(req);
+        const email = req.body.email;
+
+        if (!errors.isEmpty()) {
+            return res.status(400).render("verify-error", {
+                title: "Renvoyer le lien de confirmation",
+                reason: "invalid",
+            });
+        }
+
+        try {
+            const result = await query(
+                "SELECT id, email, name, active, email_verified_at FROM users WHERE email = $1",
+                [email]
+            );
+            const user = result.rows[0];
+
+            if (user && user.active && !verification.isVerified(user)) {
+                await sendVerificationEmail(user);
+            }
+        } catch (err) {
+            console.error("Resend verification error", err);
+        }
+
+        return res.render("verify-sent", { title: "Confirme ton adresse", email });
+    }
+);
+
+// ---------------------- MOT DE PASSE OUBLIÉ ----------------------
+
+// GET /mot-de-passe-oublie
+router.get("/mot-de-passe-oublie", requireGuest, (req, res) => {
+    res.render("forgot-password", { title: "Mot de passe oublié", error: null, sent: false });
+});
+
+// POST /mot-de-passe-oublie
+// Réponse identique quelle que soit l'adresse saisie : le formulaire est public
+// et ne doit pas permettre de savoir si un compte existe.
+router.post(
+    "/mot-de-passe-oublie",
+    requireGuest,
+    forgotLimiter,
+    [body("email").isEmail().normalizeEmail().withMessage("Adresse email invalide.")],
+    async (req, res) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).render("forgot-password", {
+                title: "Mot de passe oublié",
+                error: errors.array()[0].msg,
+                sent: false,
+            });
+        }
+
+        const email = req.body.email;
+
+        try {
+            const result = await query(
+                "SELECT id, email, name, active FROM users WHERE email = $1",
+                [email]
+            );
+            const user = result.rows[0];
+
+            if (user && user.active) {
+                await mailer.ensureConfig();
+                if (mailer.isEnabled()) {
+                    const token = await verification.createResetToken(user.id);
+                    const baseUrl = await getBaseUrl();
+                    try {
+                        await mailer.sendTemplate("account.password_reset", user.email, {
+                            client_name: user.name,
+                            client_email: user.email,
+                            reset_url: `${baseUrl}/reinitialiser/${token}`,
+                            expires_in: "1 heure",
+                        });
+                    } catch (mailErr) {
+                        console.error("[Auth] Envoi du lien de réinitialisation impossible :", mailErr.message);
+                    }
+                } else {
+                    // Rien à faire de plus : sans envoi d'e-mail, il n'existe pas
+                    // de canal sûr pour transmettre le lien. On garde la réponse
+                    // identique pour ne pas transformer l'indisponibilité en
+                    // signal exploitable.
+                    console.warn(
+                        "[Auth] Demande de réinitialisation ignorée : envoi d'e-mails désactivé. " +
+                        "Le mot de passe doit être réinitialisé depuis l'administration."
+                    );
+                }
+            }
+        } catch (err) {
+            console.error("Forgot password error", err);
+        }
+
+        return res.render("forgot-password", { title: "Mot de passe oublié", error: null, sent: true });
+    }
+);
+
+// GET /reinitialiser/:token
+router.get("/reinitialiser/:token", requireGuest, tokenLimiter, async (req, res) => {
+    try {
+        // Lecture sans consommation : le formulaire peut être resoumis après une
+        // erreur de saisie.
+        const outcome = await verification.peekResetToken(req.params.token);
+        if (!outcome.ok) {
+            return res.status(400).render("forgot-password", {
+                title: "Mot de passe oublié",
+                error: outcome.reason === "expired"
+                    ? "Ce lien de réinitialisation a expiré. Demande-en un nouveau."
+                    : "Ce lien de réinitialisation est invalide. Demande-en un nouveau.",
+                sent: false,
+            });
+        }
+
+        return res.render("reset-password", {
+            title: "Nouveau mot de passe",
+            error: null,
+            token: req.params.token,
+        });
+    } catch (err) {
+        console.error("Reset password page error", err);
+        return res.status(500).render("forgot-password", {
+            title: "Mot de passe oublié",
+            error: "Une erreur est survenue. Réessaie plus tard.",
+            sent: false,
+        });
+    }
+});
+
+// POST /reinitialiser/:token
+router.post("/reinitialiser/:token", requireGuest, tokenLimiter, async (req, res) => {
+    const token = req.params.token;
+
+    const renderForm = (status, error) =>
+        res.status(status).render("reset-password", { title: "Nouveau mot de passe", error, token });
+
+    const expiredLink = (reason) =>
+        res.status(400).render("forgot-password", {
+            title: "Mot de passe oublié",
+            error: reason === "expired"
+                ? "Ce lien de réinitialisation a expiré. Demande-en un nouveau."
+                : "Ce lien de réinitialisation est invalide. Demande-en un nouveau.",
+            sent: false,
+        });
+
+    try {
+        const peeked = await verification.peekResetToken(token);
+        if (!peeked.ok) return expiredLink(peeked.reason);
+
+        const userResult = await query("SELECT id, email FROM users WHERE id = $1", [peeked.userId]);
+        const user = userResult.rows[0];
+        if (!user) return expiredLink("invalid");
+
+        // Mêmes règles qu'à l'inscription. Validées AVANT de consommer le jeton :
+        // une faute de frappe ne doit pas obliger à redemander un lien.
+        const problem = passwordProblem(req.body.password, req.body.password_confirm, user.email);
+        if (problem) return renderForm(400, problem);
+
+        const hash = await bcrypt.hash(req.body.password, 12);
+
+        // Le jeton n'est brûlé qu'ici : usage unique, transactionnel. Deux
+        // soumissions simultanées ne peuvent pas passer toutes les deux.
+        const consumed = await verification.consumeResetToken(token);
+        if (!consumed.ok) return expiredLink(consumed.reason);
+
+        await query("UPDATE users SET password_hash = $2 WHERE id = $1", [consumed.userId, hash]);
+
+        // Un mot de passe change parce qu'on soupçonne qu'il a fuité : toutes les
+        // sessions ouvertes du compte sont révoquées, sinon l'intrus garde son
+        // accès jusqu'à l'expiration du cookie.
+        try {
+            await query("DELETE FROM session WHERE sess ->> 'userId' = $1", [String(consumed.userId)]);
+        } catch (dbErr) {
+            console.error("Revoke sessions error", dbErr);
+        }
+
+        // Une adresse dont on prouve la maîtrise vaut confirmation : sans cela,
+        // un compte jamais vérifié resterait bloqué après réinitialisation.
+        await verification.markVerified(consumed.userId);
+
+        req.session.flash = {
+            type: "success",
+            message: "Ton mot de passe a été changé. Tu peux te connecter.",
+        };
+        return req.session.save(() => res.redirect("/login"));
+    } catch (err) {
+        console.error("Reset password error", err);
+        return renderForm(500, "Une erreur est survenue. Réessaie plus tard.");
+    }
+});
 
 // POST /logout
 router.post("/logout", (req, res) => {

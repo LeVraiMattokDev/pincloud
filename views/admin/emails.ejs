@@ -8,16 +8,15 @@
 <%- include('../partials/flash') %>
 
 <%#
-    L'envoi n'est branché sur aucun flux applicatif : ces gabarits se préparent
-    dès maintenant, le déclenchement viendra plus tard. Le dire explicitement
-    évite de croire qu'un client reçoit déjà ces messages.
+    Ces gabarits sont désormais déclenchés par de vrais événements. Le bandeau
+    dit lesquels, et rappelle que tout est inerte tant que l'envoi est coupé.
 %>
 <div class="mb-gutter p-4 border-border-width-thick border-on-surface bg-secondary-container text-on-secondary-container neo-shadow flex items-start gap-3">
     <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">schedule</span>
     <div class="font-body-md text-body-md">
-        <strong>Aucun e-mail n'est envoyé automatiquement pour l'instant.</strong>
-        Les gabarits ci-dessous sont prêts et modifiables, mais aucun événement de l'application ne les déclenche encore.
-        Le bouton de test dans les paramètres permet en revanche de valider la configuration SMTP dès maintenant.
+        <strong>Ces e-mails sont envoyés automatiquement</strong> dès que « Envoi activé » est coché dans les paramètres :
+        vérification d'adresse à l'inscription, réinitialisation de mot de passe, déploiement, facturation, échéances et réponses du support.
+        Tant que l'envoi est désactivé, rien ne part et la vérification d'adresse est contournée pour ne bloquer aucune inscription.
     </div>
 </div>
 

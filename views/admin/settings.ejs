@@ -143,13 +143,21 @@
             </div>
         </div>
         <div>
+            <label for="APP_BASE_URL" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse publique de l'application</label>
+            <input type="url" id="APP_BASE_URL" name="APP_BASE_URL" value="<%= values.APP_BASE_URL %>" placeholder="https://pincloud.ch"
+                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
+                Adresse utilisée pour construire les liens des e-mails (exemple : https://pincloud.ch). Sans elle, les liens de vérification d'adresse et de réinitialisation de mot de passe seront erronés.
+            </p>
+        </div>
+        <div>
             <label for="MAIL_ENABLED" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Envoi des e-mails transactionnels</label>
             <select id="MAIL_ENABLED" name="MAIL_ENABLED" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 <option value="false" <%= values.MAIL_ENABLED !== 'true' ? 'selected' : '' %>>Désactivé</option>
                 <option value="true" <%= values.MAIL_ENABLED === 'true' ? 'selected' : '' %>>Activé</option>
             </select>
             <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
-                Aucun flux de l'application ne déclenche encore d'e-mail : ce réglage n'aura d'effet qu'une fois les envois branchés. Les contenus se modifient dans <a href="/admin/emails" class="text-primary underline">E-mails</a>.
+                Désactivé, aucun e-mail ne part — y compris la vérification d'adresse, qui est alors contournée pour ne bloquer aucune inscription. Les contenus se modifient dans <a href="/admin/emails" class="text-primary underline">E-mails</a>.
             </p>
         </div>
 
