@@ -2,6 +2,29 @@
 <html lang="fr">
 <head>
     <%- include('partials/head') %>
+    <style>
+        /*
+            Onglets de la fiche serveur. Même parti pris que les onglets du
+            dashboard : une vraie classe CSS plutôt que des utilitaires Tailwind
+            ajoutés à chaud, pour ne pas dépendre de la génération à la volée
+            du CDN.
+        */
+        .server-tab-active {
+            background-color: #0040e0;
+            color: #ffffff;
+            border-color: #1b1b1b;
+            box-shadow: 4px 4px 0px 0px rgba(27, 27, 27, 1);
+        }
+        /*
+            Les panneaux inactifs restent dans le DOM — la console y garde sa
+            WebSocket et son historique — on ne coupe que leur affichage.
+            !important parce que les panneaux qui empilent plusieurs sections
+            portent `flex`, qui l'emporterait sinon sur `.hidden`.
+        */
+        #server-tabpanels .hidden {
+            display: none !important;
+        }
+    </style>
 </head>
 <body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
 
@@ -21,6 +44,8 @@
                     seule source qui reflète l'état réel seconde par seconde.
                     La valeur initiale vient du rendu pour éviter un vide au
                     chargement ; le direct prend le relais dès la connexion.
+                    Il vit dans l'en-tête, donc hors des onglets : l'état du
+                    serveur doit rester lisible quel que soit l'onglet ouvert.
                 %>
                 <div class="mt-3 inline-flex items-center gap-2 border-2 border-on-surface bg-surface-variant px-3 py-2"
                      id="server-state" role="status" aria-live="polite">
@@ -66,8 +91,62 @@
             </div>
         <% } %>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter mb-gutter">
-            <!-- Status Card -->
+        <%
+            //
+            // ---------------------- ONGLETS ----------------------
+            //
+            // La fiche empilait huit sections bout à bout. Elles sont désormais
+            // regroupées par intention (piloter / restaurer / configurer /
+            // partager l'accès / payer), à la manière du panel Pterodactyl.
+            //
+            // Un onglet n'est déclaré que si son contenu existe : les sections
+            // réservées au propriétaire disparaissent déjà via isOwner, un
+            // onglet vide n'a donc pas lieu d'être affiché.
+            //
+            // `anchors` liste les ancres qui doivent ouvrir l'onglet. Les
+            // routes redirigent vers #sauvegardes, #sftp, #collaborateurs et
+            // #demarrage : ces ancres restent portées par les sections
+            // elles-mêmes et sont ici rattachées à l'onglet qui les contient.
+            // La première sert de href, pour qu'un clic sans JavaScript amène
+            // quand même sur la bonne section.
+            //
+            const hasStartup = isOwner && startupVars && startupVars.length > 0;
+            const hasEggs = isOwner && eggs && eggs.length > 0;
+            const hasRenewal = isOwner && billingPeriods && billingPeriods.length > 0;
+            const hasBilling = isOwner && (hasRenewal || invoice);
+
+            const tabs = [];
+            tabs.push({
+                id: 'console',
+                label: consoleEnabled ? 'Console' : 'Actions',
+                icon: consoleEnabled ? 'terminal' : 'bolt',
+                anchors: consoleEnabled ? ['console'] : ['actions', 'console'],
+            });
+            if (consoleEnabled) {
+                tabs.push({ id: 'sauvegardes', label: 'Sauvegardes', icon: 'database', anchors: ['sauvegardes'] });
+            }
+            if (hasStartup || hasEggs) {
+                tabs.push({
+                    id: 'configuration',
+                    label: 'Configuration',
+                    icon: 'tune',
+                    anchors: hasStartup ? ['demarrage', 'egg'] : ['egg', 'demarrage'],
+                });
+            }
+            if (isOwner) {
+                tabs.push({ id: 'acces', label: 'Accès', icon: 'key', anchors: ['sftp', 'collaborateurs'] });
+            }
+            if (hasBilling) {
+                tabs.push({ id: 'abonnement', label: 'Abonnement', icon: 'receipt_long', anchors: ['abonnement'] });
+            }
+        %>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter mb-gutter items-start">
+            <%#
+                Carte « État » : hors onglets, visible en permanence. C'est le
+                repère que l'on veut garder sous les yeux quel que soit l'onglet
+                ouvert (adresse, localisation, échéance).
+            %>
             <div class="md:col-span-1 bg-surface brutal-border brutal-shadow p-6">
                 <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">État</h2>
                 <% if (server.ip_address) { %>
@@ -95,506 +174,602 @@
                 %>
                 <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Échéance</div>
                 <div class="font-headline-md text-headline-md mb-2"><%= expiry.hasExpiry ? expiry.dateLabel : 'Illimitée' %></div>
-                <div class="inline-block border-2 <%= expiryColors[expiry.level] || expiryColors.none %> px-3 py-2 font-label-sm text-label-sm uppercase mb-4"><%= expiry.label %></div>
-                <%# La facture appartient au propriétaire : inutile de la
-                    montrer à un collaborateur, qui n'y a pas accès. %>
-                <% if (invoice && isOwner) { %>
-                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Facture</div>
-                    <a href="/invoices/<%= invoice.id %>" class="inline-block font-body-md text-body-md font-bold text-primary hover:underline"><%= invoice.invoice_number %></a>
+                <div class="inline-block border-2 <%= expiryColors[expiry.level] || expiryColors.none %> px-3 py-2 font-label-sm text-label-sm uppercase"><%= expiry.label %></div>
+                <%# La facture et le renouvellement vivent désormais dans
+                    l'onglet « Abonnement » : la carte d'état reste factuelle. %>
+                <% if (hasBilling) { %>
+                    <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-4">
+                        Facturation et renouvellement : onglet « Abonnement ».
+                    </p>
                 <% } %>
             </div>
 
-            <%#
-                Sans console (panel injoignable), cette carte reprend les actions
-                d'alimentation et les barres d'utilisation. Quand la console est
-                disponible, elle porte déjà les deux — actions dans son en-tête,
-                ressources dans ses tuiles temps réel — et cette carte laisse la
-                place à la console elle-même.
-            %>
-            <% if (!consoleEnabled) { %>
-                <div class="md:col-span-2 bg-surface brutal-border brutal-shadow p-6">
-                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Actions</h2>
-                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <%- include('partials/power-controls', { serverId: server.id, csrfToken, layout: 'grid' }) %>
-                    </div>
-                    <% if (pteroStatus && pteroStatus.resources) { %>
-                        <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <% const resources = pteroStatus.resources; %>
-                            <% const cpuPercent = Math.min(Math.max(resources.cpu_absolute || 0, 0), 100); %>
-                            <% const ramUsed = resources.memory_bytes ? Math.round(resources.memory_bytes / 1024 / 1024) : 0; %>
-                            <% const ramLimit = offerLimits && offerLimits.memory_mb ? offerLimits.memory_mb : 1024; %>
-                            <% const ramPercent = Math.min(Math.max((ramUsed / ramLimit) * 100, 0), 100); %>
-                            <% const diskUsed = resources.disk_bytes ? Math.round(resources.disk_bytes / 1024 / 1024) : 0; %>
-                            <% const diskLimit = offerLimits && offerLimits.disk_mb ? offerLimits.disk_mb : 10240; %>
-                            <% const diskPercent = Math.min(Math.max((diskUsed / diskLimit) * 100, 0), 100); %>
-                            <div>
-                                <div class="flex justify-between items-end mb-2">
-                                    <span class="font-label-sm text-label-sm uppercase text-on-surface">CPU</span>
-                                    <span class="font-headline-md text-headline-md text-primary"><%= resources.cpu_absolute ? resources.cpu_absolute.toFixed(1) : '0' %>%</span>
-                                </div>
-                                <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
-                                    <div class="h-full bg-primary brutal-border-r" style="width: <%= cpuPercent %>%;"></div>
-                                </div>
-                            </div>
-                            <div>
-                                <div class="flex justify-between items-end mb-2">
-                                    <span class="font-label-sm text-label-sm uppercase text-on-surface">RAM</span>
-                                    <span class="font-headline-md text-headline-md text-primary"><%= ramUsed %> Mo / <%= ramLimit %> Mo</span>
-                                </div>
-                                <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
-                                    <div class="h-full bg-primary brutal-border-r" style="width: <%= ramPercent %>%;"></div>
-                                </div>
-                            </div>
-                            <div>
-                                <div class="flex justify-between items-end mb-2">
-                                    <span class="font-label-sm text-label-sm uppercase text-on-surface">Disque</span>
-                                    <span class="font-headline-md text-headline-md text-primary"><%= diskUsed %> Mo / <%= diskLimit %> Mo</span>
-                                </div>
-                                <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
-                                    <div class="h-full bg-primary brutal-border-r" style="width: <%= diskPercent %>%;"></div>
-                                </div>
-                            </div>
-                        </div>
-                    <% } %>
-                </div>
-            <% } %>
-
-            <% if (consoleEnabled) { %>
-                <!-- Console temps réel -->
-                <section id="console" class="md:col-span-2 bg-surface brutal-border brutal-shadow p-6" data-console data-server-id="<%= server.id %>">
-                    <div class="flex flex-wrap items-center justify-between gap-4 mb-4 border-b-2 border-on-surface pb-2">
-                        <h2 class="font-headline-md text-headline-md uppercase">Console</h2>
-                        <span id="console-state" class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
-                            <span id="console-dot" class="w-3 h-3 bg-outline"></span>
-                            <span id="console-state-text">Connexion…</span>
-                        </span>
-                    </div>
-
-                    <%# Alimentation au-dessus de la sortie : l'effet d'un démarrage
-                        ou d'un arrêt se lit directement dans les lignes qui suivent. %>
-                    <div class="flex flex-wrap gap-2 mb-4">
-                        <%- include('partials/power-controls', { serverId: server.id, csrfToken, layout: 'toolbar' }) %>
-                    </div>
-
-                    <%#
-                        Le panel a refusé de délivrer un jeton au moment du rendu.
-                        Cette erreur était calculée puis jetée : c'est pourtant la
-                        seule qui dise pourquoi la console ne démarre pas.
-                    %>
-                    <% if (consoleError) { %>
-                        <div class="mb-4 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
-                            <div class="font-label-sm text-label-sm uppercase mb-1">La console n'a pas pu être initialisée</div>
-                            <div class="font-body-md text-body-md break-words"><%= consoleError %></div>
-                        </div>
-                    <% } %>
-
-                    <%#
-                        Les limites de l'offre sont passées en data-* : sans elles,
-                        les tuiles n'affichaient qu'une valeur absolue, impossible
-                        à situer par rapport à ce que le client a acheté.
-                        Le CPU est en pourcentage d'un cœur : 200 = 2 cœurs, et 0
-                        signifie « sans limite » chez Pterodactyl.
-                    %>
-                    <!-- Statistiques temps réel -->
-                    <div id="console-stats" class="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4"
-                         data-limit-memory="<%= offerLimits && offerLimits.memory_mb ? offerLimits.memory_mb : '' %>"
-                         data-limit-disk="<%= offerLimits && offerLimits.disk_mb ? offerLimits.disk_mb : '' %>"
-                         data-limit-cpu="<%= offerLimits && offerLimits.cpu_percent ? offerLimits.cpu_percent : '' %>">
-                        <% const statTiles = [['CPU','cpu'],['Mémoire','ram'],['Disque','disk'],['Réseau','net']]; %>
-                        <% statTiles.forEach(([label, key]) => { %>
-                            <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= label %></div>
-                                <div id="stat-<%= key %>" class="font-headline-md text-[18px] leading-tight">—</div>
-                            </div>
-                        <% }) %>
-                    </div>
-
-                    <!-- Sortie : fond sombre volontaire, c'est un terminal -->
-                    <div id="console-output" role="log" aria-live="polite" aria-label="Sortie de la console"
-                         class="brutal-border-thick bg-[#1b1b1b] text-[#f1f1f1] font-label-sm text-[13px] leading-relaxed p-4 h-80 overflow-y-auto whitespace-pre-wrap break-words"></div>
-
-                    <form id="console-form" class="mt-4 flex flex-col sm:flex-row gap-3" autocomplete="off">
-                        <label for="console-input" class="sr-only">Commande à envoyer au serveur</label>
-                        <input type="text" id="console-input" placeholder="Tape une commande puis Entrée…" maxlength="500" disabled
-                               class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-label-sm text-[13px] focus:outline-none focus:border-primary neo-shadow-sm disabled:opacity-50">
-                        <button type="submit" id="console-send" disabled
-                                class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all disabled:opacity-50">
-                            Envoyer
-                        </button>
-                    </form>
-                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
-                        Les commandes ne sont acceptées que lorsque le serveur tourne.
-                    </p>
-                </section>
-            <% } %>
-        </div>
-
-
-        <% if (consoleEnabled) { %>
-            <!-- Sauvegardes -->
-            <section id="sauvegardes" class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
-                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
-                    <h2 class="font-headline-md text-headline-md uppercase">Sauvegardes</h2>
-                    <% if (backupLimit !== null && backupLimit !== undefined) { %>
-                        <% const used = backups ? backups.length : 0; %>
-                        <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface px-3 py-2 <%= backupLimit > 0 && used >= backupLimit ? 'bg-error-container text-on-error-container border-error' : 'bg-surface-variant' %>">
-                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">database</span>
-                            <%= used %> / <%= backupLimit %> slot<%= backupLimit > 1 ? 's' : '' %>
-                        </span>
-                    <% } %>
-                </div>
-
-                <%# Le client doit savoir qu'une rotation automatique peut
-                    supprimer sa plus ancienne sauvegarde sans qu'il agisse. %>
-                <% if (autoBackupHours > 0) { %>
-                    <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
-                        <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">schedule</span>
-                        <div>
-                            Une sauvegarde automatique est créée toutes les <%= autoBackupHours %> heures.
-                            <% if (backupLimit !== null && backupLimit > 0) { %>
-                                Quand les <%= backupLimit %> slot<%= backupLimit > 1 ? 's sont occupés' : ' est occupé' %>, la plus ancienne est supprimée pour laisser la place à la nouvelle.
-                            <% } %>
-                        </div>
-                    </div>
-                <% } %>
-
-                <% if (backupsError) { %>
-                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
-                        Sauvegardes indisponibles : <%= backupsError %>
-                    </div>
-                <% } %>
-
-                <form action="/servers/<%= server.id %>/backups" method="POST" class="flex flex-col sm:flex-row gap-3 mb-6">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <label for="backup-name" class="sr-only">Nom de la sauvegarde</label>
-                    <input type="text" id="backup-name" name="name" maxlength="100" placeholder="Nom (optionnel)"
-                           class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
-                    <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
-                        Créer une sauvegarde
-                    </button>
-                </form>
-
-                <% if (!backups || backups.length === 0) { %>
-                    <div class="border-2 border-dashed border-outline-variant p-8 text-center">
-                        <p class="font-body-md text-body-md text-on-surface-variant">Aucune sauvegarde pour l'instant.</p>
-                        <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">Le nombre de sauvegardes dépend des slots inclus dans ton offre.</p>
-                    </div>
-                <% } else { %>
-                    <div class="overflow-x-auto">
-                        <table class="w-full border-collapse">
-                            <thead>
-                                <tr class="border-b-2 border-on-surface text-left font-label-sm text-label-sm uppercase text-on-surface-variant">
-                                    <th class="py-2 pr-4">Nom</th>
-                                    <th class="py-2 pr-4">Taille</th>
-                                    <th class="py-2 pr-4">Créée le</th>
-                                    <th class="py-2 pr-4">État</th>
-                                    <th class="py-2 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <% backups.forEach(backup => { %>
-                                    <% const done = Boolean(backup.completed_at); %>
-                                    <tr class="border-b border-outline-variant align-middle">
-                                        <td class="py-3 pr-4 font-body-md text-body-md break-all"><%= backup.name %></td>
-                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= backup.bytes ? (backup.bytes / 1048576).toFixed(1) + ' Mo' : '—' %></td>
-                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= new Date(backup.created_at).toLocaleString('fr-CH') %></td>
-                                        <td class="py-3 pr-4">
-                                            <span class="inline-block border-2 border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase <%= done ? (backup.is_successful ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container border-error') : 'bg-surface-variant' %>">
-                                                <%= done ? (backup.is_successful ? 'Prête' : 'Échouée') : 'En cours' %>
-                                            </span>
-                                        </td>
-                                        <td class="py-3">
-                                            <div class="flex flex-wrap gap-2 justify-end">
-                                                <% if (done && backup.is_successful) { %>
-                                                    <a href="/servers/<%= server.id %>/backups/<%= backup.uuid %>/download"
-                                                       class="font-label-sm text-label-sm uppercase px-3 py-2 bg-surface border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Télécharger</a>
-                                                    <form action="/servers/<%= server.id %>/backups/<%= backup.uuid %>/restore" method="POST" class="inline"
-                                                          data-confirm="Restaurer « <%= backup.name %> » ? Le contenu actuel du serveur sera remplacé.">
-                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-secondary-container text-on-secondary-container border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Restaurer</button>
-                                                    </form>
-                                                <% } %>
-                                                <%# Pterodactyl refuse la suppression à un collaborateur :
-                                                    mieux vaut ne pas lui proposer le bouton. %>
-                                                <% if (isOwner) { %>
-                                                    <form action="/servers/<%= server.id %>/backups/<%= backup.uuid %>/delete" method="POST" class="inline"
-                                                          data-confirm="Supprimer la sauvegarde « <%= backup.name %> » ? Cette action est irréversible.">
-                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Supprimer</button>
-                                                    </form>
-                                                <% } %>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                <% }) %>
-                            </tbody>
-                        </table>
-                    </div>
-                <% } %>
-            </section>
-        <% } %>
-
-        <%#
-            SFTP : réservé au propriétaire. Les identifiants sont les siens,
-            personnels, et ne peuvent donc pas être partagés avec ses
-            collaborateurs.
-        %>
-        <% if (isOwner) { %>
-            <section id="sftp" class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
-                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
-                    <h2 class="font-headline-md text-headline-md uppercase">Accès SFTP</h2>
-                    <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">key</span>
-                        Identifiants personnels
-                    </span>
-                </div>
-
-                <% if (sftpError) { %>
-                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
-                        Accès SFTP indisponible : <%= sftpError %>
-                    </div>
-                <% } %>
-
+            <div class="md:col-span-2 flex flex-col gap-gutter" data-server-tabs>
                 <%#
-                    Le mot de passe n'existe qu'à cet instant : il est envoyé au
-                    panel puis oublié. Il n'est jamais relu depuis la base.
+                    Les onglets sont de vrais liens vers les ancres des sections :
+                    sans JavaScript, ils restent utiles (ils font défiler jusqu'à
+                    la section, tous les panneaux étant alors visibles). Le
+                    script intercepte le clic et bascule l'affichage.
+                    Le tabindex mobile (roving tabindex) est posé par le script :
+                    en HTML servi, chaque onglet reste atteignable au clavier.
                 %>
-                <% if (sftpPassword) { %>
-                    <div class="mb-6 p-4 border-border-width-thick border-primary bg-primary-container text-on-primary-container neo-shadow">
-                        <div class="font-label-sm text-label-sm uppercase mb-3 flex items-center gap-2">
-                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">password</span>
-                            Nouveau mot de passe SFTP
-                        </div>
-                        <p class="select-all break-all bg-surface text-on-surface border-2 border-on-surface p-3 font-label-sm text-[16px] mb-3"><%= sftpPassword %></p>
-                        <p class="font-body-md text-body-md">
-                            <strong>Copie-le maintenant.</strong> C'est la seule et unique fois qu'il s'affiche :
-                            il ne sera plus jamais visible, ni ici ni ailleurs. Si tu le perds, il faudra en
-                            régénérer un nouveau.
-                        </p>
-                    </div>
-                <% } %>
-
-                <% if (sftp) { %>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Hôte</div>
-                            <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.host %></div>
-                        </div>
-                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Port</div>
-                            <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.port %></div>
-                        </div>
-                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Utilisateur</div>
-                            <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.username %></div>
-                        </div>
-                    </div>
-                <% } else if (!sftpError) { %>
-                    <div class="border-2 border-dashed border-outline-variant p-8 text-center mb-6">
-                        <p class="font-body-md text-body-md text-on-surface-variant">Les informations de connexion SFTP ne sont pas encore disponibles pour ce serveur.</p>
-                    </div>
-                <% } %>
-
-                <form action="/servers/<%= server.id %>/sftp/password" method="POST"
-                      data-confirm="Régénérer le mot de passe SFTP ? L'ancien mot de passe cessera immédiatement de fonctionner : tous les clients FTP et scripts qui l'utilisent seront déconnectés tant qu'ils n'auront pas le nouveau.">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                        <span class="material-symbols-outlined">autorenew</span> Régénérer le mot de passe SFTP
-                    </button>
-                </form>
-                <p class="font-body-md text-body-md text-on-surface-variant mt-4">
-                    Le mot de passe SFTP n'est pas conservé en clair chez nous : il ne peut donc pas être réaffiché,
-                    seulement remplacé par un nouveau.
-                </p>
-            </section>
-        <% } %>
-
-        <%#
-            Collaborateurs : le propriétaire seul décide qui accède au serveur.
-        %>
-        <% if (isOwner) { %>
-            <section id="collaborateurs" class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
-                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
-                    <h2 class="font-headline-md text-headline-md uppercase">Collaborateurs</h2>
-                    <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
-                        <%= collaborators ? collaborators.length : 0 %>
-                    </span>
-                </div>
-
-                <% if (collaboratorsError) { %>
-                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
-                        Collaborateurs indisponibles : <%= collaboratorsError %>
-                    </div>
-                <% } %>
-
-                <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
-                    <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">info</span>
-                    <div>
-                        Un collaborateur peut utiliser la console, les actions d'alimentation, le gestionnaire de
-                        fichiers et les sauvegardes (création, téléchargement, restauration).
-                        Il ne peut pas accéder à la facturation, renouveler l'abonnement, réinstaller ou supprimer
-                        le serveur, supprimer une sauvegarde, ni gérer les collaborateurs.
-                    </div>
-                </div>
-
-                <form action="/servers/<%= server.id %>/collaborators" method="POST" class="flex flex-col sm:flex-row gap-3 mb-2">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <label for="collaborator-email" class="sr-only">Email du collaborateur</label>
-                    <input type="email" id="collaborator-email" name="email" maxlength="255" required placeholder="email@exemple.ch"
-                           class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
-                    <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
-                        Ajouter
-                    </button>
-                </form>
-                <p class="font-body-md text-body-md text-on-surface-variant mb-6">
-                    La personne doit déjà avoir un compte PinCloud : saisis l'adresse email de ce compte.
-                    Si elle n'en a pas encore, demande-lui d'en créer un avant de l'ajouter.
-                </p>
-
-                <% if (!collaborators || collaborators.length === 0) { %>
-                    <div class="border-2 border-dashed border-outline-variant p-8 text-center">
-                        <p class="font-body-md text-body-md text-on-surface-variant">Aucun collaborateur pour l'instant.</p>
-                        <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">Tu es la seule personne à gérer ce serveur.</p>
-                    </div>
-                <% } else { %>
-                    <div class="overflow-x-auto">
-                        <table class="w-full border-collapse">
-                            <thead>
-                                <tr class="border-b-2 border-on-surface text-left font-label-sm text-label-sm uppercase text-on-surface-variant">
-                                    <th class="py-2 pr-4">Nom</th>
-                                    <th class="py-2 pr-4">Email</th>
-                                    <th class="py-2 pr-4">Ajouté le</th>
-                                    <th class="py-2 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <% collaborators.forEach(c => { %>
-                                    <tr class="border-b border-outline-variant align-middle">
-                                        <td class="py-3 pr-4 font-body-md text-body-md break-all"><%= c.name %></td>
-                                        <td class="py-3 pr-4 font-label-sm text-label-sm break-all"><%= c.email %></td>
-                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= new Date(c.created_at).toLocaleDateString('fr-CH') %></td>
-                                        <td class="py-3">
-                                            <div class="flex flex-wrap gap-2 justify-end">
-                                                <form action="/servers/<%= server.id %>/collaborators/<%= c.user_id %>/delete" method="POST" class="inline"
-                                                      data-confirm="Retirer <%= c.email %> des collaborateurs ? Cette personne perdra immédiatement l'accès au serveur.">
-                                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Retirer</button>
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                <% }) %>
-                            </tbody>
-                        </table>
-                    </div>
-                <% } %>
-            </section>
-        <% } %>
-
-        <% if (isOwner && billingPeriods && billingPeriods.length > 0) { %>
-            <div class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
-                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Renouveler l'abonnement</h2>
-                <% if (expiry.expired) { %>
-                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md flex items-start gap-3">
-                        <span class="material-symbols-outlined text-[24px]">warning</span>
-                        <p><strong>Abonnement échu.</strong> Ce serveur est suspendu et sera supprimé définitivement si l'abonnement n'est pas renouvelé.</p>
-                    </div>
-                <% } else if (expiry.level === 'critical' || expiry.level === 'soon') { %>
-                    <div class="mb-6 p-4 border-border-width-thick bg-primary-container text-on-primary-container border-on-surface neo-shadow font-body-md text-body-md flex items-start gap-3">
-                        <span class="material-symbols-outlined text-[24px]">schedule</span>
-                        <p>Ton abonnement se termine le <strong><%= expiry.dateLabel %></strong> (<%= expiry.label %>). Renouvelle-le pour éviter la suspension du serveur.</p>
-                    </div>
-                <% } %>
-                <form action="/servers/<%= server.id %>/renew" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <div class="flex-1 w-full">
-                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Durée à ajouter</label>
-                        <select name="months" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                            <% billingPeriods.forEach(period => { %>
-                                <option value="<%= period.months %>" <%= parseInt(server.months || 1, 10) === period.months ? 'selected' : '' %>>
-                                    <%= period.name %><% if (parseFloat(period.discount_percent) > 0) { %> (-<%= parseFloat(period.discount_percent) %>%)<% } %>
-                                </option>
-                            <% }) %>
-                        </select>
-                    </div>
-                    <button type="submit" class="w-full md:w-auto bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                        <span class="material-symbols-outlined">autorenew</span> Renouveler
-                    </button>
-                </form>
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-4 uppercase">
-                    Une facture est générée puis réglée en ligne. La durée choisie s'ajoute au temps restant<% if (expiry.hasExpiry) { %>, à partir du <%= expiry.dateLabel %><% } %>.
-                </p>
-            </div>
-        <% } %>
-
-        <%# Variables de l'egg : version du jeu, fichier .jar, options de la JVM.
-            Sans elles le client ne peut rien regler de son serveur. %>
-        <% if (isOwner && startupVars && startupVars.length > 0) { %>
-            <section id="demarrage" class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
-                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Configuration du serveur</h2>
-                <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
-                    <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">info</span>
-                    <p>
-                        Modifier une valeur ne l&#39;applique pas immediatement : le serveur continue de tourner avec
-                        sa configuration actuelle. <strong>Une reinstallation est obligatoire</strong> pour qu&#39;un
-                        changement de version ou de variante prenne effet.
-                    </p>
-                </div>
-                <form action="/servers/<%= server.id %>/startup" method="POST" class="flex flex-col gap-5">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <% startupVars.forEach(v => { %>
-                        <div>
-                            <label for="var-<%= v.key %>" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= v.name %></label>
-                            <input type="text" id="var-<%= v.key %>" name="var_<%= v.key %>" value="<%= v.value %>"
-                                   <%= v.editable ? '' : 'disabled' %>
-                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-label-sm text-[14px] focus:outline-none focus:border-primary disabled:opacity-60">
-                            <% if (v.description) { %>
-                                <p class="font-body-md text-body-md text-on-surface-variant mt-1"><%= v.description %></p>
-                            <% } %>
-                            <% if (!v.editable) { %>
-                                <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-1">Impose par le type de serveur, non modifiable.</p>
-                            <% } %>
-                        </div>
+                <div role="tablist" aria-label="Sections du serveur" data-server-tablist
+                     class="flex flex-wrap gap-2">
+                    <% tabs.forEach((tab, index) => { %>
+                        <a role="tab"
+                           id="server-tab-<%= tab.id %>"
+                           href="#<%= tab.anchors[0] %>"
+                           aria-controls="server-panel-<%= tab.id %>"
+                           aria-selected="<%= index === 0 ? 'true' : 'false' %>"
+                           data-tab="<%= tab.id %>"
+                           data-anchors="<%= tab.anchors.join(' ') %>"
+                           class="server-tab inline-flex items-center gap-2 bg-surface text-on-surface border-border-width-thick border-on-surface px-4 py-3 font-label-sm text-label-sm uppercase neo-shadow-sm neo-hover neo-active transition-all<%= index === 0 ? ' server-tab-active' : '' %>">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true"><%= tab.icon %></span><%= tab.label %>
+                        </a>
                     <% }) %>
-                    <button type="submit" class="self-start font-label-sm text-label-sm uppercase px-6 py-4 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                        Enregistrer la configuration
-                    </button>
-                </form>
-            </section>
-        <% } %>
-
-        <% if (isOwner && eggs && eggs.length > 0) { %>
-            <div class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
-                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Changer d'egg / Réinstaller</h2>
-                <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md flex items-start gap-3">
-                    <span class="material-symbols-outlined text-[24px]">warning</span>
-                    <p><strong>La réinstallation ne supprime pas tout</strong>, mais <strong>des pertes de données sont possibles</strong> : le script d&#39;installation est rejoué et peut écraser les fichiers qu&#39;il gère, notamment la configuration et les fichiers du jeu. Fais une sauvegarde avant.<br>Elle est en revanche <strong>obligatoire</strong> après un changement de version ou de type de serveur : sans elle, la nouvelle configuration ne sera pas appliquée.</p>
                 </div>
-                <form action="/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end" data-confirm="Lancer la réinstallation ? Le script d’installation sera rejoué : des pertes de données sont possibles, notamment sur la configuration et les fichiers du jeu.">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <div class="flex-1 w-full">
-                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de serveur</label>
-                        <select name="egg_id" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                            <% eggs.forEach(egg => { %>
-                                <option value="<%= egg.pterodactyl_egg_id %>"><%= egg.name %></option>
-                            <% }) %>
-                        </select>
+
+                <div id="server-tabpanels">
+
+                    <!-- Onglet Console (ou Actions si le panel est injoignable) -->
+                    <div data-tab-panel="console" id="server-panel-console" role="tabpanel"
+                         aria-labelledby="server-tab-console" class="flex flex-col gap-gutter">
+                        <%#
+                            Sans console (panel injoignable), cette carte reprend les actions
+                            d'alimentation et les barres d'utilisation. Quand la console est
+                            disponible, elle porte déjà les deux — actions dans son en-tête,
+                            ressources dans ses tuiles temps réel — et cette carte laisse la
+                            place à la console elle-même.
+                        %>
+                        <% if (!consoleEnabled) { %>
+                            <section id="actions" class="bg-surface brutal-border brutal-shadow p-6">
+                                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Actions</h2>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                    <%- include('partials/power-controls', { serverId: server.id, csrfToken, layout: 'grid' }) %>
+                                </div>
+                                <% if (pteroStatus && pteroStatus.resources) { %>
+                                    <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                                        <% const resources = pteroStatus.resources; %>
+                                        <% const cpuPercent = Math.min(Math.max(resources.cpu_absolute || 0, 0), 100); %>
+                                        <% const ramUsed = resources.memory_bytes ? Math.round(resources.memory_bytes / 1024 / 1024) : 0; %>
+                                        <% const ramLimit = offerLimits && offerLimits.memory_mb ? offerLimits.memory_mb : 1024; %>
+                                        <% const ramPercent = Math.min(Math.max((ramUsed / ramLimit) * 100, 0), 100); %>
+                                        <% const diskUsed = resources.disk_bytes ? Math.round(resources.disk_bytes / 1024 / 1024) : 0; %>
+                                        <% const diskLimit = offerLimits && offerLimits.disk_mb ? offerLimits.disk_mb : 10240; %>
+                                        <% const diskPercent = Math.min(Math.max((diskUsed / diskLimit) * 100, 0), 100); %>
+                                        <div>
+                                            <div class="flex justify-between items-end mb-2">
+                                                <span class="font-label-sm text-label-sm uppercase text-on-surface">CPU</span>
+                                                <span class="font-headline-md text-headline-md text-primary"><%= resources.cpu_absolute ? resources.cpu_absolute.toFixed(1) : '0' %>%</span>
+                                            </div>
+                                            <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
+                                                <div class="h-full bg-primary brutal-border-r" style="width: <%= cpuPercent %>%;"></div>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div class="flex justify-between items-end mb-2">
+                                                <span class="font-label-sm text-label-sm uppercase text-on-surface">RAM</span>
+                                                <span class="font-headline-md text-headline-md text-primary"><%= ramUsed %> Mo / <%= ramLimit %> Mo</span>
+                                            </div>
+                                            <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
+                                                <div class="h-full bg-primary brutal-border-r" style="width: <%= ramPercent %>%;"></div>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div class="flex justify-between items-end mb-2">
+                                                <span class="font-label-sm text-label-sm uppercase text-on-surface">Disque</span>
+                                                <span class="font-headline-md text-headline-md text-primary"><%= diskUsed %> Mo / <%= diskLimit %> Mo</span>
+                                            </div>
+                                            <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
+                                                <div class="h-full bg-primary brutal-border-r" style="width: <%= diskPercent %>%;"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <% } %>
+                            </section>
+                        <% } %>
+
+                        <% if (consoleEnabled) { %>
+                            <%#
+                                Console temps réel. Ce noeud ne doit jamais être retiré du
+                                DOM : console.js s'y accroche au chargement et y maintient
+                                une WebSocket. Changer d'onglet ne fait qu'ajouter `hidden`
+                                sur le panneau parent — la connexion et l'historique des
+                                lignes survivent donc à la navigation entre onglets.
+                            %>
+                            <section id="console" class="bg-surface brutal-border brutal-shadow p-6" data-console data-server-id="<%= server.id %>">
+                                <div class="flex flex-wrap items-center justify-between gap-4 mb-4 border-b-2 border-on-surface pb-2">
+                                    <h2 class="font-headline-md text-headline-md uppercase">Console</h2>
+                                    <span id="console-state" class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
+                                        <span id="console-dot" class="w-3 h-3 bg-outline"></span>
+                                        <span id="console-state-text">Connexion…</span>
+                                    </span>
+                                </div>
+
+                                <%# Alimentation au-dessus de la sortie : l'effet d'un démarrage
+                                    ou d'un arrêt se lit directement dans les lignes qui suivent. %>
+                                <div class="flex flex-wrap gap-2 mb-4">
+                                    <%- include('partials/power-controls', { serverId: server.id, csrfToken, layout: 'toolbar' }) %>
+                                </div>
+
+                                <%#
+                                    Le panel a refusé de délivrer un jeton au moment du rendu.
+                                    Cette erreur était calculée puis jetée : c'est pourtant la
+                                    seule qui dise pourquoi la console ne démarre pas.
+                                %>
+                                <% if (consoleError) { %>
+                                    <div class="mb-4 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
+                                        <div class="font-label-sm text-label-sm uppercase mb-1">La console n'a pas pu être initialisée</div>
+                                        <div class="font-body-md text-body-md break-words"><%= consoleError %></div>
+                                    </div>
+                                <% } %>
+
+                                <%#
+                                    Les limites de l'offre sont passées en data-* : sans elles,
+                                    les tuiles n'affichaient qu'une valeur absolue, impossible
+                                    à situer par rapport à ce que le client a acheté.
+                                    Le CPU est en pourcentage d'un cœur : 200 = 2 cœurs, et 0
+                                    signifie « sans limite » chez Pterodactyl.
+                                %>
+                                <!-- Statistiques temps réel -->
+                                <div id="console-stats" class="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4"
+                                     data-limit-memory="<%= offerLimits && offerLimits.memory_mb ? offerLimits.memory_mb : '' %>"
+                                     data-limit-disk="<%= offerLimits && offerLimits.disk_mb ? offerLimits.disk_mb : '' %>"
+                                     data-limit-cpu="<%= offerLimits && offerLimits.cpu_percent ? offerLimits.cpu_percent : '' %>">
+                                    <% const statTiles = [['CPU','cpu'],['Mémoire','ram'],['Disque','disk'],['Réseau','net']]; %>
+                                    <% statTiles.forEach(([label, key]) => { %>
+                                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= label %></div>
+                                            <div id="stat-<%= key %>" class="font-headline-md text-[18px] leading-tight">—</div>
+                                        </div>
+                                    <% }) %>
+                                </div>
+
+                                <!-- Sortie : fond sombre volontaire, c'est un terminal -->
+                                <div id="console-output" role="log" aria-live="polite" aria-label="Sortie de la console"
+                                     class="brutal-border-thick bg-[#1b1b1b] text-[#f1f1f1] font-label-sm text-[13px] leading-relaxed p-4 h-80 overflow-y-auto whitespace-pre-wrap break-words"></div>
+
+                                <form id="console-form" class="mt-4 flex flex-col sm:flex-row gap-3" autocomplete="off">
+                                    <label for="console-input" class="sr-only">Commande à envoyer au serveur</label>
+                                    <input type="text" id="console-input" placeholder="Tape une commande puis Entrée…" maxlength="500" disabled
+                                           class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-label-sm text-[13px] focus:outline-none focus:border-primary neo-shadow-sm disabled:opacity-50">
+                                    <button type="submit" id="console-send" disabled
+                                            class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all disabled:opacity-50">
+                                        Envoyer
+                                    </button>
+                                </form>
+                                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
+                                    Les commandes ne sont acceptées que lorsque le serveur tourne.
+                                </p>
+                            </section>
+                        <% } %>
                     </div>
-                    <button type="submit" class="w-full md:w-auto bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                        <span class="material-symbols-outlined">restart_alt</span> Réinstaller
-                    </button>
-                </form>
-                <% if (eggsError) { %>
-                    <p class="mt-4 font-label-sm text-label-sm text-error uppercase">Erreur eggs : <%= eggsError %></p>
-                <% } %>
+
+                    <% if (consoleEnabled) { %>
+                        <!-- Onglet Sauvegardes -->
+                        <div data-tab-panel="sauvegardes" id="server-panel-sauvegardes" role="tabpanel"
+                             aria-labelledby="server-tab-sauvegardes" class="flex flex-col gap-gutter">
+                            <section id="sauvegardes" class="bg-surface brutal-border brutal-shadow p-6">
+                                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
+                                    <h2 class="font-headline-md text-headline-md uppercase">Sauvegardes</h2>
+                                    <% if (backupLimit !== null && backupLimit !== undefined) { %>
+                                        <% const used = backups ? backups.length : 0; %>
+                                        <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface px-3 py-2 <%= backupLimit > 0 && used >= backupLimit ? 'bg-error-container text-on-error-container border-error' : 'bg-surface-variant' %>">
+                                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">database</span>
+                                            <%= used %> / <%= backupLimit %> slot<%= backupLimit > 1 ? 's' : '' %>
+                                        </span>
+                                    <% } %>
+                                </div>
+
+                                <%# Le client doit savoir qu'une rotation automatique peut
+                                    supprimer sa plus ancienne sauvegarde sans qu'il agisse. %>
+                                <% if (autoBackupHours > 0) { %>
+                                    <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
+                                        <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">schedule</span>
+                                        <div>
+                                            Une sauvegarde automatique est créée toutes les <%= autoBackupHours %> heures.
+                                            <% if (backupLimit !== null && backupLimit > 0) { %>
+                                                Quand les <%= backupLimit %> slot<%= backupLimit > 1 ? 's sont occupés' : ' est occupé' %>, la plus ancienne est supprimée pour laisser la place à la nouvelle.
+                                            <% } %>
+                                        </div>
+                                    </div>
+                                <% } %>
+
+                                <% if (backupsError) { %>
+                                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
+                                        Sauvegardes indisponibles : <%= backupsError %>
+                                    </div>
+                                <% } %>
+
+                                <form action="/servers/<%= server.id %>/backups" method="POST" class="flex flex-col sm:flex-row gap-3 mb-6">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <label for="backup-name" class="sr-only">Nom de la sauvegarde</label>
+                                    <input type="text" id="backup-name" name="name" maxlength="100" placeholder="Nom (optionnel)"
+                                           class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
+                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
+                                        Créer une sauvegarde
+                                    </button>
+                                </form>
+
+                                <% if (!backups || backups.length === 0) { %>
+                                    <div class="border-2 border-dashed border-outline-variant p-8 text-center">
+                                        <p class="font-body-md text-body-md text-on-surface-variant">Aucune sauvegarde pour l'instant.</p>
+                                        <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">Le nombre de sauvegardes dépend des slots inclus dans ton offre.</p>
+                                    </div>
+                                <% } else { %>
+                                    <div class="overflow-x-auto">
+                                        <table class="w-full border-collapse">
+                                            <thead>
+                                                <tr class="border-b-2 border-on-surface text-left font-label-sm text-label-sm uppercase text-on-surface-variant">
+                                                    <th class="py-2 pr-4">Nom</th>
+                                                    <th class="py-2 pr-4">Taille</th>
+                                                    <th class="py-2 pr-4">Créée le</th>
+                                                    <th class="py-2 pr-4">État</th>
+                                                    <th class="py-2 text-right">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <% backups.forEach(backup => { %>
+                                                    <% const done = Boolean(backup.completed_at); %>
+                                                    <tr class="border-b border-outline-variant align-middle">
+                                                        <td class="py-3 pr-4 font-body-md text-body-md break-all"><%= backup.name %></td>
+                                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= backup.bytes ? (backup.bytes / 1048576).toFixed(1) + ' Mo' : '—' %></td>
+                                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= new Date(backup.created_at).toLocaleString('fr-CH') %></td>
+                                                        <td class="py-3 pr-4">
+                                                            <span class="inline-block border-2 border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase <%= done ? (backup.is_successful ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container border-error') : 'bg-surface-variant' %>">
+                                                                <%= done ? (backup.is_successful ? 'Prête' : 'Échouée') : 'En cours' %>
+                                                            </span>
+                                                        </td>
+                                                        <td class="py-3">
+                                                            <div class="flex flex-wrap gap-2 justify-end">
+                                                                <% if (done && backup.is_successful) { %>
+                                                                    <a href="/servers/<%= server.id %>/backups/<%= backup.uuid %>/download"
+                                                                       class="font-label-sm text-label-sm uppercase px-3 py-2 bg-surface border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Télécharger</a>
+                                                                    <form action="/servers/<%= server.id %>/backups/<%= backup.uuid %>/restore" method="POST" class="inline"
+                                                                          data-confirm="Restaurer « <%= backup.name %> » ? Le contenu actuel du serveur sera remplacé.">
+                                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-secondary-container text-on-secondary-container border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Restaurer</button>
+                                                                    </form>
+                                                                <% } %>
+                                                                <%# Pterodactyl refuse la suppression à un collaborateur :
+                                                                    mieux vaut ne pas lui proposer le bouton. %>
+                                                                <% if (isOwner) { %>
+                                                                    <form action="/servers/<%= server.id %>/backups/<%= backup.uuid %>/delete" method="POST" class="inline"
+                                                                          data-confirm="Supprimer la sauvegarde « <%= backup.name %> » ? Cette action est irréversible.">
+                                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Supprimer</button>
+                                                                    </form>
+                                                                <% } %>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                <% }) %>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                <% } %>
+                            </section>
+                        </div>
+                    <% } %>
+
+                    <% if (hasStartup || hasEggs) { %>
+                        <%#
+                            Onglet Configuration : régler les variables de l'egg et
+                            réinstaller vont de pair — la seconde est obligatoire pour
+                            que les premières s'appliquent. Les séparer obligeait à
+                            faire l'aller-retour entre deux bouts de page éloignés.
+                        %>
+                        <div data-tab-panel="configuration" id="server-panel-configuration" role="tabpanel"
+                             aria-labelledby="server-tab-configuration" class="flex flex-col gap-gutter">
+
+                            <%# Variables de l'egg : version du jeu, fichier .jar, options de la JVM.
+                                Sans elles le client ne peut rien regler de son serveur. %>
+                            <% if (hasStartup) { %>
+                                <section id="demarrage" class="bg-surface brutal-border brutal-shadow p-6">
+                                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Configuration du serveur</h2>
+                                    <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
+                                        <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">info</span>
+                                        <p>
+                                            Modifier une valeur ne l&#39;applique pas immediatement : le serveur continue de tourner avec
+                                            sa configuration actuelle. <strong>Une reinstallation est obligatoire</strong> pour qu&#39;un
+                                            changement de version ou de variante prenne effet.
+                                        </p>
+                                    </div>
+                                    <form action="/servers/<%= server.id %>/startup" method="POST" class="flex flex-col gap-5">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <% startupVars.forEach(v => { %>
+                                            <div>
+                                                <label for="var-<%= v.key %>" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= v.name %></label>
+                                                <input type="text" id="var-<%= v.key %>" name="var_<%= v.key %>" value="<%= v.value %>"
+                                                       <%= v.editable ? '' : 'disabled' %>
+                                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-label-sm text-[14px] focus:outline-none focus:border-primary disabled:opacity-60">
+                                                <% if (v.description) { %>
+                                                    <p class="font-body-md text-body-md text-on-surface-variant mt-1"><%= v.description %></p>
+                                                <% } %>
+                                                <% if (!v.editable) { %>
+                                                    <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-1">Impose par le type de serveur, non modifiable.</p>
+                                                <% } %>
+                                            </div>
+                                        <% }) %>
+                                        <button type="submit" class="self-start font-label-sm text-label-sm uppercase px-6 py-4 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                                            Enregistrer la configuration
+                                        </button>
+                                    </form>
+                                </section>
+                            <% } %>
+
+                            <% if (hasEggs) { %>
+                                <section id="egg" class="bg-surface brutal-border brutal-shadow p-6">
+                                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Changer d'egg / Réinstaller</h2>
+                                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md flex items-start gap-3">
+                                        <span class="material-symbols-outlined text-[24px]">warning</span>
+                                        <p><strong>La réinstallation ne supprime pas tout</strong>, mais <strong>des pertes de données sont possibles</strong> : le script d&#39;installation est rejoué et peut écraser les fichiers qu&#39;il gère, notamment la configuration et les fichiers du jeu. Fais une sauvegarde avant.<br>Elle est en revanche <strong>obligatoire</strong> après un changement de version ou de type de serveur : sans elle, la nouvelle configuration ne sera pas appliquée.</p>
+                                    </div>
+                                    <form action="/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end" data-confirm="Lancer la réinstallation ? Le script d’installation sera rejoué : des pertes de données sont possibles, notamment sur la configuration et les fichiers du jeu.">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <div class="flex-1 w-full">
+                                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de serveur</label>
+                                            <select name="egg_id" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                                                <% eggs.forEach(egg => { %>
+                                                    <option value="<%= egg.pterodactyl_egg_id %>"><%= egg.name %></option>
+                                                <% }) %>
+                                            </select>
+                                        </div>
+                                        <button type="submit" class="w-full md:w-auto bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                                            <span class="material-symbols-outlined">restart_alt</span> Réinstaller
+                                        </button>
+                                    </form>
+                                    <% if (eggsError) { %>
+                                        <p class="mt-4 font-label-sm text-label-sm text-error uppercase">Erreur eggs : <%= eggsError %></p>
+                                    <% } %>
+                                </section>
+                            <% } %>
+                        </div>
+                    <% } %>
+
+                    <% if (isOwner) { %>
+                        <%#
+                            Onglet Accès : qui peut entrer, et par quel moyen. SFTP
+                            (machine) et collaborateurs (humains) répondent à la même
+                            question, ils se lisent donc au même endroit.
+                        %>
+                        <div data-tab-panel="acces" id="server-panel-acces" role="tabpanel"
+                             aria-labelledby="server-tab-acces" class="flex flex-col gap-gutter">
+
+                            <%#
+                                SFTP : réservé au propriétaire. Les identifiants sont les siens,
+                                personnels, et ne peuvent donc pas être partagés avec ses
+                                collaborateurs.
+                            %>
+                            <section id="sftp" class="bg-surface brutal-border brutal-shadow p-6">
+                                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
+                                    <h2 class="font-headline-md text-headline-md uppercase">Accès SFTP</h2>
+                                    <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
+                                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">key</span>
+                                        Identifiants personnels
+                                    </span>
+                                </div>
+
+                                <% if (sftpError) { %>
+                                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
+                                        Accès SFTP indisponible : <%= sftpError %>
+                                    </div>
+                                <% } %>
+
+                                <%#
+                                    Le mot de passe n'existe qu'à cet instant : il est envoyé au
+                                    panel puis oublié. Il n'est jamais relu depuis la base.
+                                %>
+                                <% if (sftpPassword) { %>
+                                    <div class="mb-6 p-4 border-border-width-thick border-primary bg-primary-container text-on-primary-container neo-shadow">
+                                        <div class="font-label-sm text-label-sm uppercase mb-3 flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">password</span>
+                                            Nouveau mot de passe SFTP
+                                        </div>
+                                        <p class="select-all break-all bg-surface text-on-surface border-2 border-on-surface p-3 font-label-sm text-[16px] mb-3"><%= sftpPassword %></p>
+                                        <p class="font-body-md text-body-md">
+                                            <strong>Copie-le maintenant.</strong> C'est la seule et unique fois qu'il s'affiche :
+                                            il ne sera plus jamais visible, ni ici ni ailleurs. Si tu le perds, il faudra en
+                                            régénérer un nouveau.
+                                        </p>
+                                    </div>
+                                <% } %>
+
+                                <% if (sftp) { %>
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Hôte</div>
+                                            <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.host %></div>
+                                        </div>
+                                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Port</div>
+                                            <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.port %></div>
+                                        </div>
+                                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Utilisateur</div>
+                                            <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.username %></div>
+                                        </div>
+                                    </div>
+                                <% } else if (!sftpError) { %>
+                                    <div class="border-2 border-dashed border-outline-variant p-8 text-center mb-6">
+                                        <p class="font-body-md text-body-md text-on-surface-variant">Les informations de connexion SFTP ne sont pas encore disponibles pour ce serveur.</p>
+                                    </div>
+                                <% } %>
+
+                                <form action="/servers/<%= server.id %>/sftp/password" method="POST"
+                                      data-confirm="Régénérer le mot de passe SFTP ? L'ancien mot de passe cessera immédiatement de fonctionner : tous les clients FTP et scripts qui l'utilisent seront déconnectés tant qu'ils n'auront pas le nouveau.">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                                        <span class="material-symbols-outlined">autorenew</span> Régénérer le mot de passe SFTP
+                                    </button>
+                                </form>
+                                <p class="font-body-md text-body-md text-on-surface-variant mt-4">
+                                    Le mot de passe SFTP n'est pas conservé en clair chez nous : il ne peut donc pas être réaffiché,
+                                    seulement remplacé par un nouveau.
+                                </p>
+                            </section>
+
+                            <%#
+                                Collaborateurs : le propriétaire seul décide qui accède au serveur.
+                            %>
+                            <section id="collaborateurs" class="bg-surface brutal-border brutal-shadow p-6">
+                                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
+                                    <h2 class="font-headline-md text-headline-md uppercase">Collaborateurs</h2>
+                                    <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
+                                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
+                                        <%= collaborators ? collaborators.length : 0 %>
+                                    </span>
+                                </div>
+
+                                <% if (collaboratorsError) { %>
+                                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
+                                        Collaborateurs indisponibles : <%= collaboratorsError %>
+                                    </div>
+                                <% } %>
+
+                                <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
+                                    <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">info</span>
+                                    <div>
+                                        Un collaborateur peut utiliser la console, les actions d'alimentation, le gestionnaire de
+                                        fichiers et les sauvegardes (création, téléchargement, restauration).
+                                        Il ne peut pas accéder à la facturation, renouveler l'abonnement, réinstaller ou supprimer
+                                        le serveur, supprimer une sauvegarde, ni gérer les collaborateurs.
+                                    </div>
+                                </div>
+
+                                <form action="/servers/<%= server.id %>/collaborators" method="POST" class="flex flex-col sm:flex-row gap-3 mb-2">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <label for="collaborator-email" class="sr-only">Email du collaborateur</label>
+                                    <input type="email" id="collaborator-email" name="email" maxlength="255" required placeholder="email@exemple.ch"
+                                           class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
+                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
+                                        Ajouter
+                                    </button>
+                                </form>
+                                <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                                    La personne doit déjà avoir un compte PinCloud : saisis l'adresse email de ce compte.
+                                    Si elle n'en a pas encore, demande-lui d'en créer un avant de l'ajouter.
+                                </p>
+
+                                <% if (!collaborators || collaborators.length === 0) { %>
+                                    <div class="border-2 border-dashed border-outline-variant p-8 text-center">
+                                        <p class="font-body-md text-body-md text-on-surface-variant">Aucun collaborateur pour l'instant.</p>
+                                        <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">Tu es la seule personne à gérer ce serveur.</p>
+                                    </div>
+                                <% } else { %>
+                                    <div class="overflow-x-auto">
+                                        <table class="w-full border-collapse">
+                                            <thead>
+                                                <tr class="border-b-2 border-on-surface text-left font-label-sm text-label-sm uppercase text-on-surface-variant">
+                                                    <th class="py-2 pr-4">Nom</th>
+                                                    <th class="py-2 pr-4">Email</th>
+                                                    <th class="py-2 pr-4">Ajouté le</th>
+                                                    <th class="py-2 text-right">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <% collaborators.forEach(c => { %>
+                                                    <tr class="border-b border-outline-variant align-middle">
+                                                        <td class="py-3 pr-4 font-body-md text-body-md break-all"><%= c.name %></td>
+                                                        <td class="py-3 pr-4 font-label-sm text-label-sm break-all"><%= c.email %></td>
+                                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= new Date(c.created_at).toLocaleDateString('fr-CH') %></td>
+                                                        <td class="py-3">
+                                                            <div class="flex flex-wrap gap-2 justify-end">
+                                                                <form action="/servers/<%= server.id %>/collaborators/<%= c.user_id %>/delete" method="POST" class="inline"
+                                                                      data-confirm="Retirer <%= c.email %> des collaborateurs ? Cette personne perdra immédiatement l'accès au serveur.">
+                                                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Retirer</button>
+                                                                </form>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                <% }) %>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                <% } %>
+                            </section>
+                        </div>
+                    <% } %>
+
+                    <% if (hasBilling) { %>
+                        <%#
+                            Onglet Abonnement : ce qui touche à l'argent. Le rappel de
+                            facturation et le formulaire de renouvellement se répondent,
+                            ils sont donc réunis ici plutôt que dispersés entre la carte
+                            d'état et le bas de page.
+                        %>
+                        <div data-tab-panel="abonnement" id="server-panel-abonnement" role="tabpanel"
+                             aria-labelledby="server-tab-abonnement" class="flex flex-col gap-gutter">
+
+                            <section id="abonnement" class="bg-surface brutal-border brutal-shadow p-6">
+                                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Abonnement</h2>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                                    <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Échéance</div>
+                                        <div class="font-body-md text-body-md"><%= expiry.hasExpiry ? expiry.dateLabel : 'Illimitée' %></div>
+                                    </div>
+                                    <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Temps restant</div>
+                                        <div class="font-body-md text-body-md"><%= expiry.label %></div>
+                                    </div>
+                                    <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Dernière facture</div>
+                                        <% if (invoice) { %>
+                                            <a href="/invoices/<%= invoice.id %>" class="font-body-md text-body-md font-bold text-primary hover:underline break-all"><%= invoice.invoice_number %></a>
+                                        <% } else { %>
+                                            <div class="font-body-md text-body-md text-on-surface-variant">—</div>
+                                        <% } %>
+                                    </div>
+                                </div>
+
+                                <% if (hasRenewal) { %>
+                                    <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-2 border-on-surface pb-2">Renouveler l'abonnement</h3>
+                                    <% if (expiry.expired) { %>
+                                        <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md flex items-start gap-3">
+                                            <span class="material-symbols-outlined text-[24px]">warning</span>
+                                            <p><strong>Abonnement échu.</strong> Ce serveur est suspendu et sera supprimé définitivement si l'abonnement n'est pas renouvelé.</p>
+                                        </div>
+                                    <% } else if (expiry.level === 'critical' || expiry.level === 'soon') { %>
+                                        <div class="mb-6 p-4 border-border-width-thick bg-primary-container text-on-primary-container border-on-surface neo-shadow font-body-md text-body-md flex items-start gap-3">
+                                            <span class="material-symbols-outlined text-[24px]">schedule</span>
+                                            <p>Ton abonnement se termine le <strong><%= expiry.dateLabel %></strong> (<%= expiry.label %>). Renouvelle-le pour éviter la suspension du serveur.</p>
+                                        </div>
+                                    <% } %>
+                                    <form action="/servers/<%= server.id %>/renew" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <div class="flex-1 w-full">
+                                            <label for="renew-months" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Durée à ajouter</label>
+                                            <select id="renew-months" name="months" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                                                <% billingPeriods.forEach(period => { %>
+                                                    <option value="<%= period.months %>" <%= parseInt(server.months || 1, 10) === period.months ? 'selected' : '' %>>
+                                                        <%= period.name %><% if (parseFloat(period.discount_percent) > 0) { %> (-<%= parseFloat(period.discount_percent) %>%)<% } %>
+                                                    </option>
+                                                <% }) %>
+                                            </select>
+                                        </div>
+                                        <button type="submit" class="w-full md:w-auto bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                                            <span class="material-symbols-outlined">autorenew</span> Renouveler
+                                        </button>
+                                    </form>
+                                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-4 uppercase">
+                                        Une facture est générée puis réglée en ligne. La durée choisie s'ajoute au temps restant<% if (expiry.hasExpiry) { %>, à partir du <%= expiry.dateLabel %><% } %>.
+                                    </p>
+                                <% } %>
+                            </section>
+                        </div>
+                    <% } %>
+
+                </div>
             </div>
-        <% } %>
+        </div>
     </main>
 
     <%- include('partials/footer', { content: {} }) %>
 
     <script src="/js/scripts.js"></script>
+    <script src="/js/server-tabs.js"></script>
     <% if (consoleEnabled) { %>
         <script src="/js/console.js"></script>
     <% } %>

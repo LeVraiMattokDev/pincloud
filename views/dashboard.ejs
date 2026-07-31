@@ -4,6 +4,15 @@
     <%- include('partials/head') %>
     <meta name="csrf-token" content="<%= csrfToken %>">
     <style>
+        /*
+            Les contrôles de la liste portent `flex` : sans cette règle, l'ordre
+            des utilitaires Tailwind déciderait seul lequel de `flex` ou `hidden`
+            l'emporte. Or `hidden` doit gagner tant que le script n'a pas
+            confirmé sa présence (dégradation sans JavaScript).
+        */
+        [data-server-filters].hidden {
+            display: none !important;
+        }
         /* Onglets du dashboard */
         .dash-tab-active {
             background-color: #fdd400;
@@ -125,9 +134,79 @@
                     <a href="/configurer" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Configurer mon serveur</a>
                 </div>
             <% } else { %>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter mb-gutter">
+                <%
+                    // Regroupement des statuts pour le filtre. Pterodactyl parle
+                    // running/offline, la base parle active/suspended/pending :
+                    // le client, lui, ne connaît que « en marche », « hors ligne »
+                    // et « suspendu ». Tout le reste (installation, démarrage,
+                    // serveur pas encore provisionné) tombe dans « autre » —
+                    // sinon ces serveurs ne seraient joignables par aucun filtre.
+                    function serverStatusGroup(s) {
+                        const raw = String(s.ptero_status || s.status || '').toLowerCase();
+                        if (raw === 'suspended') return 'suspended';
+                        if (raw === 'running' || raw === 'online') return 'running';
+                        if (raw === 'offline' || raw === 'stopped') return 'offline';
+                        return 'other';
+                    }
+                    const hasOtherStatus = servers.some(s => serverStatusGroup(s) === 'other');
+                %>
+
+                <%#
+                    Contrôles de la liste. Masqués dans le HTML servi : sans
+                    JavaScript ils ne filtreraient rien, et proposer un champ
+                    inerte est pire que ne rien proposer. Le script les révèle.
+                    La grille, elle, est toujours complète et rendue côté serveur.
+                %>
+                <div data-server-filters class="hidden mb-gutter bg-surface brutal-border brutal-shadow p-4 flex flex-col lg:flex-row lg:items-end gap-4">
+                    <div class="flex-1">
+                        <label for="server-search" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Rechercher</label>
+                        <input type="search" id="server-search" data-server-search autocomplete="off" placeholder="Nom du serveur…"
+                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                    </div>
+                    <div class="lg:w-52">
+                        <label for="server-status-filter" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Statut</label>
+                        <select id="server-status-filter" data-server-status-filter
+                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                            <option value="all">Tous</option>
+                            <option value="running">En marche</option>
+                            <option value="offline">Hors ligne</option>
+                            <option value="suspended">Suspendu</option>
+                            <% if (hasOtherStatus) { %><option value="other">Autre</option><% } %>
+                        </select>
+                    </div>
+                    <div class="lg:w-64">
+                        <label for="server-sort" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Trier par</label>
+                        <select id="server-sort" data-server-sort
+                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                            <option value="name">Nom (A → Z)</option>
+                            <option value="created">Déploiement (récent d'abord)</option>
+                            <option value="expiry">Échéance (la plus proche)</option>
+                        </select>
+                    </div>
+                    <button type="button" data-server-reset
+                            class="font-label-sm text-label-sm uppercase px-4 py-3 bg-surface-container-highest text-on-surface border-border-width-thick border-on-surface neo-shadow-sm neo-hover neo-active transition-all">
+                        Réinitialiser
+                    </button>
+                </div>
+
+                <p data-server-count role="status" aria-live="polite"
+                   class="hidden mb-4 font-label-sm text-label-sm uppercase text-on-surface-variant"></p>
+
+                <div data-server-grid class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter mb-gutter">
                     <% servers.forEach(server => { %>
-                        <a href="/servers/<%= server.id %>" data-server-id="<%= server.id %>" class="server-card relative block cursor-pointer bg-surface brutal-border brutal-shadow p-5 neo-hover transition-all group">
+                        <%
+                            const statusGroup = serverStatusGroup(server);
+                            const serverExpiry = server.expiry || {};
+                            // Timestamp brut : le tri ne doit pas dépendre du
+                            // libellé localisé affiché dans la carte.
+                            const expiryTs = serverExpiry.expiresAt ? new Date(serverExpiry.expiresAt).getTime() : '';
+                        %>
+                        <a href="/servers/<%= server.id %>" data-server-id="<%= server.id %>"
+                           data-server-name="<%= server.name %>"
+                           data-server-status="<%= statusGroup %>"
+                           data-server-created="<%= server.created_at ? new Date(server.created_at).getTime() : '' %>"
+                           data-server-expiry="<%= expiryTs %>"
+                           class="server-card relative block cursor-pointer bg-surface brutal-border brutal-shadow p-5 neo-hover transition-all group">
                             <div class="flex justify-between items-start gap-2 mb-4">
                                 <div>
                                     <h3 class="font-headline-md text-headline-md uppercase"><%= server.name %></h3>
@@ -204,6 +283,14 @@
                         </a>
                     <% }) %>
                 </div>
+
+                <%# Affiché par le script quand la recherche ou le filtre ne
+                    laisse aucune carte : une grille vide sans explication
+                    ressemble à une perte de données. %>
+                <div data-server-empty class="hidden bg-surface brutal-border brutal-shadow p-8 text-center mb-gutter">
+                    <h3 class="font-headline-md text-headline-md uppercase mb-4">Aucun résultat</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant">Aucun serveur ne correspond à ta recherche.</p>
+                </div>
             <% } %>
         </section>
 
@@ -251,5 +338,6 @@
 
     <script src="/js/scripts.js"></script>
     <script src="/js/dashboard.js"></script>
+    <script src="/js/dashboard-servers.js"></script>
 </body>
 </html>
