@@ -74,6 +74,29 @@
         if (el) el.textContent = value;
     }
 
+    // Limites de l'offre, lues sur le conteneur des tuiles. Une limite absente
+    // ou nulle signifie « sans limite » côté Pterodactyl : on n'affiche alors
+    // que la valeur consommée.
+    const statsBox = document.getElementById("console-stats");
+    const limits = {
+        memoryMb: statsBox ? parseInt(statsBox.dataset.limitMemory, 10) : NaN,
+        diskMb: statsBox ? parseInt(statsBox.dataset.limitDisk, 10) : NaN,
+        cpu: statsBox ? parseInt(statsBox.dataset.limitCpu, 10) : NaN,
+    };
+
+    function hasLimit(value) {
+        return Number.isFinite(value) && value > 0;
+    }
+
+    // Mo -> même échelle que formatBytes, pour que « 512 Mo / 2.00 Go » reste lisible.
+    function formatMb(mb) {
+        return mb >= 1024 ? (mb / 1024).toFixed(2) + " Go" : mb + " Mo";
+    }
+
+    function withLimit(used, limitMb) {
+        return hasLimit(limitMb) ? used + " / " + formatMb(limitMb) : used;
+    }
+
     function applyStats(raw) {
         let stats;
         try {
@@ -82,10 +105,19 @@
             return;
         }
         if (!stats) return;
-        setStat("stat-cpu", typeof stats.cpu_absolute === "number" ? stats.cpu_absolute.toFixed(1) + " %" : "—");
-        const mem = stats.memory_bytes;
-        setStat("stat-ram", formatBytes(mem));
-        setStat("stat-disk", formatBytes(stats.disk_bytes));
+
+        if (typeof stats.cpu_absolute === "number") {
+            // cpu_limit est un pourcentage d'un cœur : 200 % = 2 cœurs alloués.
+            setStat("stat-cpu", hasLimit(limits.cpu)
+                ? stats.cpu_absolute.toFixed(1) + " % / " + limits.cpu + " %"
+                : stats.cpu_absolute.toFixed(1) + " %");
+        } else {
+            setStat("stat-cpu", "—");
+        }
+
+        setStat("stat-ram", withLimit(formatBytes(stats.memory_bytes), limits.memoryMb));
+        setStat("stat-disk", withLimit(formatBytes(stats.disk_bytes), limits.diskMb));
+
         const net = stats.network || {};
         setStat("stat-net", "↓ " + formatBytes(net.rx_bytes) + "  ↑ " + formatBytes(net.tx_bytes));
         if (stats.state) applyState(stats.state);

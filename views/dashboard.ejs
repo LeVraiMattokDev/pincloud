@@ -11,9 +11,6 @@
             border-color: #1b1b1b !important;
             box-shadow: 2px 2px 0px 0px rgba(27, 27, 27, 1);
         }
-        /* Panneau latéral serveur */
-        #server-drawer { transition: transform 200ms ease; }
-        #server-drawer.drawer-open { transform: translateX(0); }
     </style>
 </head>
 <body class="flex flex-col md:flex-row h-auto md:h-screen font-body-md overflow-x-hidden md:overflow-hidden bg-background">
@@ -237,20 +234,6 @@
             </div>
         </section>
     </main>
-
-    <!-- Overlay du panneau latéral -->
-    <div id="drawer-overlay" class="fixed inset-0 bg-on-surface/50 z-40 hidden"></div>
-
-    <!-- Panneau latéral : gestion d'un serveur -->
-    <aside id="server-drawer" class="fixed top-0 right-0 h-full w-full md:w-[520px] bg-surface border-l-4 border-on-surface z-50 translate-x-full flex flex-col" aria-hidden="true">
-        <div class="bg-surface-container border-b-border-width-thick border-on-surface p-4 flex justify-between items-center shrink-0">
-            <h3 id="server-drawer-title" class="font-headline-md text-headline-md uppercase truncate">Serveur</h3>
-            <button id="server-drawer-close" type="button" class="brutal-border bg-surface p-1 neo-shadow-sm neo-hover transition-all" aria-label="Fermer">
-                <span class="material-symbols-outlined block">close</span>
-            </button>
-        </div>
-        <div id="server-drawer-content" class="flex-1 overflow-y-auto p-5"></div>
-    </aside>
 
     <!-- Modal générique (factures, tickets) -->
     <div id="app-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">

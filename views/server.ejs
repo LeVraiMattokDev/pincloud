@@ -180,13 +180,23 @@
                         </div>
                     <% } %>
 
+                    <%#
+                        Les limites de l'offre sont passées en data-* : sans elles,
+                        les tuiles n'affichaient qu'une valeur absolue, impossible
+                        à situer par rapport à ce que le client a acheté.
+                        Le CPU est en pourcentage d'un cœur : 200 = 2 cœurs, et 0
+                        signifie « sans limite » chez Pterodactyl.
+                    %>
                     <!-- Statistiques temps réel -->
-                    <div id="console-stats" class="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+                    <div id="console-stats" class="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4"
+                         data-limit-memory="<%= offerLimits && offerLimits.memory_mb ? offerLimits.memory_mb : '' %>"
+                         data-limit-disk="<%= offerLimits && offerLimits.disk_mb ? offerLimits.disk_mb : '' %>"
+                         data-limit-cpu="<%= offerLimits && offerLimits.cpu_limit ? offerLimits.cpu_limit : '' %>">
                         <% const statTiles = [['CPU','cpu'],['Mémoire','ram'],['Disque','disk'],['Réseau','net']]; %>
                         <% statTiles.forEach(([label, key]) => { %>
                             <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
                                 <div class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= label %></div>
-                                <div id="stat-<%= key %>" class="font-headline-md text-headline-md">—</div>
+                                <div id="stat-<%= key %>" class="font-headline-md text-[18px] leading-tight">—</div>
                             </div>
                         <% }) %>
                     </div>
