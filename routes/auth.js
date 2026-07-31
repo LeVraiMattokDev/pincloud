@@ -7,6 +7,7 @@ const { requireGuest } = require("../middleware/auth");
 const { getSetting } = require("../lib/settings");
 const mailer = require("../lib/mailer");
 const verification = require("../lib/verification");
+const twofactor = require("../lib/twofactor");
 
 const router = express.Router();
 
@@ -216,6 +217,19 @@ router.post(
                 });
             }
 
+            // Double authentification : le mot de passe est validé, mais la
+            // session n'est PAS ouverte. On ne mémorise qu'une intention de
+            // connexion, sans aucun droit, jusqu'à la saisie du code.
+            if (twofactor.isEnabled(user)) {
+                req.session.pendingTwoFactor = {
+                    userId: user.id,
+                    // Horodatage : une intention abandonnée ne doit pas rester
+                    // valable indéfiniment dans un cookie de session.
+                    at: Date.now(),
+                };
+                return res.redirect("/login/2fa");
+            }
+
             return startSession(req, {
                 userId: user.id,
                 userEmail: user.email,
@@ -239,6 +253,132 @@ router.post(
                 error: "Une erreur est survenue. Réessaie plus tard.",
                 values: req.body,
             });
+        }
+    }
+);
+
+// ---------------------- DOUBLE AUTHENTIFICATION ----------------------
+//
+// Deuxième étape de la connexion. À ce stade le mot de passe a été validé mais
+// aucune session n'est ouverte : req.session.pendingTwoFactor ne porte qu'un
+// identifiant, sans le moindre droit.
+
+// Une intention de connexion expire : un cookie de session abandonné sur un
+// poste partagé ne doit pas rester utilisable des heures.
+const PENDING_2FA_TTL_MS = 10 * 60 * 1000;
+
+// Six chiffres, c'est un million de possibilités : sans limite, elles se
+// parcourent. Le compteur porte sur l'IP ET sur le compte visé.
+const twoFactorLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+        const pending = req.session && req.session.pendingTwoFactor;
+        return `${req.ip}:${pending ? pending.userId : "anon"}`;
+    },
+    handler: (req, res) => {
+        res.status(429).render("login-2fa", {
+            title: "Vérification en deux étapes",
+            error: "Trop de tentatives. Réessaie dans quelques minutes.",
+            useRecovery: false,
+        });
+    },
+});
+
+function readPending(req) {
+    const pending = req.session && req.session.pendingTwoFactor;
+    if (!pending || !pending.userId) return null;
+    if (!pending.at || Date.now() - pending.at > PENDING_2FA_TTL_MS) {
+        delete req.session.pendingTwoFactor;
+        return null;
+    }
+    return pending;
+}
+
+// GET /login/2fa
+router.get("/login/2fa", requireGuest, (req, res) => {
+    if (!readPending(req)) return res.redirect("/login");
+    res.render("login-2fa", {
+        title: "Vérification en deux étapes",
+        error: null,
+        useRecovery: req.query.secours === "1",
+    });
+});
+
+// POST /login/2fa
+router.post(
+    "/login/2fa",
+    requireGuest,
+    twoFactorLimiter,
+    [body("token").trim().notEmpty().withMessage("Le code est requis.")],
+    async (req, res) => {
+        const pending = readPending(req);
+        if (!pending) {
+            return res.redirect("/login");
+        }
+
+        const useRecovery = !!req.body.use_recovery;
+        const fail = (message) =>
+            res.status(401).render("login-2fa", {
+                title: "Vérification en deux étapes",
+                error: message,
+                useRecovery,
+            });
+
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) return fail(errors.array()[0].msg);
+
+        try {
+            const result = await query("SELECT * FROM users WHERE id = $1", [pending.userId]);
+            const user = result.rows[0];
+
+            // Le compte a pu être suspendu ou son 2FA désactivé entre les deux
+            // étapes : on revalide tout, la première étape ne fait pas foi.
+            if (!user || !user.active || !twofactor.isEnabled(user)) {
+                delete req.session.pendingTwoFactor;
+                return res.redirect("/login");
+            }
+
+            const accepted = useRecovery
+                ? await twofactor.consumeRecoveryCode(user.id, req.body.token)
+                : await twofactor.verifyUserCode(user, req.body.token);
+
+            if (!accepted) {
+                return fail(useRecovery ? "Code de secours invalide ou déjà utilisé." : "Code incorrect.");
+            }
+
+            delete req.session.pendingTwoFactor;
+
+            // Prévient quand la réserve s'épuise : découvrir qu'il n'en reste
+            // aucun le jour où on perd son téléphone est trop tard.
+            let remaining = null;
+            if (useRecovery) {
+                remaining = await twofactor.countUnusedRecoveryCodes(user.id);
+            }
+
+            return startSession(req, {
+                userId: user.id,
+                userEmail: user.email,
+                userName: user.name,
+                userRole: user.role,
+            }, (sessionErr) => {
+                if (sessionErr) {
+                    console.error("Session regenerate error", sessionErr);
+                    return fail("Une erreur est survenue. Réessaie plus tard.");
+                }
+                if (remaining !== null && remaining <= 2) {
+                    req.session.flash = {
+                        type: "error",
+                        message: `Il ne te reste que ${remaining} code(s) de secours. Régénère-les depuis ton profil.`,
+                    };
+                }
+                return res.redirect(user.role === "admin" || user.role === "staff" ? "/admin" : "/dashboard");
+            });
+        } catch (err) {
+            console.error("2FA verify error", err);
+            return fail("Une erreur est survenue. Réessaie plus tard.");
         }
     }
 );

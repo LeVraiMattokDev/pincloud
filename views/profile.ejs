@@ -135,6 +135,108 @@
                 </div>
 
                 <%#
+                    Double authentification. Le secret et le QR ne transitent
+                    que par la session, jamais par l'URL : une URL se retrouve
+                    dans l'historique, les journaux du proxy et le Referer.
+                %>
+                <div id="securite" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">
+                        Double authentification
+                        <span class="ml-2 inline-block border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm <%= account.totp_enabled ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface-variant' %>">
+                            <%= account.totp_enabled ? 'Active' : 'Inactive' %>
+                        </span>
+                    </h2>
+
+                    <%# Codes de secours : affichés une seule fois, ils sont hachés en base. %>
+                    <% if (recoveryCodes && recoveryCodes.length > 0) { %>
+                        <div class="mb-6 p-4 border-border-width-thick border-on-surface bg-secondary-container text-on-secondary-container neo-shadow">
+                            <p class="font-label-sm text-label-sm uppercase font-bold mb-3">Codes de secours — note-les maintenant</p>
+                            <p class="font-body-md text-body-md mb-3">
+                                Chacun ne sert qu'une fois. Ils sont ta seule issue si tu perds ton téléphone&nbsp;;
+                                ils ne seront plus jamais affichés.
+                            </p>
+                            <ul class="grid grid-cols-2 gap-2 font-mono text-body-md">
+                                <% recoveryCodes.forEach(code => { %>
+                                    <li class="p-2 bg-surface-container-lowest border-border-width-thin border-on-surface text-center"><%= code %></li>
+                                <% }) %>
+                            </ul>
+                        </div>
+                    <% } %>
+
+                    <% if (account.totp_enabled) { %>
+                        <p class="font-body-md text-body-md text-on-surface-variant mb-4">
+                            Un code de ton application est demandé à chaque connexion.
+                            Il te reste <strong><%= recoveryCodesLeft %></strong> code(s) de secours.
+                        </p>
+
+                        <form action="/profile/2fa/recovery-codes" method="POST" class="flex flex-col gap-4 mb-6 pb-6 border-b-2 border-dashed border-outline-variant">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <div>
+                                <label for="rc-password" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe actuel</label>
+                                <input type="password" id="rc-password" name="password" required autocomplete="current-password"
+                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                            </div>
+                            <button type="submit" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                                Régénérer les codes de secours
+                            </button>
+                        </form>
+
+                        <form action="/profile/2fa/disable" method="POST" class="flex flex-col gap-4"
+                              data-confirm="Désactiver la double authentification ? Ton compte ne sera plus protégé que par son mot de passe.">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <div>
+                                <label for="d2fa-password" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe actuel</label>
+                                <input type="password" id="d2fa-password" name="password" required autocomplete="current-password"
+                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                            </div>
+                            <button type="submit" class="bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all">
+                                Désactiver
+                            </button>
+                        </form>
+
+                    <% } else if (totpSetup) { %>
+                        <p class="font-body-md text-body-md text-on-surface-variant mb-4">
+                            Scanne ce code avec ton application d'authentification (Google Authenticator, Aegis, 1Password…),
+                            puis saisis le code à 6 chiffres qu'elle affiche.
+                        </p>
+                        <div class="mb-4 flex flex-col items-center gap-3">
+                            <img src="<%= totpSetup.qr %>" alt="QR code de configuration" width="240" height="240"
+                                 class="border-border-width-thick border-on-surface bg-surface-container-lowest">
+                            <details class="w-full">
+                                <summary class="font-label-sm text-label-sm uppercase cursor-pointer text-on-surface-variant hover:text-primary text-center">
+                                    Impossible de scanner ? Saisie manuelle
+                                </summary>
+                                <p class="mt-2 p-3 bg-surface-container-lowest border-border-width-thin border-outline-variant font-mono text-body-md break-all text-center"><%= totpSetup.secret %></p>
+                            </details>
+                        </div>
+                        <form action="/profile/2fa/confirm" method="POST" class="flex flex-col gap-4">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <div>
+                                <label for="totp-token" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Code à 6 chiffres</label>
+                                <input type="text" id="totp-token" name="token" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000"
+                                       autocomplete="one-time-code"
+                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-mono text-body-md tracking-[0.3em] text-center focus:outline-none focus:border-primary">
+                            </div>
+                            <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                                Activer
+                            </button>
+                        </form>
+
+                    <% } else { %>
+                        <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                            Un code à usage unique en plus du mot de passe. Ton compte donne accès aux fichiers de tes serveurs,
+                            à tes identifiants SFTP et à ta facturation&nbsp;: le mot de passe seul en est aujourd'hui la seule protection.
+                        </p>
+                        <form action="/profile/2fa/setup" method="POST">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                                Activer la double authentification
+                            </button>
+                        </form>
+                    <% } %>
+                </div>
+
+                <%#
                     Moyen de paiement enregistré. Aucune donnée de carte ne
                     transite ni n'est stockée ici : Stripe héberge la saisie, on
                     ne conserve qu'un identifiant opaque et de quoi que le

@@ -17,6 +17,7 @@ const {
     applyCreditToInvoice,
 } = require("../lib/credits");
 const { savePaymentMethod, removePaymentMethod, getPaymentMethodOf } = require("../lib/autorenew");
+const twofactor = require("../lib/twofactor");
 const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
@@ -283,19 +284,39 @@ router.get("/profile", async (req, res, next) => {
         const result = await query(
             `SELECT id, email, name, role, active, phone, address, city, postal_code, country, company, vat_number,
                     support_signature, stripe_payment_method_id, payment_method_brand, payment_method_last4,
-                    payment_method_exp, created_at
+                    payment_method_exp, totp_enabled, created_at
              FROM users WHERE id = $1`,
             [req.session.userId]
         );
-        res.render("profile", {
-            title: "PinCloud - Mon profil",
-            account: result.rows[0],
-            paymentMethod: getPaymentMethodOf(result.rows[0]),
-            error: req.session.profileError || null,
-            success: req.session.profileSuccess || null,
-        });
+        const account = result.rows[0];
+
+        // Les valeurs à usage unique sont capturées PUIS retirées de la session
+        // AVANT le rendu. Supprimer après res.render() arrive trop tard :
+        // express-session sérialise la session pendant l'envoi de la réponse,
+        // donc la suppression n'est pas enregistrée et les codes de secours
+        // restaient affichés à chaque rechargement.
+        const totpSetup = req.session.totpSetup || null;
+        const recoveryCodes = req.session.recoveryCodes || null;
+        const profileError = req.session.profileError || null;
+        const profileSuccess = req.session.profileSuccess || null;
         delete req.session.profileError;
         delete req.session.profileSuccess;
+        delete req.session.recoveryCodes;
+
+        res.render("profile", {
+            title: "PinCloud - Mon profil",
+            account,
+            paymentMethod: getPaymentMethodOf(account),
+            // Écran d'activation en cours, et codes de secours fraîchement
+            // générés : les deux ne transitent qu'une fois, par la session.
+            totpSetup,
+            recoveryCodes,
+            recoveryCodesLeft: account && account.totp_enabled
+                ? await twofactor.countUnusedRecoveryCodes(account.id)
+                : 0,
+            error: profileError,
+            success: profileSuccess,
+        });
     } catch (err) {
         next(err);
     }
@@ -334,6 +355,131 @@ router.post(
             if (wantsJson) return res.json({ ok: true, message: "Profil mis à jour." });
             req.session.profileSuccess = "Profil mis à jour.";
             res.redirect("/profile");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// --- Double authentification -------------------------------------------------
+//
+// Trois routes : préparer (secret + QR), confirmer (exige un code valide),
+// désactiver (exige le mot de passe). Le secret est écrit en base dès la
+// préparation mais totp_enabled reste faux : rien ne change tant que le code
+// n'est pas prouvé, donc un abandon en cours de route ne verrouille personne.
+
+// POST /profile/2fa/setup
+router.post("/profile/2fa/setup", async (req, res, next) => {
+    try {
+        const result = await query("SELECT id, email, totp_enabled FROM users WHERE id = $1", [req.session.userId]);
+        const account = result.rows[0];
+        if (!account) return res.redirect("/profile");
+        if (account.totp_enabled) {
+            req.session.profileError = "La double authentification est déjà active.";
+            return res.redirect("/profile#securite");
+        }
+
+        const setup = await twofactor.beginSetup(account);
+        // Le QR et le secret transitent par la session, pas par l'URL : une URL
+        // se retrouve dans l'historique, les journaux du proxy et le Referer.
+        req.session.totpSetup = { qr: setup.qr, secret: setup.secret };
+        res.redirect("/profile#securite");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /profile/2fa/confirm
+router.post(
+    "/profile/2fa/confirm",
+    [body("token").trim().notEmpty().withMessage("Le code est requis.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.profileError = errors.array()[0].msg;
+            return res.redirect("/profile#securite");
+        }
+        try {
+            const result = await query("SELECT * FROM users WHERE id = $1", [req.session.userId]);
+            const account = result.rows[0];
+            if (!account || !account.totp_secret) {
+                req.session.profileError = "Commence par préparer la double authentification.";
+                return res.redirect("/profile#securite");
+            }
+
+            const outcome = await twofactor.confirmSetup(account, req.body.token);
+            if (!outcome.ok) {
+                req.session.profileError = "Code incorrect. Vérifie l'heure de ton téléphone et réessaie.";
+                return res.redirect("/profile#securite");
+            }
+
+            delete req.session.totpSetup;
+            // Les codes de secours ne sont montrés qu'une fois : ils sont
+            // hachés en base, on ne peut pas les réafficher ensuite.
+            req.session.recoveryCodes = outcome.recoveryCodes;
+            req.session.profileSuccess = "Double authentification activée. Note tes codes de secours.";
+            res.redirect("/profile#securite");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /profile/2fa/disable
+//
+// Exige le mot de passe : sans ça, une session volée suffirait à retirer
+// précisément la protection qui devait la rendre inutile.
+router.post(
+    "/profile/2fa/disable",
+    [body("password").notEmpty().withMessage("Le mot de passe est requis.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.profileError = errors.array()[0].msg;
+            return res.redirect("/profile#securite");
+        }
+        try {
+            const result = await query("SELECT id, password_hash FROM users WHERE id = $1", [req.session.userId]);
+            const account = result.rows[0];
+            if (!account || !(await bcrypt.compare(req.body.password, account.password_hash))) {
+                req.session.profileError = "Mot de passe incorrect.";
+                return res.redirect("/profile#securite");
+            }
+
+            await twofactor.disable(account.id);
+            req.session.profileSuccess = "Double authentification désactivée.";
+            res.redirect("/profile#securite");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /profile/2fa/recovery-codes : régénère le jeu complet.
+router.post(
+    "/profile/2fa/recovery-codes",
+    [body("password").notEmpty().withMessage("Le mot de passe est requis.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.profileError = errors.array()[0].msg;
+            return res.redirect("/profile#securite");
+        }
+        try {
+            const result = await query("SELECT id, password_hash, totp_enabled FROM users WHERE id = $1", [req.session.userId]);
+            const account = result.rows[0];
+            if (!account || !account.totp_enabled) {
+                req.session.profileError = "La double authentification n'est pas active.";
+                return res.redirect("/profile#securite");
+            }
+            if (!(await bcrypt.compare(req.body.password, account.password_hash))) {
+                req.session.profileError = "Mot de passe incorrect.";
+                return res.redirect("/profile#securite");
+            }
+
+            req.session.recoveryCodes = await twofactor.regenerateRecoveryCodes(account.id);
+            req.session.profileSuccess = "Nouveaux codes de secours. Les anciens ne fonctionnent plus.";
+            res.redirect("/profile#securite");
         } catch (err) {
             next(err);
         }
