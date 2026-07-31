@@ -77,42 +77,25 @@
                 <% } %>
             </div>
 
-            <!-- Actions Card -->
+            <%#
+                Les actions d'alimentation sont regroupées dans la console quand
+                celle-ci est disponible : c'est là qu'on suit l'effet d'un
+                démarrage ou d'un arrêt. Cette carte ne les conserve qu'en repli,
+                lorsque la console ne peut pas fonctionner.
+            %>
             <div class="md:col-span-2 bg-surface brutal-border brutal-shadow p-6">
-                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Actions</h2>
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <form action="/servers/<%= server.id %>/power" method="POST">
-                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <input type="hidden" name="signal" value="start">
-                        <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex flex-col items-center gap-2">
-                            <span class="material-symbols-outlined text-[24px]">play_arrow</span> Démarrer
-                        </button>
-                    </form>
-                    <form action="/servers/<%= server.id %>/power" method="POST">
-                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <input type="hidden" name="signal" value="stop">
-                        <button type="submit" class="w-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex flex-col items-center gap-2">
-                            <span class="material-symbols-outlined text-[24px]">stop</span> Arrêter
-                        </button>
-                    </form>
-                    <form action="/servers/<%= server.id %>/power" method="POST">
-                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <input type="hidden" name="signal" value="restart">
-                        <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex flex-col items-center gap-2">
-                            <span class="material-symbols-outlined text-[24px]">replay</span> Redémarrer
-                        </button>
-                    </form>
-                    <form action="/servers/<%= server.id %>/power" method="POST">
-                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <input type="hidden" name="signal" value="kill">
-                        <button type="submit" class="w-full bg-error-container text-on-error-container font-label-sm text-label-sm uppercase py-4 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all flex flex-col items-center gap-2">
-                            <span class="material-symbols-outlined text-[24px]">bolt</span> Forcer l'arrêt
-                        </button>
-                    </form>
-                </div>
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">
+                    <%= consoleEnabled ? 'Ressources' : 'Actions' %>
+                </h2>
+
+                <% if (!consoleEnabled) { %>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <%- include('partials/power-controls', { serverId: server.id, csrfToken, layout: 'grid' }) %>
+                    </div>
+                <% } %>
 
                 <% if (pteroStatus && pteroStatus.resources) { %>
-                    <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="<%= consoleEnabled ? '' : 'mt-8' %> grid grid-cols-1 md:grid-cols-3 gap-6">
                         <% const resources = pteroStatus.resources; %>
                         <% const cpuPercent = Math.min(Math.max(resources.cpu_absolute || 0, 0), 100); %>
                         <% const ramUsed = resources.memory_bytes ? Math.round(resources.memory_bytes / 1024 / 1024) : 0; %>
@@ -156,14 +139,18 @@
         <% if (consoleEnabled) { %>
             <!-- Console temps réel -->
             <section id="console" class="bg-surface brutal-border brutal-shadow p-6 mb-gutter" data-console data-server-id="<%= server.id %>">
-                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-4 border-b-2 border-on-surface pb-2">
                     <h2 class="font-headline-md text-headline-md uppercase">Console</h2>
-                    <div class="flex items-center gap-3">
-                        <span id="console-state" class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
-                            <span id="console-dot" class="w-3 h-3 bg-outline"></span>
-                            <span id="console-state-text">Connexion…</span>
-                        </span>
-                    </div>
+                    <span id="console-state" class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
+                        <span id="console-dot" class="w-3 h-3 bg-outline"></span>
+                        <span id="console-state-text">Connexion…</span>
+                    </span>
+                </div>
+
+                <%# Alimentation au-dessus de la sortie : l'effet d'un démarrage
+                    ou d'un arrêt se lit directement dans les lignes qui suivent. %>
+                <div class="flex flex-wrap gap-2 mb-4">
+                    <%- include('partials/power-controls', { serverId: server.id, csrfToken, layout: 'toolbar' }) %>
                 </div>
 
                 <%#
@@ -211,7 +198,31 @@
         <% if (consoleEnabled) { %>
             <!-- Sauvegardes -->
             <section id="sauvegardes" class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
-                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Sauvegardes</h2>
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
+                    <h2 class="font-headline-md text-headline-md uppercase">Sauvegardes</h2>
+                    <% if (backupLimit !== null && backupLimit !== undefined) { %>
+                        <% const used = backups ? backups.length : 0; %>
+                        <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface px-3 py-2 <%= backupLimit > 0 && used >= backupLimit ? 'bg-error-container text-on-error-container border-error' : 'bg-surface-variant' %>">
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">database</span>
+                            <%= used %> / <%= backupLimit %> slot<%= backupLimit > 1 ? 's' : '' %>
+                        </span>
+                    <% } %>
+                </div>
+
+                <%# Le client doit savoir qu'une rotation automatique peut
+                    supprimer sa plus ancienne sauvegarde sans qu'il agisse. %>
+                <% if (autoBackupHours > 0) { %>
+                    <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
+                        <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">schedule</span>
+                        <div>
+                            Une sauvegarde automatique est créée toutes les <%= autoBackupHours %> heures.
+                            <% if (backupLimit !== null && backupLimit > 0) { %>
+                                Quand les <%= backupLimit %> slot<%= backupLimit > 1 ? 's sont occupés' : ' est occupé' %>, la plus ancienne est supprimée pour laisser la place à la nouvelle.
+                                Verrouille une sauvegarde depuis le panel pour qu'elle ne soit jamais retirée.
+                            <% } %>
+                        </div>
+                    </div>
+                <% } %>
 
                 <% if (backupsError) { %>
                     <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">

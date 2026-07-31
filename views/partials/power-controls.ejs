@@ -1,0 +1,26 @@
+<%
+// Boutons d'alimentation, partagés entre la console et la carte de repli.
+// layout = 'toolbar' : compact, pour l'en-tête de la console.
+// layout = 'grid'    : grandes tuiles, pour la carte Actions sans console.
+const compact = layout === 'toolbar';
+const actions = [
+    ['start', 'play_arrow', 'Démarrer', 'bg-secondary-container text-on-secondary-container border-on-surface'],
+    ['restart', 'replay', 'Redémarrer', 'bg-primary text-on-primary border-on-surface'],
+    ['stop', 'stop', 'Arrêter', 'bg-surface-container-highest text-on-surface border-on-surface'],
+    ['kill', 'bolt', "Forcer l'arrêt", 'bg-error-container text-on-error-container border-error'],
+];
+%>
+<% actions.forEach(([signal, icon, label, colors]) => { %>
+    <form action="/servers/<%= serverId %>/power" method="POST" class="<%= compact ? 'inline' : '' %>"
+          <%# Couper brutalement peut corrompre une sauvegarde de monde en cours d'écriture. %>
+          <% if (signal === 'kill') { %>data-confirm="Forcer l'arrêt ? Le serveur est tué sans sauvegarder, des données de jeu peuvent être perdues."<% } %>>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="signal" value="<%= signal %>">
+        <button type="submit" class="<%= colors %> border-border-width-thick neo-shadow neo-hover neo-active transition-all font-label-sm text-label-sm uppercase
+                <%= compact
+                    ? 'inline-flex items-center gap-2 px-4 py-2'
+                    : 'w-full py-4 flex flex-col items-center gap-2' %>">
+            <span class="material-symbols-outlined <%= compact ? 'text-[18px]' : 'text-[24px]' %>" aria-hidden="true"><%= icon %></span><%= label %>
+        </button>
+    </form>
+<% }) %>

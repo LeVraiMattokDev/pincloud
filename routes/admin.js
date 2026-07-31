@@ -2573,6 +2573,7 @@ const SETTINGS_KEYS = [
     "CURRENCY",
     "EXPIRY_SUSPEND_GRACE_DAYS",
     "EXPIRY_DELETE_AFTER_DAYS",
+    "AUTO_BACKUP_INTERVAL_HOURS",
 ];
 
 // Clés dont la valeur ne doit jamais repartir dans le HTML : le formulaire les

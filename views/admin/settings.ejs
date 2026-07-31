@@ -85,6 +85,17 @@
         </div>
         <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Vérification toutes les 6 heures. Un serveur sans échéance n'est jamais suspendu ni supprimé automatiquement.</p>
 
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Sauvegardes automatiques</h3>
+        <div>
+            <label for="AUTO_BACKUP_INTERVAL_HOURS" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Intervalle entre deux sauvegardes (heures)</label>
+            <input type="number" id="AUTO_BACKUP_INTERVAL_HOURS" name="AUTO_BACKUP_INTERVAL_HOURS" value="<%= values.AUTO_BACKUP_INTERVAL_HOURS %>" min="0" placeholder="24"
+                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">0 = désactivé. Défaut : 24 heures.</p>
+        </div>
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">
+            Les serveurs suspendus sont exclus. Quand tous les slots d'un serveur sont occupés, la sauvegarde la plus ancienne est supprimée pour laisser la place à la nouvelle — les sauvegardes verrouillées sur le panel ne sont jamais touchées.
+        </p>
+
         <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Affichage</h3>
         <div>
             <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise d'affichage</label>

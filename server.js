@@ -20,6 +20,7 @@ const apiRoutes = require("./routes/api");
 const adminRoutes = require("./routes/admin");
 const { checkUnpaidInvoices, checkExpiredServers } = require("./lib/maintenance");
 const ptero = require("./lib/pterodactyl");
+const { runAutoBackups } = require("./lib/autobackup");
 const { runMigrations } = require("./lib/migrate");
 
 const app = express();
@@ -272,4 +273,16 @@ app.listen(PORT, async () => {
     };
     runMaintenance();
     setInterval(runMaintenance, SIX_HOURS);
+
+    // Sauvegardes automatiques. La passe est évaluée toutes les heures, mais ne
+    // crée une sauvegarde que si l'intervalle configuré est écoulé : c'est ce
+    // réglage, modifiable à chaud dans /admin/settings, qui fait foi. Sonder
+    // plus souvent que le rythme le plus court permet de le respecter sans
+    // redémarrer l'application.
+    const ONE_HOUR = 60 * 60 * 1000;
+    const runBackups = () => {
+        runAutoBackups().catch((err) => console.error("[Sauvegardes] Erreur :", err));
+    };
+    runBackups();
+    setInterval(runBackups, ONE_HOUR);
 });

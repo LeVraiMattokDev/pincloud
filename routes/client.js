@@ -6,6 +6,7 @@ const { query } = require("../config/database");
 const { requireAuth } = require("../middleware/auth");
 const { buildDeploymentInvoice, buildRenewalInvoice, fulfillPendingDeployment, computeExtraResources } = require("../lib/deploy");
 const { getContentValue } = require("../lib/content");
+const { getIntervalHours: getAutoBackupIntervalHours } = require("../lib/autobackup");
 const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid, createInvoice, cancelInvoice } = require("../lib/billing");
 const { generateInvoicePdf } = require("../lib/pdf");
 const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
@@ -826,6 +827,8 @@ router.get(
 
             let backups = [];
             let backupsError = null;
+            let backupLimit = null;
+            let autoBackupHours = 0;
             let consoleError = null;
             await ptero.ensureConfig();
             if (ptero.isConfigured() && server.pterodactyl_uuid) {
@@ -839,6 +842,18 @@ router.get(
                     backups = await ptero.listBackups(server.pterodactyl_uuid);
                 } catch (e) {
                     backupsError = e.message;
+                }
+                // Nombre de slots : sans lui, le client ne comprend pas pourquoi
+                // une sauvegarde en remplace une autre.
+                try {
+                    backupLimit = await ptero.getBackupLimit(server.pterodactyl_uuid);
+                } catch (e) {
+                    backupLimit = null;
+                }
+                try {
+                    autoBackupHours = await getAutoBackupIntervalHours();
+                } catch (e) {
+                    autoBackupHours = 0;
                 }
 
                 // La console se connecte au démon Wings du nœud, dont l'hôte
@@ -865,6 +880,8 @@ router.get(
                 panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
                 backups,
                 backupsError,
+                backupLimit,
+                autoBackupHours,
                 consoleError,
                 // La console n'a de sens que si le serveur est réellement lié au panel.
                 consoleEnabled: ptero.isConfigured() && Boolean(server.pterodactyl_uuid),
