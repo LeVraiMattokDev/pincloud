@@ -1130,6 +1130,10 @@ router.get(
             let autoBackupHours = 0;
             let startupVars = [];
             let consoleError = null;
+            let schedules = [];
+            let schedulesError = null;
+            let databases = [];
+            let databasesError = null;
             await ptero.ensureConfig();
             if (ptero.isConfigured() && server.pterodactyl_uuid) {
                 try {
@@ -1154,6 +1158,20 @@ router.get(
                     startupVars = await ptero.getStartupVariables(server.pterodactyl_uuid);
                 } catch (e) {
                     startupVars = [];
+                }
+                // Tâches planifiées et bases de données : un échec de listage
+                // ne doit pas empêcher l'affichage du reste de la page.
+                try {
+                    schedules = await ptero.listSchedules(server.pterodactyl_uuid);
+                } catch (e) {
+                    schedulesError = e.message;
+                }
+                if (access.role === "owner") {
+                    try {
+                        databases = await ptero.listDatabases(server.pterodactyl_uuid);
+                    } catch (e) {
+                        databasesError = e.message;
+                    }
                 }
                 try {
                     autoBackupHours = await getAutoBackupIntervalHours();
@@ -1253,7 +1271,16 @@ router.get(
                 // elle qui sera débitée. Un collaborateur ne voit de toute
                 // façon pas le bloc, mais la donnée doit être juste.
                 paymentMethod: getPaymentMethodOf(owner),
+                schedules,
+                schedulesError,
+                databases,
+                databasesError,
+                // Identifiants de la base tout juste créée : affichés une seule
+                // fois puis retirés de la session. Le mot de passe n'est jamais
+                // stocké de notre côté, le panel ne le renvoie qu'à la création.
+                newDatabase: req.session.newDatabase || null,
             });
+            delete req.session.newDatabase;
         } catch (err) {
             next(err);
         }
@@ -1548,6 +1575,158 @@ router.post("/servers/:id/backups", backupLimiter, async (req, res, next) => {
         req.session.flash = { type: "error", message: "Sauvegarde impossible : " + err.message };
     }
     res.redirect(`/servers/${context.id}#sauvegardes`);
+});
+
+// ---------------------- Tâches planifiées ----------------------
+//
+// Ouvertes aux collaborateurs : planifier un redémarrage relève de la gestion
+// courante d'un serveur, pas de l'administration du compte. La suppression
+// reste ouverte aussi — une tâche se recrée, contrairement à une sauvegarde.
+
+const scheduleLimiter = clientLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    message: "Trop d'opérations sur les tâches planifiées. Réessaie dans quelques minutes.",
+});
+
+// POST /servers/:id/schedules
+router.post("/servers/:id/schedules", scheduleLimiter, async (req, res, next) => {
+    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
+    if (!context) return;
+    try {
+        const schedule = await ptero.createSchedule(context.server.pterodactyl_uuid, {
+            name: req.body.name,
+            minute: req.body.minute,
+            hour: req.body.hour,
+            dayOfMonth: req.body.day_of_month,
+            month: req.body.month,
+            dayOfWeek: req.body.day_of_week,
+            isActive: true,
+            onlyWhenOnline: !!req.body.only_when_online,
+        });
+
+        // Une tâche planifiée sans action ne fait rien : on crée la première
+        // dans la foulée, pour que le formulaire produise quelque chose
+        // d'utilisable en une étape.
+        if (req.body.action) {
+            await ptero.createScheduleTask(context.server.pterodactyl_uuid, schedule.id, {
+                action: req.body.action,
+                payload: req.body.payload,
+                timeOffset: 0,
+            });
+        }
+        req.session.flash = { type: "success", message: "Tâche planifiée créée." };
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Création impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#taches`);
+});
+
+// POST /servers/:id/schedules/:scheduleId/toggle
+router.post("/servers/:id/schedules/:scheduleId/toggle", scheduleLimiter, async (req, res, next) => {
+    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
+    if (!context) return;
+    try {
+        // L'API exige la définition complète sur une mise à jour : on relit la
+        // tâche pour ne pas effacer son cron en ne renvoyant que l'état.
+        const schedules = await ptero.listSchedules(context.server.pterodactyl_uuid);
+        const schedule = schedules.find((s) => String(s.id) === String(req.params.scheduleId));
+        if (!schedule) {
+            req.session.flash = { type: "error", message: "Tâche introuvable." };
+            return res.redirect(`/servers/${context.id}#taches`);
+        }
+        await ptero.toggleSchedule(context.server.pterodactyl_uuid, schedule.id, schedule, !schedule.is_active);
+        req.session.flash = { type: "success", message: schedule.is_active ? "Tâche désactivée." : "Tâche activée." };
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Modification impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#taches`);
+});
+
+// POST /servers/:id/schedules/:scheduleId/delete
+router.post("/servers/:id/schedules/:scheduleId/delete", scheduleLimiter, async (req, res, next) => {
+    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
+    if (!context) return;
+    try {
+        await ptero.deleteSchedule(context.server.pterodactyl_uuid, req.params.scheduleId);
+        req.session.flash = { type: "success", message: "Tâche supprimée." };
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Suppression impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#taches`);
+});
+
+// ---------------------- Bases de données ----------------------
+//
+// Propriétaire seul : une base contient les données du serveur, et son mot de
+// passe donne un accès direct. Un collaborateur gère le serveur de jeu, pas
+// ses accès de données.
+
+const databaseLimiter = clientLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 15,
+    message: "Trop d'opérations sur les bases de données. Réessaie dans un moment.",
+});
+
+// POST /servers/:id/databases
+router.post("/servers/:id/databases", databaseLimiter, async (req, res, next) => {
+    const context = await loadServerContext(req, res, {
+        ownerOnly: true,
+        redirectTo: `/servers/${encodeURIComponent(req.params.id)}#bases`,
+    });
+    if (!context) return;
+    try {
+        const database = await ptero.createDatabase(context.server.pterodactyl_uuid, {
+            name: req.body.name,
+            remote: req.body.remote || "%",
+        });
+        // Le mot de passe n'est renvoyé qu'à la création. On le passe une seule
+        // fois par la session — jamais stocké en base de notre côté — et la
+        // page l'affiche puis l'oublie.
+        req.session.newDatabase = {
+            name: database.name,
+            username: database.username,
+            host: database.host,
+            password: database.password,
+        };
+        req.session.flash = { type: "success", message: "Base de données créée. Note le mot de passe, il ne sera plus affiché." };
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Création impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#bases`);
+});
+
+// POST /servers/:id/databases/:databaseId/rotate
+router.post("/servers/:id/databases/:databaseId/rotate", databaseLimiter, async (req, res, next) => {
+    const context = await loadServerContext(req, res, {
+        ownerOnly: true,
+        redirectTo: `/servers/${encodeURIComponent(req.params.id)}#bases`,
+    });
+    if (!context) return;
+    try {
+        const password = await ptero.rotateDatabasePassword(context.server.pterodactyl_uuid, req.params.databaseId);
+        req.session.newDatabase = { password, rotated: true };
+        req.session.flash = { type: "success", message: "Mot de passe régénéré. Mets à jour la configuration de tes plugins." };
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Régénération impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#bases`);
+});
+
+// POST /servers/:id/databases/:databaseId/delete
+router.post("/servers/:id/databases/:databaseId/delete", databaseLimiter, async (req, res, next) => {
+    const context = await loadServerContext(req, res, {
+        ownerOnly: true,
+        redirectTo: `/servers/${encodeURIComponent(req.params.id)}#bases`,
+    });
+    if (!context) return;
+    try {
+        await ptero.deleteDatabase(context.server.pterodactyl_uuid, req.params.databaseId);
+        req.session.flash = { type: "success", message: "Base de données supprimée." };
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Suppression impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#bases`);
 });
 
 // POST /servers/:id/backups/:backupId/restore

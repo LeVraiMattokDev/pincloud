@@ -133,6 +133,14 @@
                     anchors: hasStartup ? ['demarrage', 'egg'] : ['egg', 'demarrage'],
                 });
             }
+            if (consoleEnabled) {
+                tabs.push({ id: 'taches', label: 'Tâches', icon: 'schedule', anchors: ['taches'] });
+            }
+            // Les bases de données ne sont listées que pour le propriétaire :
+            // leur mot de passe donne un accès direct aux données.
+            if (consoleEnabled && isOwner) {
+                tabs.push({ id: 'bases', label: 'Bases de données', icon: 'storage', anchors: ['bases'] });
+            }
             if (isOwner) {
                 tabs.push({ id: 'acces', label: 'Accès', icon: 'key', anchors: ['sftp', 'collaborateurs'] });
             }
@@ -524,6 +532,245 @@
                                     <% } %>
                                 </section>
                             <% } %>
+                        </div>
+                    <% } %>
+
+                    <%#
+                        Onglet Tâches : cron du panel. Ouvert aux collaborateurs —
+                        planifier un redémarrage relève de la gestion courante.
+                    %>
+                    <% if (consoleEnabled) { %>
+                        <div data-tab-panel="taches" id="server-panel-taches" role="tabpanel"
+                             aria-labelledby="server-tab-taches" class="flex flex-col gap-gutter">
+                            <section id="taches" class="bg-surface brutal-border brutal-shadow p-6">
+                                <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2">Tâches planifiées</h2>
+                                <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                                    Redémarrage nocturne, sauvegarde régulière, commande périodique.
+                                    Les horaires suivent la syntaxe cron&nbsp;: <code class="font-mono">*</code> signifie « chaque ».
+                                </p>
+
+                                <% if (schedulesError) { %>
+                                    <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-body-md text-body-md">
+                                        Tâches indisponibles : <%= schedulesError %>
+                                    </div>
+                                <% } %>
+
+                                <% if (schedules.length === 0) { %>
+                                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Aucune tâche planifiée.</p>
+                                <% } else { %>
+                                    <ul class="flex flex-col gap-3 mb-8">
+                                        <% schedules.forEach(schedule => { %>
+                                            <li class="border-2 border-on-surface bg-surface-container-lowest p-4">
+                                                <div class="flex flex-wrap items-start justify-between gap-3">
+                                                    <div class="min-w-0">
+                                                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                                                            <span class="inline-block border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm uppercase <%= schedule.is_active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface-variant' %>">
+                                                                <%= schedule.is_active ? 'Active' : 'En pause' %>
+                                                            </span>
+                                                            <span class="font-mono text-[13px] text-on-surface-variant">
+                                                                <%= schedule.cron.minute %> <%= schedule.cron.hour %> <%= schedule.cron.day_of_month %> <%= schedule.cron.month %> <%= schedule.cron.day_of_week %>
+                                                            </span>
+                                                        </div>
+                                                        <span class="font-body-md text-body-md font-bold break-words"><%= schedule.name %></span>
+                                                        <% if (schedule.tasks && schedule.tasks.length > 0) { %>
+                                                            <ul class="mt-2 flex flex-col gap-1">
+                                                                <% schedule.tasks.forEach(task => { %>
+                                                                    <li class="font-label-sm text-label-sm text-on-surface-variant">
+                                                                        <%= task.action %><%= task.payload ? ' : ' + task.payload : '' %>
+                                                                    </li>
+                                                                <% }) %>
+                                                            </ul>
+                                                        <% } else { %>
+                                                            <p class="mt-2 font-label-sm text-label-sm text-on-surface-variant">Aucune action — cette tâche ne fait rien.</p>
+                                                        <% } %>
+                                                        <% if (schedule.next_run_at) { %>
+                                                            <p class="mt-2 font-label-sm text-label-sm text-on-surface-variant">
+                                                                Prochaine exécution : <%= new Date(schedule.next_run_at).toLocaleString('fr-CH') %>
+                                                            </p>
+                                                        <% } %>
+                                                    </div>
+                                                    <div class="flex gap-2 shrink-0">
+                                                        <form action="/servers/<%= server.id %>/schedules/<%= schedule.id %>/toggle" method="POST">
+                                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                            <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase">
+                                                                <%= schedule.is_active ? 'Mettre en pause' : 'Activer' %>
+                                                            </button>
+                                                        </form>
+                                                        <form action="/servers/<%= server.id %>/schedules/<%= schedule.id %>/delete" method="POST"
+                                                              data-confirm="Supprimer la tâche « <%= schedule.name %> » ?">
+                                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                            <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
+                                                                Supprimer
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </li>
+                                        <% }) %>
+                                    </ul>
+                                <% } %>
+
+                                <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-2 border-on-surface pb-2">Nouvelle tâche</h3>
+                                <form action="/servers/<%= server.id %>/schedules" method="POST" class="flex flex-col gap-4">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <div>
+                                        <label for="schedule-name" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                                        <input type="text" id="schedule-name" name="name" required maxlength="100" placeholder="Redémarrage nocturne"
+                                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                                    </div>
+                                    <fieldset>
+                                        <legend class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Horaire (cron)</legend>
+                                        <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                                            <div>
+                                                <label for="cron-minute" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Minute</label>
+                                                <input type="text" id="cron-minute" name="minute" value="0" required maxlength="40"
+                                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
+                                            </div>
+                                            <div>
+                                                <label for="cron-hour" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Heure</label>
+                                                <input type="text" id="cron-hour" name="hour" value="4" required maxlength="40"
+                                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
+                                            </div>
+                                            <div>
+                                                <label for="cron-dom" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Jour du mois</label>
+                                                <input type="text" id="cron-dom" name="day_of_month" value="*" required maxlength="40"
+                                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
+                                            </div>
+                                            <div>
+                                                <label for="cron-month" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Mois</label>
+                                                <input type="text" id="cron-month" name="month" value="*" required maxlength="40"
+                                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
+                                            </div>
+                                            <div>
+                                                <label for="cron-dow" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Jour semaine</label>
+                                                <input type="text" id="cron-dow" name="day_of_week" value="*" required maxlength="40"
+                                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
+                                            </div>
+                                        </div>
+                                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2">
+                                            Tel quel : tous les jours à 4 h 00. <code class="font-mono">*/30</code> en minute = toutes les 30 minutes.
+                                        </p>
+                                    </fieldset>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label for="schedule-action" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Action</label>
+                                            <select id="schedule-action" name="action"
+                                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                                                <option value="power">Alimentation (démarrer, arrêter, redémarrer)</option>
+                                                <option value="command">Commande console</option>
+                                                <option value="backup">Sauvegarde</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="schedule-payload" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valeur</label>
+                                            <input type="text" id="schedule-payload" name="payload" maxlength="2000" placeholder="restart, ou say Redémarrage dans 1 min"
+                                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                                            <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">
+                                                Alimentation : <code class="font-mono">start</code>, <code class="font-mono">stop</code> ou <code class="font-mono">restart</code>.
+                                                Sauvegarde : laisser vide.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <label class="flex items-center gap-3 font-label-sm text-label-sm uppercase cursor-pointer">
+                                        <input type="checkbox" name="only_when_online" value="1" class="w-5 h-5 accent-primary">
+                                        Exécuter seulement si le serveur tourne
+                                    </label>
+                                    <button type="submit" class="self-start bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">
+                                        Créer la tâche
+                                    </button>
+                                </form>
+                            </section>
+                        </div>
+                    <% } %>
+
+                    <%#
+                        Onglet Bases de données : propriétaire seul. Le mot de
+                        passe donne un accès direct aux données du serveur.
+                    %>
+                    <% if (consoleEnabled && isOwner) { %>
+                        <div data-tab-panel="bases" id="server-panel-bases" role="tabpanel"
+                             aria-labelledby="server-tab-bases" class="flex flex-col gap-gutter">
+                            <section id="bases" class="bg-surface brutal-border brutal-shadow p-6">
+                                <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2">Bases de données</h2>
+                                <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                                    Bases MySQL pour tes plugins (permissions, économie, journalisation).
+                                    Le mot de passe n'est affiché qu'à la création&nbsp;: PinCloud ne le conserve pas.
+                                </p>
+
+                                <% if (databasesError) { %>
+                                    <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-body-md text-body-md">
+                                        Bases indisponibles : <%= databasesError %>
+                                    </div>
+                                <% } %>
+
+                                <%# Identifiants tout juste créés : affichés une fois, puis retirés de la session. %>
+                                <% if (newDatabase && newDatabase.password) { %>
+                                    <div class="mb-6 p-4 border-border-width-thick border-on-surface bg-secondary-container text-on-secondary-container neo-shadow">
+                                        <p class="font-label-sm text-label-sm uppercase font-bold mb-3">
+                                            <%= newDatabase.rotated ? 'Nouveau mot de passe' : 'Identifiants de la nouvelle base' %> — note-les maintenant
+                                        </p>
+                                        <dl class="font-mono text-[13px] flex flex-col gap-1 break-all">
+                                            <% if (newDatabase.name) { %><div><dt class="inline font-bold">Base :</dt> <dd class="inline"><%= newDatabase.name %></dd></div><% } %>
+                                            <% if (newDatabase.username) { %><div><dt class="inline font-bold">Utilisateur :</dt> <dd class="inline"><%= newDatabase.username %></dd></div><% } %>
+                                            <% if (newDatabase.host) { %><div><dt class="inline font-bold">Hôte :</dt> <dd class="inline"><%= newDatabase.host %></dd></div><% } %>
+                                            <div><dt class="inline font-bold">Mot de passe :</dt> <dd class="inline"><%= newDatabase.password %></dd></div>
+                                        </dl>
+                                    </div>
+                                <% } %>
+
+                                <% if (databases.length === 0) { %>
+                                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Aucune base de données.</p>
+                                <% } else { %>
+                                    <ul class="flex flex-col gap-3 mb-8">
+                                        <% databases.forEach(database => { %>
+                                            <li class="border-2 border-on-surface bg-surface-container-lowest p-4 flex flex-wrap items-start justify-between gap-3">
+                                                <div class="min-w-0 font-mono text-[13px] break-all">
+                                                    <span class="font-body-md text-body-md font-bold font-sans block"><%= database.name %></span>
+                                                    <span class="block text-on-surface-variant">Utilisateur : <%= database.username %></span>
+                                                    <% if (database.host) { %><span class="block text-on-surface-variant">Hôte : <%= database.host %></span><% } %>
+                                                    <% if (database.connections_from) { %><span class="block text-on-surface-variant">Connexions depuis : <%= database.connections_from %></span><% } %>
+                                                </div>
+                                                <div class="flex gap-2 shrink-0">
+                                                    <form action="/servers/<%= server.id %>/databases/<%= encodeURIComponent(database.id) %>/rotate" method="POST"
+                                                          data-confirm="Régénérer le mot de passe ? Tes plugins ne pourront plus se connecter tant que tu ne les auras pas mis à jour.">
+                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                        <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase">
+                                                            Nouveau mot de passe
+                                                        </button>
+                                                    </form>
+                                                    <form action="/servers/<%= server.id %>/databases/<%= encodeURIComponent(database.id) %>/delete" method="POST"
+                                                          data-confirm="Supprimer la base « <%= database.name %> » ? Toutes ses données seront perdues définitivement.">
+                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                        <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
+                                                            Supprimer
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </li>
+                                        <% }) %>
+                                    </ul>
+                                <% } %>
+
+                                <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-2 border-on-surface pb-2">Nouvelle base</h3>
+                                <form action="/servers/<%= server.id %>/databases" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <div class="flex-1 w-full">
+                                        <label for="db-name" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                                        <input type="text" id="db-name" name="name" required maxlength="48" pattern="[A-Za-z0-9_]+" placeholder="plugins"
+                                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Lettres, chiffres et tirets bas uniquement.</p>
+                                    </div>
+                                    <div class="flex-1 w-full">
+                                        <label for="db-remote" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Connexions autorisées depuis</label>
+                                        <input type="text" id="db-remote" name="remote" value="%" maxlength="15"
+                                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><code class="font-mono">%</code> = partout, ou une adresse IPv4.</p>
+                                    </div>
+                                    <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all whitespace-nowrap">
+                                        Créer la base
+                                    </button>
+                                </form>
+                            </section>
                         </div>
                     <% } %>
 
