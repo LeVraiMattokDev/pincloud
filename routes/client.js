@@ -155,6 +155,19 @@ const consoleLimiter = rateLimit({
         res.status(429).json({ error: "Trop de connexions à la console. Réessaie dans quelques minutes." }),
 });
 
+// Chaque envoi de fichier demande une URL signée au panel. Réponse JSON, comme
+// pour la console : filesLimiter redirige vers une page HTML, ce que l'appel
+// AJAX de la zone d'envoi ne saurait pas interpréter.
+const uploadUrlLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 40,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: userKey,
+    handler: (req, res) =>
+        res.status(429).json({ error: "Trop d'envois de fichiers. Réessaie dans quelques minutes." }),
+});
+
 // La vérification de code promo est un oracle : sans limite, on peut énumérer
 // les codes valides. Réponse JSON (appel AJAX depuis /configurer).
 const promoLimiter = rateLimit({
@@ -889,7 +902,7 @@ router.get(
                 // découvre ici pour l'autoriser dans la CSP de cette page.
                 try {
                     const socketInfo = await ptero.getConsoleSocket(server.pterodactyl_uuid);
-                    allowConsoleOrigin(res, ptero.originOf(socketInfo.socket));
+                    allowDaemonOrigin(res, ptero.originOf(socketInfo.socket));
                 } catch (e) {
                     consoleError = e.message;
                 }
@@ -1168,7 +1181,9 @@ router.post(
 // Étend connect-src de la réponse en cours avec l'origine du démon Wings.
 // helmet écrit l'en-tête avant que la route s'exécute, et l'hôte du nœud n'est
 // connu qu'après l'appel au panel : on complète donc l'en-tête déjà posé.
-function allowConsoleOrigin(res, origin) {
+// Deux pages en dépendent : la console (WebSocket vers le nœud) et le
+// gestionnaire de fichiers (envoi du multipart vers le nœud).
+function allowDaemonOrigin(res, origin) {
     if (!origin) return;
     const header = res.getHeader("Content-Security-Policy");
     if (typeof header !== "string" || header.includes(origin)) return;
@@ -1354,6 +1369,12 @@ router.get("/servers/:id/files", async (req, res, next) => {
         const directory = normalizePteroPath(req.query.dir);
         let files = [];
         let filesError = null;
+        // L'envoi va du navigateur directement au démon Wings du nœud : sans son
+        // origine dans connect-src, la requête est bloquée avant de partir. On la
+        // découvre en demandant une URL d'envoi, comme la fiche serveur le fait
+        // pour la console — l'URL elle-même est jetée, elle expire vite et une
+        // fraîche est demandée au moment de l'envoi.
+        let uploadReady = false;
 
         await ptero.ensureConfig();
         if (ptero.isConfigured()) {
@@ -1361,6 +1382,15 @@ router.get("/servers/:id/files", async (req, res, next) => {
                 files = await ptero.listFiles(server.pterodactyl_uuid, directory);
             } catch (e) {
                 filesError = e.message;
+            }
+            if (!filesError) {
+                try {
+                    const uploadUrl = await ptero.getUploadUrl(server.pterodactyl_uuid);
+                    allowDaemonOrigin(res, ptero.originOf(uploadUrl));
+                    uploadReady = true;
+                } catch (e) {
+                    console.error("[Fichiers] Origine d'envoi indisponible :", e.message);
+                }
             }
         } else {
             filesError = "Le gestionnaire de fichiers est momentanément indisponible.";
@@ -1375,6 +1405,8 @@ router.get("/servers/:id/files", async (req, res, next) => {
             editFile: null,
             fileContent: null,
             serverRole: data.role,
+            uploadReady,
+            uploadMaxBytes: ptero.MAX_UPLOAD_BYTES,
         });
     } catch (err) {
         next(err);
@@ -1411,6 +1443,10 @@ router.get("/servers/:id/files/edit", async (req, res, next) => {
             editFile: filePath,
             fileContent,
             serverRole: data.role,
+            // La zone d'envoi n'est pas rendue en mode édition, mais la vue est
+            // la même : les variables doivent exister.
+            uploadReady: false,
+            uploadMaxBytes: ptero.MAX_UPLOAD_BYTES,
         });
     } catch (err) {
         next(err);
@@ -1543,6 +1579,57 @@ router.post("/servers/:id/files/pull", filesLimiter, async (req, res, next) => {
         console.error("Pull error", err);
         req.session.flash = { type: "error", message: err.message || "Erreur lors du téléchargement." };
         return res.redirect(`/servers/${req.params.id}/files`);
+    }
+});
+
+// GET /servers/:id/files/upload-url
+// Délivre une URL d'envoi signée, dossier de destination déjà inscrit dedans.
+//
+// Pterodactyl ne reçoit pas le fichier par son API : le panel signe un jeton de
+// courte durée vers le démon Wings du nœud et c'est le navigateur qui y POSTe
+// le multipart. PinCloud ne relaie donc pas les octets — il reste malgré tout
+// le seul à décider *où* le fichier atterrit (le paramètre `directory` est
+// ajouté ici, après normalisation) et *qui* a le droit d'envoyer.
+//
+// Ouverte aux collaborateurs comme le reste de /files/* : leur sous-utilisateur
+// panel porte file.create, le jeton signé n'accorde donc rien de plus que ce
+// qu'ils peuvent déjà faire. Un tiers n'a aucun accès et reçoit un 404.
+// Réponse JSON, y compris pour les refus (la route est appelée en AJAX).
+router.get("/servers/:id/files/upload-url", uploadUrlLimiter, async (req, res) => {
+    try {
+        const access = await getServerAccess(req.params.id, req.session.userId);
+        if (!access) {
+            return res.status(404).json({ error: "Serveur introuvable." });
+        }
+        const uuid = access.server.pterodactyl_uuid;
+        if (!uuid) {
+            return res.status(409).json({ error: "Ce serveur n'est pas lié au panel." });
+        }
+
+        // Taille annoncée par le navigateur. Le vrai garde-fou reste le quota
+        // disque appliqué par Wings à la réception : ce contrôle-ci évite
+        // seulement de signer un jeton pour un envoi qu'on sait déjà refusé, et
+        // rend le refus explicite plutôt que silencieux.
+        const declaredSize = Number(req.query.size);
+        if (Number.isFinite(declaredSize) && declaredSize > ptero.MAX_UPLOAD_BYTES) {
+            const maxMo = Math.round(ptero.MAX_UPLOAD_BYTES / (1024 * 1024));
+            return res.status(413).json({
+                error: `Fichier trop volumineux : ${maxMo} Mo au maximum par envoi. Utilise le téléchargement depuis une URL ou le SFTP.`,
+            });
+        }
+
+        const directory = normalizePteroPath(req.query.dir);
+        const signed = new URL(await ptero.getUploadUrl(uuid));
+        // Le dossier est inscrit côté serveur, jamais laissé au navigateur :
+        // c'est le seul endroit où la normalisation anti-traversée s'applique.
+        signed.searchParams.set("directory", directory);
+
+        return res.json({ url: signed.toString(), directory, maxBytes: ptero.MAX_UPLOAD_BYTES });
+    } catch (err) {
+        // Le message d'erreur du panel porte le détail de l'appel HTTP : on le
+        // journalise, mais le navigateur ne reçoit qu'une phrase lisible.
+        console.error("[Fichiers] URL d'envoi indisponible :", err.message);
+        return res.status(502).json({ error: "L'envoi de fichiers est indisponible pour le moment. Réessaie dans quelques minutes." });
     }
 });
 

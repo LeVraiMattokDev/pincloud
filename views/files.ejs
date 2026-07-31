@@ -61,6 +61,47 @@
                     </div>
                 </div>
 
+                <% const uploadMaxMo = Math.round(uploadMaxBytes / (1024 * 1024)); %>
+                <% if (uploadReady) { %>
+                    <div data-upload
+                         data-server-id="<%= server.id %>"
+                         data-dir="<%= directory %>"
+                         data-max-bytes="<%= uploadMaxBytes %>"
+                         class="mb-6 p-4 md:p-6 border-border-width-thick border-dashed border-on-surface bg-surface-container-lowest transition-colors">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div class="flex items-start gap-3">
+                                <span class="material-symbols-outlined text-primary">upload</span>
+                                <div>
+                                    <p class="font-label-sm text-label-sm uppercase">Envoyer un fichier</p>
+                                    <p class="font-body-md text-body-md text-on-surface-variant mt-1">
+                                        Dépose tes fichiers ici ou choisis-les ci-contre.
+                                        Destination : <span class="font-bold text-on-surface"><%= directory %></span>
+                                        · <%= uploadMaxMo %> Mo maximum par fichier.
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label for="upload-input" class="sr-only">Fichiers à envoyer vers <%= directory %></label>
+                                <input type="file" id="upload-input" multiple
+                                       class="max-w-full font-body-md text-body-md file:mr-3 file:px-4 file:py-2 file:border-border-width-thin file:border-on-surface file:bg-surface-container-highest file:text-on-surface file:font-label-sm file:text-label-sm file:uppercase">
+                                <button type="button" id="upload-submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover transition-all disabled:opacity-50">Envoyer</button>
+                            </div>
+                        </div>
+
+                        <div id="upload-progress-wrap" class="hidden mt-4">
+                            <progress id="upload-progress" max="100" value="0"
+                                      class="w-full h-4 appearance-none border-border-width-thin border-on-surface bg-surface-container-highest [&::-webkit-progress-bar]:bg-surface-container-highest [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"></progress>
+                            <p id="upload-status" role="status" aria-live="polite" class="font-body-md text-body-md text-on-surface-variant mt-2"></p>
+                        </div>
+
+                        <p id="upload-error" role="alert" class="hidden mt-4 p-3 border-border-width-thick border-error bg-error-container text-on-error-container font-body-md text-body-md"></p>
+                    </div>
+                <% } else if (!filesError) { %>
+                    <div class="mb-6 p-4 border-border-width-thin border-outline bg-surface-container font-body-md text-body-md text-on-surface-variant">
+                        L'envoi de fichiers depuis ton ordinateur est momentanément indisponible. Le téléchargement depuis une URL et l'accès SFTP restent utilisables.
+                    </div>
+                <% } %>
+
                 <% if (directory !== '/') { %>
                     <div class="mb-4">
                         <% const parent = directory.split('/').slice(0, -1).join('/') || '/'; %>
@@ -131,5 +172,195 @@
     <%- include('partials/footer', { content: {} }) %>
 
     <script src="/js/scripts.js"></script>
+    <script>
+    // Envoi de fichiers vers le serveur de jeu.
+    //
+    // Le fichier ne transite pas par PinCloud : on lui demande une URL d'envoi
+    // signée (dossier de destination déjà inscrit dedans, normalisé côté serveur)
+    // puis on POSTe le multipart directement au démon Wings du nœud — le même
+    // trajet que la console temps réel. Ni la clé API ni les octets ne passent
+    // par l'application, et la progression est celle de l'envoi réel.
+    (function () {
+        "use strict";
+
+        var zone = document.querySelector("[data-upload]");
+        if (!zone) return;
+
+        var input = document.getElementById("upload-input");
+        var submit = document.getElementById("upload-submit");
+        var progressWrap = document.getElementById("upload-progress-wrap");
+        var progress = document.getElementById("upload-progress");
+        var status = document.getElementById("upload-status");
+        var errorBox = document.getElementById("upload-error");
+
+        var serverId = zone.dataset.serverId;
+        var directory = zone.dataset.dir;
+        var maxBytes = parseInt(zone.dataset.maxBytes, 10);
+        var busy = false;
+
+        function showError(message) {
+            // textContent : le nom de fichier vient de l'utilisateur et se
+            // retrouve dans le message, jamais interprété comme du HTML.
+            errorBox.textContent = message;
+            errorBox.classList.remove("hidden");
+        }
+
+        function clearError() {
+            errorBox.textContent = "";
+            errorBox.classList.add("hidden");
+        }
+
+        function humanSize(bytes) {
+            if (bytes >= 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(1) + " Go";
+            if (bytes >= 1024 * 1024) return Math.round(bytes / (1024 * 1024)) + " Mo";
+            if (bytes >= 1024) return Math.round(bytes / 1024) + " Ko";
+            return bytes + " o";
+        }
+
+        function requestUploadUrl(file) {
+            var url = "/servers/" + encodeURIComponent(serverId) + "/files/upload-url"
+                + "?dir=" + encodeURIComponent(directory)
+                + "&size=" + encodeURIComponent(file.size);
+            return fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" })
+                .then(function (res) {
+                    return res.json().catch(function () { return {}; }).then(function (body) {
+                        if (!res.ok) throw new Error(body.error || "Envoi refusé par PinCloud (HTTP " + res.status + ").");
+                        if (!body.url) throw new Error("Réponse inattendue de PinCloud.");
+                        return body.url;
+                    });
+                })
+                .catch(function (err) {
+                    // Un échec réseau sur notre propre origine n'a pas de message
+                    // exploitable : on le remplace plutôt que d'afficher « Failed to fetch ».
+                    if (err instanceof TypeError) throw new Error("PinCloud est injoignable. Vérifie ta connexion et réessaie.");
+                    throw err;
+                });
+        }
+
+        // XMLHttpRequest et non fetch : c'est le seul moyen d'obtenir la
+        // progression de l'envoi (fetch ne l'expose pas côté requête).
+        function sendToDaemon(url, file, onProgress) {
+            return new Promise(function (resolve, reject) {
+                var form = new FormData();
+                // « files » est le nom de champ attendu par Wings.
+                form.append("files", file, file.name);
+
+                var xhr = new XMLHttpRequest();
+                xhr.open("POST", url, true);
+                xhr.upload.addEventListener("progress", function (event) {
+                    if (event.lengthComputable) onProgress(event.loaded / event.total);
+                });
+                xhr.addEventListener("load", function () {
+                    if (xhr.status >= 200 && xhr.status < 300) return resolve();
+                    if (xhr.status === 413) {
+                        return reject(new Error("« " + file.name + " » dépasse la taille acceptée par le nœud."));
+                    }
+                    if (xhr.status === 403 || xhr.status === 401) {
+                        return reject(new Error("L'autorisation d'envoi a expiré. Recharge la page et réessaie."));
+                    }
+                    reject(new Error("Le nœud a refusé « " + file.name + " » (HTTP " + xhr.status + ")."));
+                });
+                xhr.addEventListener("error", function () {
+                    // Ici le statut vaut 0 : la requête n'a jamais abouti (nœud
+                    // injoignable, ou origine du site absente des allowed_origins
+                    // de Wings, auquel cas le navigateur bloque la réponse).
+                    reject(new Error("Impossible de joindre le nœud d'hébergement. Réessaie dans un instant ; si le problème persiste, contacte le support."));
+                });
+                xhr.addEventListener("abort", function () {
+                    reject(new Error("Envoi interrompu."));
+                });
+                xhr.send(form);
+            });
+        }
+
+        function run(fileList) {
+            var files = Array.prototype.slice.call(fileList || []);
+            if (busy || files.length === 0) return;
+            clearError();
+
+            // Refus avant tout octet envoyé : inutile de faire monter 2 Go pour
+            // se les faire refuser à l'arrivée. La route qui délivre l'URL
+            // signée applique la même borne, elle, côté serveur.
+            var tooBig = files.filter(function (file) { return file.size > maxBytes; });
+            if (tooBig.length > 0) {
+                showError(
+                    "Fichier trop volumineux (" + humanSize(maxBytes) + " au maximum) : "
+                    + tooBig.map(function (file) { return file.name + " — " + humanSize(file.size); }).join(", ")
+                    + ". Utilise le téléchargement depuis une URL ou l'accès SFTP."
+                );
+                return;
+            }
+
+            busy = true;
+            submit.disabled = true;
+            input.disabled = true;
+            progressWrap.classList.remove("hidden");
+            progress.value = 0;
+
+            var index = 0;
+
+            function next() {
+                if (index >= files.length) {
+                    progress.value = 100;
+                    status.textContent = (files.length > 1 ? files.length + " fichiers envoyés" : "Fichier envoyé")
+                        + " dans " + directory + ". Actualisation…";
+                    window.location.reload();
+                    return Promise.resolve();
+                }
+
+                var file = files[index];
+                var position = files.length > 1 ? " (" + (index + 1) + "/" + files.length + ")" : "";
+                status.textContent = "Envoi de « " + file.name + " » (" + humanSize(file.size) + ") vers " + directory + position + "…";
+                progress.value = 0;
+
+                return requestUploadUrl(file)
+                    .then(function (url) {
+                        return sendToDaemon(url, file, function (ratio) {
+                            progress.value = Math.round(ratio * 100);
+                        });
+                    })
+                    .then(function () {
+                        index += 1;
+                        return next();
+                    });
+            }
+
+            next().catch(function (err) {
+                progressWrap.classList.add("hidden");
+                showError(err && err.message ? err.message : "Envoi impossible.");
+            }).then(function () {
+                busy = false;
+                submit.disabled = false;
+                input.disabled = false;
+            });
+        }
+
+        submit.addEventListener("click", function () {
+            if (!input.files || input.files.length === 0) {
+                showError("Choisis d'abord un fichier à envoyer.");
+                return;
+            }
+            run(input.files);
+        });
+
+        // Glisser-déposer : le navigateur ouvrirait le fichier dans l'onglet si
+        // on ne neutralisait pas son comportement par défaut.
+        ["dragenter", "dragover"].forEach(function (name) {
+            zone.addEventListener(name, function (event) {
+                event.preventDefault();
+                zone.classList.add("border-primary", "bg-primary-fixed");
+            });
+        });
+        ["dragleave", "drop"].forEach(function (name) {
+            zone.addEventListener(name, function (event) {
+                event.preventDefault();
+                zone.classList.remove("border-primary", "bg-primary-fixed");
+            });
+        });
+        zone.addEventListener("drop", function (event) {
+            if (event.dataTransfer && event.dataTransfer.files) run(event.dataTransfer.files);
+        });
+    })();
+    </script>
 </body>
 </html>
