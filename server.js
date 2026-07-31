@@ -22,6 +22,7 @@ const { checkUnpaidInvoices, checkExpiredServers } = require("./lib/maintenance"
 const ptero = require("./lib/pterodactyl");
 const { runAutoBackups } = require("./lib/autobackup");
 const { runMigrations } = require("./lib/migrate");
+const { ensureTemplates } = require("./lib/mailer");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -260,6 +261,16 @@ app.listen(PORT, async () => {
         console.error("[Migration] ÉCHEC de la mise à jour du schéma :", err.message);
         console.error("[Migration] La gestion des échéances sera indisponible. Applique la migration à la main :");
         console.error("[Migration]   node db/run-sql.js db/add-server-expiry.sql");
+    }
+
+    // Gabarits d'e-mails : insère ceux qui manquent, sans jamais écraser une
+    // version retouchée depuis /admin/emails. L'envoi reste désactivé tant que
+    // MAIL_ENABLED n'est pas activé — aucun flux ne les utilise aujourd'hui.
+    try {
+        const created = await ensureTemplates();
+        if (created > 0) console.log(`[Mail] ${created} gabarit(s) d'e-mail ajouté(s).`);
+    } catch (err) {
+        console.error("[Mail] Gabarits indisponibles :", err.message);
     }
 
     // Tâches de maintenance, lancées au démarrage puis toutes les 6 heures :

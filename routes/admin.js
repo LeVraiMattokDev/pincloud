@@ -12,6 +12,7 @@ const { withExpiry, setServerExpiry, extendServerExpiry, renewServerFromInvoice 
 const ptero = require("../lib/pterodactyl");
 const stripeLib = require("../lib/stripe");
 const discord = require("../lib/discord");
+const mailer = require("../lib/mailer");
 
 const { getCurrency } = require("../lib/currency");
 
@@ -2574,6 +2575,14 @@ const SETTINGS_KEYS = [
     "EXPIRY_SUSPEND_GRACE_DAYS",
     "EXPIRY_DELETE_AFTER_DAYS",
     "AUTO_BACKUP_INTERVAL_HOURS",
+    "MAIL_ENABLED",
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_SECURE",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
+    "MAIL_FROM_NAME",
+    "MAIL_FROM_EMAIL",
 ];
 
 // Clés dont la valeur ne doit jamais repartir dans le HTML : le formulaire les
@@ -2584,6 +2593,7 @@ const SECRET_SETTINGS_KEYS = new Set([
     "PTERODACTYL_API_KEY",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
+    "SMTP_PASSWORD",
 ]);
 
 // GET /admin/settings
@@ -2629,12 +2639,112 @@ router.post("/settings", async (req, res, next) => {
         }
         await ptero.refreshConfig();
         await stripeLib.refreshConfig();
+        await mailer.refreshConfig();
         req.session.flash = { type: "success", message: "Paramètres enregistrés." };
         res.redirect("/admin/settings");
     } catch (err) {
         next(err);
     }
 });
+
+// POST /admin/settings/mail-test
+// Envoi de contrôle, volontairement indépendant de MAIL_ENABLED : il sert à
+// valider la configuration SMTP avant d'activer quoi que ce soit.
+router.post("/settings/mail-test", requireAdmin, async (req, res, next) => {
+    const to = typeof req.body.to === "string" ? req.body.to.trim() : "";
+    if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
+        req.session.flash = { type: "error", message: "Adresse de test invalide." };
+        return res.redirect("/admin/settings");
+    }
+    try {
+        await mailer.refreshConfig();
+        await mailer.sendTest(to);
+        req.session.flash = { type: "success", message: `E-mail de test envoyé à ${to}.` };
+    } catch (err) {
+        console.error("[Mail] Test échoué :", err.message);
+        req.session.flash = { type: "error", message: "Envoi impossible : " + err.message };
+    }
+    res.redirect("/admin/settings");
+});
+
+// ---------------------- GABARITS D'E-MAILS ----------------------
+// L'envoi n'est branché sur aucun flux applicatif pour l'instant : on prépare
+// les contenus, le déclenchement viendra dans un second temps.
+
+// GET /admin/emails
+router.get("/emails", requireAdmin, async (req, res, next) => {
+    try {
+        res.render("admin/emails", {
+            title: "E-mails - Admin",
+            active: "emails",
+            templates: await mailer.listTemplates(),
+            mail: mailer.getConfigSummary(),
+            flash: res.locals.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /admin/emails/:key/edit
+router.get("/emails/:key/edit", requireAdmin, async (req, res, next) => {
+    try {
+        const template = await mailer.getTemplate(req.params.key);
+        if (!template) {
+            req.session.flash = { type: "error", message: "Gabarit introuvable." };
+            return res.redirect("/admin/emails");
+        }
+        res.render("admin/email-form", {
+            title: `${template.label} - Admin`,
+            active: "emails",
+            template,
+            error: null,
+            flash: res.locals.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /admin/emails/:key
+router.post(
+    "/emails/:key",
+    requireAdmin,
+    [
+        body("subject").trim().notEmpty().withMessage("Le sujet est requis.").isLength({ max: 255 }),
+        body("body").trim().notEmpty().withMessage("Le contenu est requis."),
+    ],
+    async (req, res, next) => {
+        try {
+            const template = await mailer.getTemplate(req.params.key);
+            if (!template) {
+                req.session.flash = { type: "error", message: "Gabarit introuvable." };
+                return res.redirect("/admin/emails");
+            }
+            const errors = validationResult(req);
+            if (!errors.isEmpty()) {
+                return res.status(400).render("admin/email-form", {
+                    title: `${template.label} - Admin`,
+                    active: "emails",
+                    template: Object.assign({}, template, { subject: req.body.subject, body: req.body.body }),
+                    error: errors.array()[0].msg,
+                    flash: null,
+                });
+            }
+            await mailer.saveTemplate(req.params.key, {
+                subject: req.body.subject,
+                body: req.body.body,
+                active: req.body.active === "1",
+            });
+            req.session.flash = { type: "success", message: "Gabarit enregistré." };
+            res.redirect("/admin/emails");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
 
 // ---------------------- PDF TEMPLATE ----------------------
 

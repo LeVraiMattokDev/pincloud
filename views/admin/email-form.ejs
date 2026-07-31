@@ -1,0 +1,69 @@
+<% layout('admin/layout') %>
+
+<header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= template.label %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= template.description %></p>
+</header>
+
+<% if (error) { %>
+    <div class="mb-gutter p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
+        <%= error %>
+    </div>
+<% } %>
+
+<div class="max-w-4xl bg-surface border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg">
+    <form action="/admin/emails/<%= encodeURIComponent(template.key) %>" method="POST" class="flex flex-col gap-6">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div>
+            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Clé</div>
+            <div class="font-label-sm text-[14px] bg-surface-container-lowest border-border-width-thin border-on-surface p-3 select-all"><%= template.key %></div>
+        </div>
+
+        <div>
+            <label for="subject" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Sujet</label>
+            <input type="text" id="subject" name="subject" required maxlength="255" value="<%= template.subject %>"
+                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+        </div>
+
+        <%#
+            Les variables sont listées ici plutôt que devinées : le rendu ne
+            remplace que celles-ci, toute autre reste affichée telle quelle dans
+            l'e-mail reçu.
+        %>
+        <div>
+            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Variables disponibles</div>
+            <div class="flex flex-wrap gap-2">
+                <% (template.variables || []).forEach(v => { %>
+                    <span class="font-label-sm text-[13px] bg-secondary-container text-on-secondary-container border-2 border-on-surface px-2 py-1 select-all">{{<%= v %>}}</span>
+                <% }) %>
+            </div>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
+                Les valeurs sont échappées à l'insertion : un nom de client ne peut pas injecter de balise dans l'e-mail.
+            </p>
+        </div>
+
+        <div>
+            <label for="body" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Contenu HTML</label>
+            <textarea id="body" name="body" rows="22" required spellcheck="false"
+                      class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-label-sm text-[13px] leading-relaxed focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= template.body %></textarea>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
+                Les clients de messagerie ne gèrent ni flexbox ni grid de façon fiable : privilégie des styles en ligne et des tableaux.
+            </p>
+        </div>
+
+        <label class="flex items-center gap-3 font-body-md text-body-md">
+            <input type="checkbox" name="active" value="1" <%= template.active ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
+            Gabarit actif — décoché, ce message ne sera jamais envoyé même une fois les envois activés.
+        </label>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+            <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-4 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                Enregistrer
+            </button>
+            <a href="/admin/emails" class="text-center font-label-sm text-label-sm uppercase px-6 py-4 bg-surface text-on-surface border-border-width-thick border-on-surface neo-shadow neo-hover transition-all">
+                Annuler
+            </a>
+        </div>
+    </form>
+</div>

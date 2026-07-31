@@ -96,6 +96,63 @@
             Les serveurs suspendus sont exclus. Quand tous les slots d'un serveur sont occupés, la sauvegarde la plus ancienne est supprimée pour laisser la place à la nouvelle — les sauvegardes verrouillées sur le panel ne sont jamais touchées.
         </p>
 
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">E-mails (SMTP)</h3>
+        <div>
+            <label for="SMTP_HOST" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Serveur SMTP</label>
+            <input type="text" id="SMTP_HOST" name="SMTP_HOST" value="<%= values.SMTP_HOST %>" placeholder="smtp.infomaniak.com"
+                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label for="SMTP_PORT" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Port</label>
+                <input type="number" id="SMTP_PORT" name="SMTP_PORT" value="<%= values.SMTP_PORT %>" min="1" max="65535" placeholder="587"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">587 avec STARTTLS, 465 en TLS direct.</p>
+            </div>
+            <div>
+                <label for="SMTP_SECURE" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Connexion TLS directe</label>
+                <select id="SMTP_SECURE" name="SMTP_SECURE" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                    <option value="false" <%= values.SMTP_SECURE !== 'true' ? 'selected' : '' %>>Non — STARTTLS (port 587)</option>
+                    <option value="true" <%= values.SMTP_SECURE === 'true' ? 'selected' : '' %>>Oui — TLS implicite (port 465)</option>
+                </select>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label for="SMTP_USER" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Utilisateur</label>
+                <input type="text" id="SMTP_USER" name="SMTP_USER" value="<%= values.SMTP_USER %>" autocomplete="off"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+            <div>
+                <label for="SMTP_PASSWORD" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe</label>
+                <input type="password" id="SMTP_PASSWORD" name="SMTP_PASSWORD" value="" autocomplete="new-password"
+                       placeholder="<%= secretsSet && secretsSet.SMTP_PASSWORD ? 'Défini — laisser vide pour conserver' : '' %>"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label for="MAIL_FROM_NAME" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom de l'expéditeur</label>
+                <input type="text" id="MAIL_FROM_NAME" name="MAIL_FROM_NAME" value="<%= values.MAIL_FROM_NAME %>" placeholder="PinCloud"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+            <div>
+                <label for="MAIL_FROM_EMAIL" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse d'expédition</label>
+                <input type="email" id="MAIL_FROM_EMAIL" name="MAIL_FROM_EMAIL" value="<%= values.MAIL_FROM_EMAIL %>" placeholder="noreply@pincloud.ch"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+            </div>
+        </div>
+        <div>
+            <label for="MAIL_ENABLED" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Envoi des e-mails transactionnels</label>
+            <select id="MAIL_ENABLED" name="MAIL_ENABLED" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                <option value="false" <%= values.MAIL_ENABLED !== 'true' ? 'selected' : '' %>>Désactivé</option>
+                <option value="true" <%= values.MAIL_ENABLED === 'true' ? 'selected' : '' %>>Activé</option>
+            </select>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
+                Aucun flux de l'application ne déclenche encore d'e-mail : ce réglage n'aura d'effet qu'une fois les envois branchés. Les contenus se modifient dans <a href="/admin/emails" class="text-primary underline">E-mails</a>.
+            </p>
+        </div>
+
         <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Affichage</h3>
         <div>
             <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise d'affichage</label>
@@ -108,6 +165,27 @@
 
         <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
             Enregistrer
+        </button>
+    </form>
+</div>
+
+<%#
+    Formulaire distinct : le test doit porter sur la configuration DÉJÀ
+    enregistrée, pas sur des champs en cours de saisie. Il ignore volontairement
+    « Envoi activé », puisqu'il sert justement à valider avant d'activer.
+%>
+<div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mt-gutter">
+    <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-border-width-thin border-on-surface pb-4">Tester l'envoi</h3>
+    <p class="font-body-md text-body-md text-on-surface-variant mb-4">
+        Enregistre d'abord les paramètres ci-dessus, puis envoie un message de contrôle. Ce test fonctionne même quand l'envoi transactionnel est désactivé.
+    </p>
+    <form action="/admin/settings/mail-test" method="POST" class="flex flex-col sm:flex-row gap-3">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label for="mail-test-to" class="sr-only">Adresse de destination du test</label>
+        <input type="email" id="mail-test-to" name="to" required placeholder="ton@email.ch"
+               class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+        <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
+            Envoyer un test
         </button>
     </form>
 </div>
