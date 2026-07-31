@@ -25,6 +25,10 @@
     let closedByUs = false;
     let retryDelay = 1000;
     let running = false;
+    // Distingue une coupure après une connexion réussie (on reconnecte) d'un
+    // blocage qui n'a jamais abouti (on explique et on arrête).
+    let everConnected = false;
+    let failedAttempts = 0;
 
     // ---------------------- Affichage ----------------------
 
@@ -163,6 +167,7 @@
 
         socket.addEventListener("open", function () {
             retryDelay = 1000;
+            everConnected = true;
             send("auth", [creds.token]);
         });
 
@@ -209,6 +214,31 @@
         socket.addEventListener("close", function () {
             setRunning(false);
             if (closedByUs) return;
+            failedAttempts++;
+
+            // Jamais réussi à établir la connexion : ce n'est pas une coupure
+            // passagère mais un blocage. Sans explication, l'utilisateur ne voit
+            // qu'une boucle « Reconnexion… ». La cause la plus fréquente est le
+            // contrôle d'origine de Wings, qui n'autorise par défaut que le
+            // panel : le site doit figurer dans allowed_origins.
+            if (!everConnected && failedAttempts === 2) {
+                let host = creds.socket;
+                try { host = new URL(creds.socket).host; } catch (e) { /* URL brute */ }
+                write("Impossible d'établir la connexion avec " + host + ".", "error");
+                write(
+                    "Si le nœud est en ligne, vérifie que l'origine " + window.location.origin +
+                    " est autorisée par le démon Wings (allowed_origins dans sa configuration).",
+                    "error"
+                );
+                setState("Bloquée", "bg-error");
+            }
+
+            if (!everConnected && failedAttempts > 2) {
+                // Inutile de marteler un nœud qui refuse la connexion.
+                setState("Bloquée", "bg-error");
+                return;
+            }
+
             setState("Reconnexion…", "bg-outline");
             // Backoff exponentiel plafonné : un panel qui redémarre ne doit pas
             // être martelé par tous les onglets ouverts.
