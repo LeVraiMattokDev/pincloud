@@ -195,7 +195,7 @@ const legalPages = {
             </section>
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Article 6 — Droit applicable</h2>
-                <p>Les présentes CGV sont soumises au droit suisse. Tout litige sera soumis aux tribunaux compétents du canton de Zurich.</p>
+                <p>Les présentes CGV sont soumises au droit suisse. Tout litige sera soumis aux tribunaux compétents du canton du Valais.</p>
             </section>
         `,
     },

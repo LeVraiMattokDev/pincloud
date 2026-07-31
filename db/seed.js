@@ -87,8 +87,10 @@ async function seed() {
 
         // Locations
         const locations = [
-            { code: "zurich", name: "Zurich", description: "Suisse (ZRH1)", flag: "🇨🇭", pterodactyl_location_id: 1, order_index: 1 },
-            { code: "geneva", name: "Genève", description: "Suisse (GVA1)", flag: "🇨🇭", pterodactyl_location_id: 1, order_index: 2 },
+            // Localisation réelle de l'infrastructure. Zurich et Genève étaient
+            // des valeurs d'exemple héritées : elles ne correspondaient à aucun
+            // nœud existant et étaient pourtant proposées à la commande.
+            { code: "sierre", name: "Sierre", description: "Suisse (Valais)", flag: "🇨🇭", pterodactyl_location_id: 1, order_index: 1 },
         ];
 
         for (const loc of locations) {
@@ -181,7 +183,7 @@ async function seed() {
                 slug: "minecraft-starter",
                 name: "Minecraft Starter",
                 category_slug: "minecraft",
-                location_codes: ["zurich", "geneva"],
+                location_codes: ["sierre"],
                 price: 15.00,
                 vcpu: 2,
                 ram_gb: 4,
@@ -207,7 +209,7 @@ async function seed() {
                 slug: "minecraft-pro",
                 name: "Minecraft Pro",
                 category_slug: "minecraft",
-                location_codes: ["zurich", "geneva"],
+                location_codes: ["sierre"],
                 price: 30.00,
                 vcpu: 4,
                 ram_gb: 8,
@@ -233,7 +235,7 @@ async function seed() {
                 slug: "discord-bot",
                 name: "Discord Bot",
                 category_slug: "discord-bots",
-                location_codes: ["zurich"],
+                location_codes: ["sierre"],
                 price: 8.00,
                 vcpu: 1,
                 ram_gb: 2,
@@ -269,7 +271,7 @@ async function seed() {
                 slug: "vps-starter",
                 name: "VPS Starter",
                 category_slug: "vps",
-                location_codes: ["zurich", "geneva"],
+                location_codes: ["sierre"],
                 price: 20.00,
                 vcpu: 2,
                 ram_gb: 4,

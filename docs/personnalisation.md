@@ -133,7 +133,7 @@ description, icône, ordre d'affichage, actif/inactif) et suppression.
 ### Locations (`/admin/locations`)
 
 Les locations sont les emplacements physiques proposés aux clients
-(ex. Zurich, Genève) avec leur drapeau (emoji) et l'**ID de location Pterodactyl**
+(ex. Sierre) avec leur drapeau (emoji) et l'**ID de location Pterodactyl**
 correspondant. Après avoir créé une location, pense à la rattacher aux offres
 concernées dans `/admin/offers` (cases « Locations »).
 
