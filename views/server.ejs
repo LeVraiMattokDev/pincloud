@@ -166,6 +166,18 @@
                     </div>
                 </div>
 
+                <%#
+                    Le panel a refusé de délivrer un jeton au moment du rendu.
+                    Cette erreur était calculée puis jetée : c'est pourtant la
+                    seule qui dise pourquoi la console ne démarre pas.
+                %>
+                <% if (consoleError) { %>
+                    <div class="mb-4 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
+                        <div class="font-label-sm text-label-sm uppercase mb-1">La console n'a pas pu être initialisée</div>
+                        <div class="font-body-md text-body-md break-words"><%= consoleError %></div>
+                    </div>
+                <% } %>
+
                 <!-- Statistiques temps réel -->
                 <div id="console-stats" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                     <% const statTiles = [['CPU','cpu'],['Mémoire','ram'],['Disque','disk'],['Réseau','net']]; %>
