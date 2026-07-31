@@ -2,6 +2,7 @@ const express = require("express");
 const { query } = require("../config/database");
 const { getAllContent } = require("../lib/content");
 const { formatPriceAuto, getCurrency } = require("../lib/currency");
+const { getBalance: getCreditBalance } = require("../lib/credits");
 
 const router = express.Router();
 
@@ -125,12 +126,19 @@ router.get("/configurer", async (req, res, next) => {
             options: categoryOptions[category.id] || [],
         }));
 
+        // Solde de crédit du visiteur connecté, pour proposer de le dépenser
+        // sur cette commande. Un visiteur anonyme n'en a pas.
+        const creditBalance = req.session && req.session.userId
+            ? await getCreditBalance(req.session.userId)
+            : 0;
+
         res.render("configurer", {
             title: "PinCloud - Configurer mon serveur",
             content,
             categories,
             billingPeriods: periodsResult.rows,
             displayCurrency: currency,
+            creditBalance,
         });
     } catch (err) {
         next(err);

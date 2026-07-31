@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('partials/head') %>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('partials/nav', { active: 'parrainage' }) %>
+
+    <%
+        const money = (value) => (parseFloat(value) || 0).toFixed(2) + ' ' + currency;
+        const typeLabels = {
+            referral: 'Parrainage',
+            spend: 'Utilisé',
+            refund: 'Restitué',
+            admin: 'Ajustement',
+        };
+    %>
+
+    <main id="contenu" tabindex="-1" class="max-w-[1100px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 border-b-border-width-thick border-on-surface pb-6">
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Parrainage</h1>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Ton solde de crédit et les codes qui te rapportent.</p>
+        </header>
+
+        <%- include('partials/flash') %>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter mb-gutter">
+            <div class="md:col-span-1 bg-secondary-container text-on-secondary-container brutal-border-thick brutal-shadow p-6">
+                <h2 class="font-label-sm text-label-sm uppercase mb-2">Solde disponible</h2>
+                <p class="font-headline-xl text-headline-lg-mobile md:text-headline-xl uppercase break-words"><%= money(balance) %></p>
+                <p class="font-body-md text-body-md mt-3">
+                    Utilisable sur n'importe quelle commande&nbsp;: coche « utiliser mon crédit » au moment de payer.
+                </p>
+            </div>
+
+            <div class="md:col-span-2 bg-surface brutal-border brutal-shadow p-6">
+                <h2 class="font-headline-md text-headline-md uppercase mb-4">Comment ça marche</h2>
+                <ol class="flex flex-col gap-3 font-body-md text-body-md text-on-surface-variant">
+                    <li><strong class="text-on-surface">1.</strong> L'équipe te confie un code de réduction à ton nom.</li>
+                    <li><strong class="text-on-surface">2.</strong> Tu le partages&nbsp;: la personne qui l'utilise profite d'une remise sur sa commande.</li>
+                    <li><strong class="text-on-surface">3.</strong> Dès que sa commande est payée, ton crédit augmente.</li>
+                    <li><strong class="text-on-surface">4.</strong> Tu dépenses ce crédit chez nous, sur un déploiement ou un renouvellement.</li>
+                </ol>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-4 pt-4 border-t-2 border-dashed border-outline-variant">
+                    Le crédit n'est acquis qu'une fois la commande réellement payée, et jamais si tu utilises ton propre code.
+                </p>
+            </div>
+        </div>
+
+        <section class="mb-gutter">
+            <h2 class="font-headline-md text-headline-md uppercase mb-4">Mes codes</h2>
+            <% if (codes.length === 0) { %>
+                <div class="bg-surface brutal-border brutal-shadow p-6">
+                    <p class="font-body-md text-body-md text-on-surface-variant">
+                        Aucun code de parrainage pour l'instant. Les codes sont attribués par l'équipe&nbsp;:
+                        <a href="/support/new" class="text-primary underline">demande-nous le tien</a>.
+                    </p>
+                </div>
+            <% } else { %>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <% codes.forEach(code => { %>
+                        <%
+                            const expired = code.valid_to && new Date(code.valid_to) < new Date();
+                            const exhausted = code.max_uses !== null && Number(code.used_count) >= Number(code.max_uses);
+                            const usable = code.active && !expired && !exhausted;
+                        %>
+                        <div class="bg-surface brutal-border brutal-shadow p-5">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <span class="font-headline-md text-headline-md uppercase tracking-wider break-all"><%= code.code %></span>
+                                <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase <%= usable ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface-variant' %>">
+                                    <%= usable ? 'Actif' : (exhausted ? 'Épuisé' : (expired ? 'Expiré' : 'Désactivé')) %>
+                                </span>
+                            </div>
+
+                            <dl class="font-body-md text-body-md flex flex-col gap-1">
+                                <div class="flex justify-between gap-3">
+                                    <dt class="text-on-surface-variant">Remise pour le filleul</dt>
+                                    <dd class="font-bold text-right">
+                                        <%= code.discount_type === 'percent'
+                                            ? '-' + parseFloat(code.discount_value) + ' %'
+                                            : '-' + money(code.discount_value) %>
+                                    </dd>
+                                </div>
+                                <div class="flex justify-between gap-3">
+                                    <dt class="text-on-surface-variant">Ce que ça te rapporte</dt>
+                                    <dd class="font-bold text-right">
+                                        <% if (code.reward_type === 'percent') { %>
+                                            <%= parseFloat(code.reward_value) %> % de la commande
+                                        <% } else if (code.reward_type === 'fixed') { %>
+                                            <%= money(code.reward_value) %> par commande
+                                        <% } else { %>
+                                            —
+                                        <% } %>
+                                    </dd>
+                                </div>
+                                <div class="flex justify-between gap-3">
+                                    <dt class="text-on-surface-variant">Utilisations</dt>
+                                    <dd class="font-bold text-right">
+                                        <%= code.used_count %><%= code.max_uses ? ' / ' + code.max_uses : '' %>
+                                    </dd>
+                                </div>
+                                <div class="flex justify-between gap-3 pt-2 mt-1 border-t-2 border-dashed border-outline-variant">
+                                    <dt class="text-on-surface-variant">Total gagné</dt>
+                                    <dd class="font-bold text-right"><%= money(code.earned) %></dd>
+                                </div>
+                            </dl>
+
+                            <% if (code.valid_to) { %>
+                                <p class="font-label-sm text-label-sm text-on-surface-variant mt-3">
+                                    Valable jusqu'au <%= new Date(code.valid_to).toLocaleDateString('fr-CH') %>
+                                </p>
+                            <% } %>
+                        </div>
+                    <% }) %>
+                </div>
+            <% } %>
+        </section>
+
+        <section>
+            <h2 class="font-headline-md text-headline-md uppercase mb-4">Historique du crédit</h2>
+            <% if (transactions.length === 0) { %>
+                <div class="bg-surface brutal-border brutal-shadow p-6">
+                    <p class="font-body-md text-body-md text-on-surface-variant">Aucun mouvement pour l'instant.</p>
+                </div>
+            <% } else { %>
+                <div class="bg-surface brutal-border brutal-shadow overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
+                                <th scope="col" class="p-4 font-label-sm text-label-sm uppercase">Date</th>
+                                <th scope="col" class="p-4 font-label-sm text-label-sm uppercase">Type</th>
+                                <th scope="col" class="p-4 font-label-sm text-label-sm uppercase">Détail</th>
+                                <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-right">Montant</th>
+                            </tr>
+                        </thead>
+                        <tbody class="font-body-md text-body-md">
+                            <% transactions.forEach(tx => { %>
+                                <% const positive = parseFloat(tx.amount) > 0; %>
+                                <tr class="border-b-border-width-thin border-on-surface">
+                                    <td class="p-4 whitespace-nowrap"><%= new Date(tx.created_at).toLocaleDateString('fr-CH') %></td>
+                                    <td class="p-4">
+                                        <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase whitespace-nowrap <%= positive ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface-variant' %>">
+                                            <%= typeLabels[tx.type] || tx.type %>
+                                        </span>
+                                    </td>
+                                    <td class="p-4">
+                                        <%= tx.description || '—' %>
+                                        <% if (tx.referred_name) { %>
+                                            <span class="block font-label-sm text-label-sm text-on-surface-variant">Filleul : <%= tx.referred_name %></span>
+                                        <% } %>
+                                    </td>
+                                    <td class="p-4 text-right font-bold whitespace-nowrap <%= positive ? '' : 'text-on-surface-variant' %>">
+                                        <%= positive ? '+' : '' %><%= money(tx.amount) %>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } %>
+        </section>
+    </main>
+
+    <%- include('partials/footer', { content: {} }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

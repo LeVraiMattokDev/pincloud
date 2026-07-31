@@ -82,6 +82,24 @@
                 <% if (invoice.status === 'unpaid') { %>
                     <form action="/invoices/<%= invoice.id %>/pay" method="POST" class="mt-6">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <% if (typeof creditBalance !== 'undefined' && creditBalance > 0) { %>
+                            <%#
+                                Le crédit coché est imputé sur la facture avant
+                                la redirection vers Stripe. Contrairement au
+                                tunnel de déploiement, la facture n'est pas
+                                annulée si le paiement est abandonné : le crédit
+                                reste acquis à cette facture, rien n'est perdu.
+                            %>
+                            <label class="flex items-start gap-3 mb-4 p-3 border-border-width-thin border-on-surface bg-surface-container-lowest cursor-pointer text-left">
+                                <input type="checkbox" name="use_credit" value="1" checked class="w-5 h-5 accent-primary mt-0.5">
+                                <span class="font-body-md text-body-md">
+                                    <strong class="uppercase font-label-sm text-label-sm">Utiliser mon crédit</strong>
+                                    <span class="block text-on-surface-variant">
+                                        Solde : <strong><%= parseFloat(creditBalance).toFixed(2) %> <%= invoice.currency %></strong>
+                                    </span>
+                                </span>
+                            </label>
+                        <% } %>
                         <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-4 brutal-border brutal-shadow brutal-button-hover transition-all">
                             Payer par carte
                         </button>

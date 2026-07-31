@@ -16,6 +16,10 @@ const mailer = require("../lib/mailer");
 const { notifyTicketReply } = require("./support");
 
 const { getCurrency } = require("../lib/currency");
+const {
+    listTransactions: listCreditTransactions,
+    adminAdjust: adjustCredit,
+} = require("../lib/credits");
 
 const router = express.Router();
 router.use(requireStaffOrAdmin);
@@ -609,7 +613,7 @@ router.post(
 router.get("/users/:id/edit", async (req, res, next) => {
     try {
         const id = parseInt(req.params.id, 10);
-        const [userResult, serversResult, invoicesResult, offersResult, locationsResult] = await Promise.all([
+        const [userResult, serversResult, invoicesResult, offersResult, locationsResult, creditTransactions] = await Promise.all([
             query("SELECT * FROM users WHERE id = $1", [id]),
             query(`SELECT s.*, l.name AS location_name, l.flag AS location_flag
                    FROM servers s
@@ -619,6 +623,7 @@ router.get("/users/:id/edit", async (req, res, next) => {
             query(`SELECT * FROM invoices WHERE user_id = $1 ORDER BY created_at DESC`, [id]),
             query("SELECT * FROM offers WHERE active = true ORDER BY order_index, name"),
             query("SELECT * FROM locations WHERE active = true ORDER BY order_index, name"),
+            listCreditTransactions(id, 25),
         ]);
         if (userResult.rows.length === 0) {
             req.session.flash = { type: "error", message: "Utilisateur introuvable." };
@@ -637,11 +642,71 @@ router.get("/users/:id/edit", async (req, res, next) => {
             invoices: invoicesResult.rows,
             offers: offersResult.rows,
             locations: locationsResult.rows,
+            creditBalance: parseFloat(userResult.rows[0].credit_balance) || 0,
+            creditTransactions,
         });
     } catch (err) {
         next(err);
     }
 });
+
+// POST /admin/users/:id/credit
+//
+// Ajustement manuel du solde (geste commercial, correction d'une récompense).
+// Réservé aux administrateurs : le staff a accès aux tickets, pas à l'argent.
+// Un débit qui rendrait le solde négatif est refusé par adminAdjust lui-même,
+// dans la clause WHERE de l'UPDATE.
+router.post(
+    "/users/:id/credit",
+    requireAdmin,
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("amount").isFloat().withMessage("Montant invalide."),
+        body("description").optional().trim().isLength({ max: 255 })
+            .withMessage("Le motif ne peut pas dépasser 255 caractères."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        const id = parseInt(req.params.id, 10);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/users/${id}/edit`);
+        }
+
+        const amount = Math.round(parseFloat(req.body.amount) * 100) / 100;
+        if (!amount) {
+            req.session.flash = { type: "error", message: "Le montant ne peut pas être nul." };
+            return res.redirect(`/admin/users/${id}/edit`);
+        }
+
+        try {
+            const target = await query("SELECT id FROM users WHERE id = $1", [id]);
+            if (target.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Utilisateur introuvable." };
+                return res.redirect("/admin/users");
+            }
+
+            const result = await adjustCredit({
+                userId: id,
+                amount,
+                description: (req.body.description || "").trim() || null,
+                adminUserId: req.session.userId,
+            });
+
+            req.session.flash = result.ok
+                ? { type: "success", message: `Solde ajusté. Nouveau solde : ${result.balance}.` }
+                : {
+                    type: "error",
+                    message: result.reason === "insufficient_balance"
+                        ? "Ce débit rendrait le solde négatif."
+                        : "L'ajustement a échoué.",
+                };
+            res.redirect(`/admin/users/${id}/edit`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
 
 // POST /admin/users/:id/assign-server
 router.post(
@@ -2491,10 +2556,26 @@ router.post(
 
 // ---------------------- PROMO CODES ----------------------
 
+// Parrains éligibles : n'importe quel compte actif. La liste sert au menu
+// déroulant du formulaire de code promo.
+async function loadSponsors() {
+    const result = await query(
+        "SELECT id, name, email FROM users WHERE active = true ORDER BY name, email"
+    );
+    return result.rows;
+}
+
 // GET /admin/promo-codes
 router.get("/promo-codes", async (req, res, next) => {
     try {
-        const result = await query("SELECT * FROM promo_codes ORDER BY created_at DESC");
+        const result = await query(
+            `SELECT p.*, u.name AS owner_name, u.email AS owner_email,
+                    COALESCE((SELECT SUM(t.amount) FROM credit_transactions t
+                               WHERE t.promo_code_id = p.id AND t.type = 'referral'), 0) AS earned
+             FROM promo_codes p
+             LEFT JOIN users u ON u.id = p.owner_user_id
+             ORDER BY p.created_at DESC`
+        );
         res.render("admin/promo-codes", {
             title: "Codes promo - Admin",
             active: "promo-codes",
@@ -2509,7 +2590,10 @@ router.get("/promo-codes", async (req, res, next) => {
 // GET /admin/promo-codes/new
 router.get("/promo-codes/new", async (req, res, next) => {
     try {
-        const offers = await query("SELECT slug, name FROM offers ORDER BY order_index, name");
+        const [offers, sponsors] = await Promise.all([
+            query("SELECT slug, name FROM offers ORDER BY order_index, name"),
+            loadSponsors(),
+        ]);
         res.render("admin/promo-code-form", {
             title: "Nouveau code promo - Admin",
             active: "promo-codes",
@@ -2517,6 +2601,7 @@ router.get("/promo-codes/new", async (req, res, next) => {
             error: null,
             values: {},
             offers: offers.rows,
+            sponsors,
         });
     } catch (err) {
         next(err);
@@ -2526,9 +2611,10 @@ router.get("/promo-codes/new", async (req, res, next) => {
 // GET /admin/promo-codes/:id/edit
 router.get("/promo-codes/:id/edit", async (req, res, next) => {
     try {
-        const [codeResult, offers] = await Promise.all([
+        const [codeResult, offers, sponsors] = await Promise.all([
             query("SELECT * FROM promo_codes WHERE id = $1", [req.params.id]),
             query("SELECT slug, name FROM offers ORDER BY order_index, name"),
+            loadSponsors(),
         ]);
         if (codeResult.rows.length === 0) {
             req.session.flash = { type: "error", message: "Code promo introuvable." };
@@ -2541,6 +2627,7 @@ router.get("/promo-codes/:id/edit", async (req, res, next) => {
             error: null,
             values: codeResult.rows[0],
             offers: offers.rows,
+            sponsors,
         });
     } catch (err) {
         next(err);
@@ -2548,6 +2635,13 @@ router.get("/promo-codes/:id/edit", async (req, res, next) => {
 });
 
 function parsePromoCodeBody(body, existingCode = null) {
+    // Sans parrain, les paramètres de récompense n'ont pas de sens : on les
+    // remet à NULL plutôt que de laisser une récompense orpheline qui
+    // reprendrait effet si le code était réattribué plus tard.
+    const ownerUserId = body.owner_user_id ? parseInt(body.owner_user_id, 10) || null : null;
+    const rewardValue = parseFloat(body.reward_value);
+    const hasReward = ownerUserId && Number.isFinite(rewardValue) && rewardValue > 0;
+
     return {
         code: existingCode || body.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, ""),
         discount_type: body.discount_type,
@@ -2557,7 +2651,25 @@ function parsePromoCodeBody(body, existingCode = null) {
         valid_to: body.valid_to || null,
         applicable_offer_slug: body.applicable_offer_slug ? body.applicable_offer_slug.trim() : null,
         active: !!body.active,
+        owner_user_id: ownerUserId,
+        reward_type: hasReward ? (body.reward_type === "percent" ? "percent" : "fixed") : null,
+        reward_value: hasReward ? Math.round(rewardValue * 100) / 100 : null,
     };
+}
+
+// Contrôles propres au parrainage, communs à la création et à la modification.
+// Renvoie un message d'erreur ou null.
+async function validateReferralFields(data) {
+    if (!data.owner_user_id) return null;
+
+    const owner = await query("SELECT id FROM users WHERE id = $1 AND active = true", [data.owner_user_id]);
+    if (owner.rows.length === 0) return "Le parrain sélectionné est introuvable ou désactivé.";
+
+    if (!data.reward_type) return "Indique ce que le parrainage rapporte au parrain.";
+    if (data.reward_type === "percent" && data.reward_value > 100) {
+        return "La récompense en pourcentage ne peut pas dépasser 100.";
+    }
+    return null;
 }
 
 function formatDateInput(value) {
@@ -2586,6 +2698,7 @@ router.post(
                 error: errors.array()[0].msg,
                 values: req.body,
                 offers: await loadOffers(),
+                sponsors: await loadSponsors(),
             });
         }
 
@@ -2598,17 +2711,34 @@ router.post(
                 error: "Le pourcentage ne peut pas dépasser 100.",
                 values: req.body,
                 offers: await loadOffers(),
+                sponsors: await loadSponsors(),
+            });
+        }
+
+        const referralError = await validateReferralFields(data);
+        if (referralError) {
+            return res.status(400).render("admin/promo-code-form", {
+                title: "Nouveau code promo - Admin",
+                active: "promo-codes",
+                promoCode: null,
+                error: referralError,
+                values: req.body,
+                offers: await loadOffers(),
+                sponsors: await loadSponsors(),
             });
         }
 
         try {
             await query(
-                `INSERT INTO promo_codes (code, discount_type, discount_value, max_uses, valid_from, valid_to, applicable_offer_slug, active)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                `INSERT INTO promo_codes
+                     (code, discount_type, discount_value, max_uses, valid_from, valid_to,
+                      applicable_offer_slug, active, owner_user_id, reward_type, reward_value)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
                 [
                     data.code, data.discount_type, data.discount_value, data.max_uses,
                     formatDateInput(data.valid_from), formatDateInput(data.valid_to),
                     data.applicable_offer_slug, data.active,
+                    data.owner_user_id, data.reward_type, data.reward_value,
                 ]
             );
             req.session.flash = { type: "success", message: "Code promo créé." };
@@ -2622,6 +2752,7 @@ router.post(
                     error: "Ce code existe déjà.",
                     values: req.body,
                     offers: await loadOffers(),
+                    sponsors: await loadSponsors(),
                 });
             }
             next(err);
@@ -2650,6 +2781,7 @@ router.post(
                 error: errors.array()[0].msg,
                 values: req.body,
                 offers: await loadOffers(),
+                sponsors: await loadSponsors(),
             });
         }
 
@@ -2669,18 +2801,34 @@ router.post(
                     error: "Le pourcentage ne peut pas dépasser 100.",
                     values: req.body,
                     offers: await loadOffers(),
+                    sponsors: await loadSponsors(),
+                });
+            }
+
+            const referralError = await validateReferralFields(data);
+            if (referralError) {
+                return res.status(400).render("admin/promo-code-form", {
+                    title: "Modifier code promo - Admin",
+                    active: "promo-codes",
+                    promoCode: { id },
+                    error: referralError,
+                    values: req.body,
+                    offers: await loadOffers(),
+                    sponsors: await loadSponsors(),
                 });
             }
 
             await query(
                 `UPDATE promo_codes SET
                     discount_type = $1, discount_value = $2, max_uses = $3,
-                    valid_from = $4, valid_to = $5, applicable_offer_slug = $6, active = $7
-                 WHERE id = $8`,
+                    valid_from = $4, valid_to = $5, applicable_offer_slug = $6, active = $7,
+                    owner_user_id = $8, reward_type = $9, reward_value = $10
+                 WHERE id = $11`,
                 [
                     data.discount_type, data.discount_value, data.max_uses,
                     formatDateInput(data.valid_from), formatDateInput(data.valid_to),
-                    data.applicable_offer_slug, data.active, id,
+                    data.applicable_offer_slug, data.active,
+                    data.owner_user_id, data.reward_type, data.reward_value, id,
                 ]
             );
             req.session.flash = { type: "success", message: "Code promo mis à jour." };

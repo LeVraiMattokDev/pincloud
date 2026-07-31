@@ -120,6 +120,71 @@
 </div>
 <% } %>
 
+<%#
+    Solde de crédit et parrainage. Réservé aux administrateurs : le staff a
+    accès aux tickets, pas à l'argent (POST /admin/users/:id/credit exige
+    requireAdmin, cette condition n'est qu'un filtre d'affichage).
+%>
+<% if (user.role === 'admin' && userEdit && typeof creditBalance !== 'undefined') { %>
+<div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">
+    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Crédit</h3>
+
+    <div class="mb-6 p-4 bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface flex flex-wrap justify-between items-center gap-3">
+        <span class="font-label-sm text-label-sm uppercase font-bold">Solde actuel</span>
+        <span class="font-headline-md text-headline-md"><%= parseFloat(creditBalance).toFixed(2) %> <%= displayCurrency %></span>
+    </div>
+
+    <form action="/admin/users/<%= userEdit.id %>/credit" method="POST" class="flex flex-col gap-4 mb-6">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label for="credit-amount" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Montant (<%= displayCurrency %>)</label>
+                <input type="number" id="credit-amount" name="amount" step="0.01" required placeholder="10 ou -10"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Négatif pour débiter.</p>
+            </div>
+            <div class="md:col-span-2">
+                <label for="credit-description" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Motif</label>
+                <input type="text" id="credit-description" name="description" maxlength="255" placeholder="Geste commercial, correction…"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+            </div>
+        </div>
+        <button type="submit" class="self-start bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
+            Ajuster le solde
+        </button>
+    </form>
+
+    <% if (creditTransactions && creditTransactions.length > 0) { %>
+        <div class="overflow-x-auto border-border-width-thin border-on-surface">
+            <table class="w-full text-left">
+                <thead>
+                    <tr class="border-b-border-width-thin border-on-surface bg-surface-container">
+                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase">Date</th>
+                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase">Type</th>
+                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase">Détail</th>
+                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase text-right">Montant</th>
+                    </tr>
+                </thead>
+                <tbody class="font-body-md text-body-md">
+                    <% creditTransactions.forEach(tx => { %>
+                        <tr class="border-b-border-width-thin border-outline-variant">
+                            <td class="p-3 whitespace-nowrap"><%= new Date(tx.created_at).toLocaleDateString('fr-CH') %></td>
+                            <td class="p-3 font-label-sm text-label-sm uppercase"><%= tx.type %></td>
+                            <td class="p-3"><%= tx.description || '—' %></td>
+                            <td class="p-3 text-right font-bold whitespace-nowrap">
+                                <%= parseFloat(tx.amount) > 0 ? '+' : '' %><%= parseFloat(tx.amount).toFixed(2) %> <%= tx.currency %>
+                            </td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+    <% } else { %>
+        <p class="font-body-md text-body-md text-on-surface-variant">Aucun mouvement de crédit.</p>
+    <% } %>
+</div>
+<% } %>
+
 <% if (user.role === 'admin' && userEdit && userEdit.role === 'client' && userEdit.active && typeof offers !== 'undefined' && offers.length > 0) { %>
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">
     <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Attribuer un serveur</h3>

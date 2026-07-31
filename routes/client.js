@@ -9,6 +9,13 @@ const { getContentValue } = require("../lib/content");
 const { getIntervalHours: getAutoBackupIntervalHours } = require("../lib/autobackup");
 const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid, createInvoice, cancelInvoice } = require("../lib/billing");
 const { generateInvoicePdf } = require("../lib/pdf");
+const { formatPrice, getCurrency } = require("../lib/currency");
+const {
+    getBalance: getCreditBalance,
+    listTransactions: listCreditTransactions,
+    listOwnedCodes: listReferralCodes,
+    applyCreditToInvoice,
+} = require("../lib/credits");
 const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
@@ -22,7 +29,7 @@ const {
 
 const router = express.Router();
 // requireAuth limité aux préfixes privés pour ne pas intercepter les 404 publiques
-router.use(["/dashboard", "/profile", "/deploy", "/servers", "/invoices"], requireAuth);
+router.use(["/dashboard", "/profile", "/deploy", "/servers", "/invoices", "/parrainage"], requireAuth);
 
 // Fait tourner l'identifiant de session puis supprime les autres sessions du
 // compte (table gérée par connect-pg-simple). À appeler après un changement de
@@ -630,16 +637,17 @@ router.post(
                 promoCode,
             });
 
-            // Paiement gratuit : le montant calculé côté serveur est 0, on crée la
-            // facture directement payée et on déploie, sans aucune session Stripe.
-            if (pricing.amount <= 0) {
-                console.log("[Free deploy] Creating invoice for amount 0", {
-                    offer: offer.slug,
-                    location: location.id,
-                    extrasCount: extras.length,
-                    extraResources,
-                });
-                const pendingDeployment = {
+            // La facture est créée dans tous les cas, y compris à 0 : c'est elle
+            // qui porte les données de déploiement, et le crédit de parrainage
+            // ne peut se déduire que d'une facture existante.
+            let invoice = await createInvoice({
+                userId: req.session.userId,
+                amount: pricing.amount,
+                currency: pricing.currency,
+                description: pricing.description,
+                items: pricing.items,
+                dueDays: 14,
+                pendingDeployment: {
                     offer_slug: offer.slug,
                     location_id: location.id,
                     server_name,
@@ -647,24 +655,38 @@ router.post(
                     extras,
                     extra_resources: extraResources,
                     promo_code: promoCode,
-                };
-                console.log("[Free deploy] pendingDeployment:", pendingDeployment);
-                const invoice = await createInvoice({
-                    userId: req.session.userId,
-                    amount: pricing.amount,
-                    currency: pricing.currency,
-                    description: pricing.description,
-                    items: pricing.items,
-                    dueDays: 14,
-                    pendingDeployment,
-                });
-                console.log("[Free deploy] Invoice created:", { id: invoice.id, pending_deployment: invoice.pending_deployment });
+                },
+            });
 
+            // Crédit de parrainage : déduit ici, avant Stripe, pour que le
+            // client ne paie que le reste. Il est restitué si la facture est
+            // annulée (voir cancelInvoice). La déduction est atomique : deux
+            // commandes simultanées ne peuvent pas dépenser le même solde.
+            let creditApplied = 0;
+            if (req.body.use_credit) {
+                const credit = await applyCreditToInvoice({
+                    invoiceId: invoice.id,
+                    userId: req.session.userId,
+                });
+                if (credit.applied > 0) {
+                    invoice = credit.invoice;
+                    creditApplied = credit.applied;
+                }
+            }
+
+            const amountDue = parseFloat(invoice.amount) || 0;
+
+            // Rien à payer : offre gratuite, code promo à 100 % ou crédit
+            // couvrant tout le montant. Pas de session Stripe du tout.
+            if (amountDue <= 0) {
+                console.log("[Free deploy] Facture sans reste à payer", {
+                    invoiceId: invoice.id,
+                    offer: offer.slug,
+                    creditApplied,
+                });
                 const paidInvoice = await markInvoicePaid(invoice.id);
-                console.log("[Free deploy] Invoice paid", { invoiceId: invoice.id, paid: !!paidInvoice });
                 try {
                     const result = await fulfillPendingDeployment(paidInvoice || invoice);
-                    console.log("[Free deploy] Deployment result", result ? { serverId: result.server?.id, invoiceId: result.invoice?.id } : null);
 
                     // fulfillPendingDeployment renvoie null sans lever d'erreur
                     // (facture déjà liée à un serveur, ou réclamation atomique
@@ -688,7 +710,9 @@ router.post(
                         }
                         : {
                             type: "success",
-                            message: `Ton serveur est déployé. Facture à 0 ${pricing.currency}, aucun paiement requis.`,
+                            message: creditApplied > 0
+                                ? `Ton serveur est déployé. ${formatPrice(creditApplied, pricing.currency)} de crédit ont couvert la totalité, aucun paiement requis.`
+                                : `Ton serveur est déployé. Facture à 0 ${pricing.currency}, aucun paiement requis.`,
                         };
                     return res.redirect("/dashboard");
                 } catch (deployErr) {
@@ -705,28 +729,11 @@ router.post(
 
             await stripeLib.ensureConfig();
             if (!stripeLib.isConfigured()) {
+                // Le crédit déjà déduit revient au client avec l'annulation.
+                await cancelInvoice(invoice.id);
                 req.session.flash = { type: "error", message: "Le paiement en ligne n'est pas configuré." };
                 return res.redirect("/configurer");
             }
-
-            // Facture en attente de paiement, avec les données nécessaires au déploiement
-            const invoice = await createInvoice({
-                userId: req.session.userId,
-                amount: pricing.amount,
-                currency: pricing.currency,
-                description: pricing.description,
-                items: pricing.items,
-                dueDays: 14,
-                pendingDeployment: {
-                    offer_slug: offer.slug,
-                    location_id: location.id,
-                    server_name,
-                    months: period.months,
-                    extras,
-                    extra_resources: extraResources,
-                    promo_code: promoCode,
-                },
-            });
 
             const baseUrl = `${req.protocol}://${req.get("host")}`;
             const session = await stripeLib.createCheckoutSession({
@@ -1934,11 +1941,44 @@ router.post(
 // GET /invoices
 router.get("/invoices", async (req, res, next) => {
     try {
-        const invoices = await getInvoicesByUser(req.session.userId);
+        const [invoices, creditBalance] = await Promise.all([
+            getInvoicesByUser(req.session.userId),
+            getCreditBalance(req.session.userId),
+        ]);
         res.render("invoices", {
             title: "PinCloud - Mes factures",
             invoices,
+            creditBalance,
+            currency: await getCurrency(),
         });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// GET /parrainage : solde de crédit, codes de parrainage et historique.
+//
+// Les codes ne sont pas créés ici : ils sont attribués par l'équipe depuis
+// l'admin. Un client qui pourrait s'en créer un se parrainerait lui-même en
+// boucle — le refus d'auto-parrainage dans grantReferralCredit couvre le cas
+// direct, mais rien n'empêcherait deux comptes de se parrainer mutuellement.
+router.get("/parrainage", async (req, res, next) => {
+    try {
+        const [balance, codes, transactions, currency] = await Promise.all([
+            getCreditBalance(req.session.userId),
+            listReferralCodes(req.session.userId),
+            listCreditTransactions(req.session.userId, 100),
+            getCurrency(),
+        ]);
+        res.render("parrainage", {
+            title: "PinCloud - Parrainage",
+            balance,
+            codes,
+            transactions,
+            currency,
+            flash: res.locals.flash,
+        });
+        delete req.session.flash;
     } catch (err) {
         next(err);
     }
@@ -1967,6 +2007,7 @@ router.get(
             res.render("invoice", {
                 title: `Facture ${invoice.invoice_number}`,
                 invoice,
+                creditBalance: await getCreditBalance(req.session.userId),
             });
         } catch (err) {
             next(err);
@@ -2036,11 +2077,47 @@ router.post(
         }
 
         try {
-            const invoice = await getOwnInvoice(req, res);
+            let invoice = await getOwnInvoice(req, res);
             if (!invoice) return;
 
             if (invoice.status !== "unpaid") {
                 req.session.flash = { type: "error", message: "Cette facture n'est pas payable." };
+                return res.redirect(`/invoices/${invoice.id}`);
+            }
+
+            // Crédit de parrainage. Contrairement au tunnel de déploiement, la
+            // facture n'est pas annulée si le client abandonne : le crédit
+            // reste imputé dessus, la facture est simplement moins chère à la
+            // prochaine tentative. Rien n'est perdu.
+            let creditApplied = 0;
+            if (req.body.use_credit) {
+                const credit = await applyCreditToInvoice({
+                    invoiceId: invoice.id,
+                    userId: req.session.userId,
+                });
+                if (credit.applied > 0) {
+                    invoice = Object.assign({}, invoice, credit.invoice);
+                    creditApplied = credit.applied;
+                }
+            }
+
+            // Crédit couvrant la totalité : la facture est soldée sans Stripe.
+            if ((parseFloat(invoice.amount) || 0) <= 0) {
+                const paid = await markInvoicePaid(invoice.id);
+                if (paid) {
+                    await renewServerFromInvoice(paid);
+                    if (!paid.server_id && paid.pending_deployment) {
+                        try {
+                            await fulfillPendingDeployment(paid);
+                        } catch (e) {
+                            console.error("Deploy after credit payment error", e);
+                        }
+                    }
+                }
+                req.session.flash = {
+                    type: "success",
+                    message: `Facture soldée avec ${formatPrice(creditApplied, invoice.currency)} de crédit. Aucun paiement requis.`,
+                };
                 return res.redirect(`/invoices/${invoice.id}`);
             }
 

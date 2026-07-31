@@ -237,6 +237,25 @@
                                 <span id="summary-promo-discount">-0.00</span>
                             </div>
                         </div>
+                        <%#
+                            Crédit de parrainage : proposé seulement si le
+                            visiteur en a. Le montant réellement déduit est
+                            recalculé côté serveur, cet affichage n'est qu'une
+                            indication — la case ne transmet aucun montant.
+                        %>
+                        <% if (typeof creditBalance !== 'undefined' && creditBalance > 0) { %>
+                            <label class="flex items-start gap-3 mb-4 p-3 border-border-width-thin border-on-surface bg-surface-container-lowest cursor-pointer">
+                                <input type="checkbox" name="use_credit" value="1" checked class="w-5 h-5 accent-primary mt-0.5">
+                                <span class="font-body-md text-body-md">
+                                    <strong class="uppercase font-label-sm text-label-sm">Utiliser mon crédit</strong>
+                                    <span class="block text-on-surface-variant">
+                                        Solde disponible : <strong><%= parseFloat(creditBalance).toFixed(2) %> <%= displayCurrency %></strong>.
+                                        Déduit du montant à payer, dans la limite du total.
+                                    </span>
+                                </span>
+                            </label>
+                        <% } %>
+
                         <div class="bg-secondary-container text-on-secondary-container p-4 border-border-width-thin border-on-surface mb-6 flex justify-between items-center">
                             <span class="font-label-sm text-label-sm uppercase font-bold">Total</span>
                             <span id="summary-total" class="font-headline-lg text-headline-lg"><%= defaultOffer ? defaultOffer.display_price : '0.00' %></span>

@@ -18,6 +18,7 @@
             <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Code</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Réduction</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Parrain</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Utilisations</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Validité</th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Offre</th>
@@ -31,6 +32,22 @@
                     <td class="p-4 font-bold uppercase"><%= pc.code %></td>
                     <td class="p-4">
                         <%= pc.discount_type === 'percent' ? '-' + parseFloat(pc.discount_value) + ' %' : '-' + parseFloat(pc.discount_value).toFixed(2) + ' ' + displayCurrency %>
+                    </td>
+                    <td class="p-4">
+                        <% if (pc.owner_user_id) { %>
+                            <a href="/admin/users/<%= pc.owner_user_id %>/edit" class="underline group-hover:text-on-primary"><%= pc.owner_name || 'Compte supprimé' %></a>
+                            <span class="block font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary">
+                                <% if (pc.reward_type === 'percent') { %>
+                                    +<%= parseFloat(pc.reward_value) %> % · <%= parseFloat(pc.earned).toFixed(2) %> <%= displayCurrency %> versés
+                                <% } else if (pc.reward_type === 'fixed') { %>
+                                    +<%= parseFloat(pc.reward_value).toFixed(2) %> <%= displayCurrency %> · <%= parseFloat(pc.earned).toFixed(2) %> <%= displayCurrency %> versés
+                                <% } else { %>
+                                    Aucune récompense
+                                <% } %>
+                            </span>
+                        <% } else { %>
+                            <span class="text-on-surface-variant group-hover:text-on-primary">—</span>
+                        <% } %>
                     </td>
                     <td class="p-4 hidden md:table-cell"><%= pc.used_count %><%= pc.max_uses ? ' / ' + pc.max_uses : '' %></td>
                     <td class="p-4 hidden md:table-cell font-label-sm text-label-sm">

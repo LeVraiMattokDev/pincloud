@@ -16,6 +16,16 @@
             <a href="/dashboard" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au dashboard</a>
         </header>
 
+        <% if (typeof creditBalance !== 'undefined' && creditBalance > 0) { %>
+            <div class="mb-8 p-4 bg-secondary-container text-on-secondary-container brutal-border brutal-shadow flex flex-wrap items-center justify-between gap-3">
+                <span class="font-body-md text-body-md">
+                    <strong class="uppercase font-label-sm text-label-sm">Crédit disponible :</strong>
+                    <strong><%= parseFloat(creditBalance).toFixed(2) %> <%= currency %></strong> — déductible de tes prochaines factures.
+                </span>
+                <a href="/parrainage" class="font-label-sm text-label-sm uppercase underline">Voir mon parrainage</a>
+            </div>
+        <% } %>
+
         <% if (invoices.length === 0) { %>
             <div class="bg-surface brutal-border brutal-shadow p-8 text-center">
                 <h2 class="font-headline-md text-headline-md uppercase mb-4">Aucune facture</h2>

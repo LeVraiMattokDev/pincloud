@@ -21,6 +21,7 @@
                 <% } else { %>
                     <a class="<%= active === 'dashboard' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/dashboard">Espace Client</a>
                     <a class="<%= active === 'invoices' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/invoices">Factures</a>
+                    <a class="<%= active === 'parrainage' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/parrainage">Parrainage</a>
                     <a class="<%= active === 'support' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors flex items-center gap-2" href="/support">Support
                         <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
                             <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface font-label-sm text-label-sm"><%= openTicketsCount %></span>
@@ -60,6 +61,7 @@
             <% } else { %>
                 <a class="<%= active === 'dashboard' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/dashboard">Espace Client</a>
                 <a class="<%= active === 'invoices' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/invoices">Factures</a>
+                <a class="<%= active === 'parrainage' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/parrainage">Parrainage</a>
                 <a class="<%= active === 'support' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2 flex items-center gap-2" href="/support">Support
                     <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
                         <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface font-label-sm text-label-sm"><%= openTicketsCount %></span>
