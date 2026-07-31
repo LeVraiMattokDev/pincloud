@@ -86,7 +86,8 @@
                                     <dt class="text-on-surface-variant">Ce que ça te rapporte</dt>
                                     <dd class="font-bold text-right">
                                         <% if (code.reward_type === 'percent') { %>
-                                            <%= parseFloat(code.reward_value) %> % de la commande
+                                            <%= parseFloat(code.reward_value) %> %
+                                            <%= code.reward_basis === 'paid' ? 'du montant payé' : 'du prix du service' %>
                                         <% } else if (code.reward_type === 'fixed') { %>
                                             <%= money(code.reward_value) %> par commande
                                         <% } else { %>

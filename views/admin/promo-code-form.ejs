@@ -102,14 +102,32 @@
                         <option value="percent" <%= values.reward_type === 'percent' ? 'selected' : '' %>>Pourcentage (%)</option>
                     </select>
                 </div>
-                <div class="md:col-span-2">
+                <div>
                     <label for="reward_value" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valeur de la récompense</label>
                     <input type="number" id="reward_value" name="reward_value" min="0" step="0.01" value="<%= values.reward_value || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">
-                        Le pourcentage porte sur le total de la commande après remises, avant déduction du crédit du filleul.
-                    </p>
                 </div>
+                <div>
+                    <label for="reward_basis" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Base du pourcentage</label>
+                    <select id="reward_basis" name="reward_basis"
+                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        <option value="service" <%= values.reward_basis !== 'paid' ? 'selected' : '' %>>Valeur du service (avant remise)</option>
+                        <option value="paid" <%= values.reward_basis === 'paid' ? 'selected' : '' %>>Montant réellement payé</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-4 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md text-on-surface-variant">
+                <p class="mb-2"><strong class="text-on-surface uppercase font-label-sm text-label-sm">Base du pourcentage — à quoi ça change</strong></p>
+                <p class="mb-2">
+                    <strong>Valeur du service</strong> : prix de l'offre et des options pour toute la période, avant la remise du code.
+                    Un code à -100 % rapporte quand même au parrain.
+                </p>
+                <p>
+                    <strong>Montant réellement payé</strong> : ce que le client a effectivement réglé, remises déduites.
+                    Attention&nbsp;: avec un code à -100 %, ce montant est nul, donc la récompense aussi.
+                </p>
+                <p class="mt-2">Dans les deux cas, le crédit dépensé par le filleul ne réduit pas la part du parrain. Une récompense en montant fixe ignore ce réglage.</p>
             </div>
         </fieldset>
 

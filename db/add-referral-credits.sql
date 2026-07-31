@@ -16,11 +16,23 @@ ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS owner_user_id INTEGER REFERENCE
 ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS reward_type VARCHAR(10);
 ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS reward_value DECIMAL(10,2);
 
+-- Base de calcul d'une récompense en pourcentage :
+--   'service' — prix du service commandé (offre + options), avant toute remise
+--   'paid'    — montant réellement encaissé, après remises
+-- La distinction n'est pas cosmétique : avec un code à -100 %, 'paid' vaut zéro
+-- et la récompense aussi. Défaut 'service', qui correspond à la lecture
+-- naturelle de « x % de la valeur du service ».
+ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS reward_basis VARCHAR(10);
+
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'promo_codes_reward_type_check') THEN
         ALTER TABLE promo_codes ADD CONSTRAINT promo_codes_reward_type_check
             CHECK (reward_type IS NULL OR reward_type IN ('percent', 'fixed'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'promo_codes_reward_basis_check') THEN
+        ALTER TABLE promo_codes ADD CONSTRAINT promo_codes_reward_basis_check
+            CHECK (reward_basis IS NULL OR reward_basis IN ('service', 'paid'));
     END IF;
 END $$;
 

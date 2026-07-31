@@ -2654,6 +2654,11 @@ function parsePromoCodeBody(body, existingCode = null) {
         owner_user_id: ownerUserId,
         reward_type: hasReward ? (body.reward_type === "percent" ? "percent" : "fixed") : null,
         reward_value: hasReward ? Math.round(rewardValue * 100) / 100 : null,
+        // La base ne concerne que les récompenses en pourcentage ; on la laisse
+        // à NULL ailleurs pour ne pas suggérer un réglage sans effet.
+        reward_basis: hasReward && body.reward_type === "percent"
+            ? (body.reward_basis === "paid" ? "paid" : "service")
+            : null,
     };
 }
 
@@ -2732,13 +2737,13 @@ router.post(
             await query(
                 `INSERT INTO promo_codes
                      (code, discount_type, discount_value, max_uses, valid_from, valid_to,
-                      applicable_offer_slug, active, owner_user_id, reward_type, reward_value)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+                      applicable_offer_slug, active, owner_user_id, reward_type, reward_value, reward_basis)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
                 [
                     data.code, data.discount_type, data.discount_value, data.max_uses,
                     formatDateInput(data.valid_from), formatDateInput(data.valid_to),
                     data.applicable_offer_slug, data.active,
-                    data.owner_user_id, data.reward_type, data.reward_value,
+                    data.owner_user_id, data.reward_type, data.reward_value, data.reward_basis,
                 ]
             );
             req.session.flash = { type: "success", message: "Code promo créé." };
@@ -2822,13 +2827,13 @@ router.post(
                 `UPDATE promo_codes SET
                     discount_type = $1, discount_value = $2, max_uses = $3,
                     valid_from = $4, valid_to = $5, applicable_offer_slug = $6, active = $7,
-                    owner_user_id = $8, reward_type = $9, reward_value = $10
-                 WHERE id = $11`,
+                    owner_user_id = $8, reward_type = $9, reward_value = $10, reward_basis = $11
+                 WHERE id = $12`,
                 [
                     data.discount_type, data.discount_value, data.max_uses,
                     formatDateInput(data.valid_from), formatDateInput(data.valid_to),
                     data.applicable_offer_slug, data.active,
-                    data.owner_user_id, data.reward_type, data.reward_value, id,
+                    data.owner_user_id, data.reward_type, data.reward_value, data.reward_basis, id,
                 ]
             );
             req.session.flash = { type: "success", message: "Code promo mis à jour." };

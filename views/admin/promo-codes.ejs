@@ -38,7 +38,7 @@
                             <a href="/admin/users/<%= pc.owner_user_id %>/edit" class="underline group-hover:text-on-primary"><%= pc.owner_name || 'Compte supprimé' %></a>
                             <span class="block font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary">
                                 <% if (pc.reward_type === 'percent') { %>
-                                    +<%= parseFloat(pc.reward_value) %> % · <%= parseFloat(pc.earned).toFixed(2) %> <%= displayCurrency %> versés
+                                    +<%= parseFloat(pc.reward_value) %> % <%= pc.reward_basis === 'paid' ? 'du payé' : 'du service' %> · <%= parseFloat(pc.earned).toFixed(2) %> <%= displayCurrency %> versés
                                 <% } else if (pc.reward_type === 'fixed') { %>
                                     +<%= parseFloat(pc.reward_value).toFixed(2) %> <%= displayCurrency %> · <%= parseFloat(pc.earned).toFixed(2) %> <%= displayCurrency %> versés
                                 <% } else { %>
