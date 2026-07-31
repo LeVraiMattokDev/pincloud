@@ -19,6 +19,10 @@
     const form = document.getElementById("console-form");
     const dot = document.getElementById("console-dot");
     const stateText = document.getElementById("console-state-text");
+    // Indicateur d'état du serveur, unique sur la page et distinct de l'état de
+    // la connexion : un flux coupé ne veut pas dire un serveur arrêté.
+    const serverDot = document.getElementById("server-state-dot");
+    const serverText = document.getElementById("server-state-text");
 
     const MAX_LINES = 500; // au-delà, le DOM devient lourd sur les serveurs bavards
     let socket = null;
@@ -126,14 +130,27 @@
     const STATE_LABELS = {
         running: ["En marche", "bg-secondary-fixed-dim"],
         starting: ["Démarrage", "bg-primary"],
-        stopping: ["Arrêt", "bg-primary"],
+        stopping: ["Arrêt en cours", "bg-primary"],
         offline: ["Hors ligne", "bg-error"],
+        installing: ["Installation", "bg-primary"],
     };
 
+    // Met à jour le seul indicateur d'état de la page. Appelé sur chaque
+    // événement « status » et sur chaque trame « stats » (une par seconde) :
+    // l'affichage suit donc le serveur en continu, sans rechargement.
     function applyState(state) {
         const known = STATE_LABELS[state] || [state, "bg-outline"];
-        setState(known[0], known[1]);
+        if (serverText) serverText.textContent = known[0];
+        if (serverDot) serverDot.className = "w-3 h-3 " + known[1];
         setRunning(state === "running");
+    }
+
+    // Le serveur n'est plus observable : on le dit plutôt que de laisser un
+    // état figé passer pour une information à jour.
+    function markStateUnknown() {
+        if (serverText) serverText.textContent = "État inconnu";
+        if (serverDot) serverDot.className = "w-3 h-3 bg-outline";
+        setRunning(false);
     }
 
     // ---------------------- Connexion ----------------------
@@ -170,6 +187,7 @@
             creds = await fetchCredentials();
         } catch (err) {
             setState("Indisponible", "bg-error");
+            markStateUnknown();
             write(err.message, "error");
             return; // inutile de réessayer en boucle si le serveur refuse
         }
@@ -268,6 +286,7 @@
             if (!everConnected && failedAttempts > 2) {
                 // Inutile de marteler un nœud qui refuse la connexion.
                 setState("Bloquée", "bg-error");
+                markStateUnknown();
                 return;
             }
 

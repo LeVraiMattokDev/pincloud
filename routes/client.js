@@ -638,7 +638,7 @@ router.post(
                     req.session.flash = {
                         type: "error",
                         message: deployErr.message && deployErr.message.includes("Pterodactyl")
-                            ? "Le déploiement a échoué car Pterodactyl n'est pas configuré. Contacte le support."
+                            ? "Le déploiement a échoué : l'infrastructure n'est pas joignable. Contacte le support."
                             : "Le déploiement a échoué. Contacte le support avec ta facture.",
                     };
                     return res.redirect(`/invoices/${invoice.id}`);
@@ -1113,7 +1113,7 @@ router.post(
 
             const server = context.server;
             if (!server.pterodactyl_server_id) {
-                req.session.flash = { type: "error", message: "Ce serveur n'est pas lié à Pterodactyl." };
+                req.session.flash = { type: "error", message: "Ce serveur n'est pas encore provisionné." };
                 return res.redirect(`/servers/${req.params.id}`);
             }
 
@@ -1203,7 +1203,7 @@ async function loadServerContext(req, res, options = {}) {
         return null;
     }
     if (requireUuid && !access.server.pterodactyl_uuid) {
-        req.session.flash = { type: "error", message: "Ce serveur n'est pas lié à Pterodactyl." };
+        req.session.flash = { type: "error", message: "Ce serveur n'est pas encore provisionné." };
         res.redirect(back);
         return null;
     }
@@ -1328,7 +1328,7 @@ router.get("/servers/:id/files", async (req, res, next) => {
                 filesError = e.message;
             }
         } else {
-            filesError = "Pterodactyl n'est pas configuré.";
+            filesError = "Le gestionnaire de fichiers est momentanément indisponible.";
         }
 
         res.render("files", {
