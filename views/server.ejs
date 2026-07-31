@@ -528,14 +528,50 @@
             </div>
         <% } %>
 
+        <%# Variables de l'egg : version du jeu, fichier .jar, options de la JVM.
+            Sans elles le client ne peut rien regler de son serveur. %>
+        <% if (isOwner && startupVars && startupVars.length > 0) { %>
+            <section id="demarrage" class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Configuration du serveur</h2>
+                <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
+                    <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">info</span>
+                    <p>
+                        Modifier une valeur ne l&#39;applique pas immediatement : le serveur continue de tourner avec
+                        sa configuration actuelle. <strong>Une reinstallation est obligatoire</strong> pour qu&#39;un
+                        changement de version ou de variante prenne effet.
+                    </p>
+                </div>
+                <form action="/servers/<%= server.id %>/startup" method="POST" class="flex flex-col gap-5">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <% startupVars.forEach(v => { %>
+                        <div>
+                            <label for="var-<%= v.key %>" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= v.name %></label>
+                            <input type="text" id="var-<%= v.key %>" name="var_<%= v.key %>" value="<%= v.value %>"
+                                   <%= v.editable ? '' : 'disabled' %>
+                                   class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-label-sm text-[14px] focus:outline-none focus:border-primary disabled:opacity-60">
+                            <% if (v.description) { %>
+                                <p class="font-body-md text-body-md text-on-surface-variant mt-1"><%= v.description %></p>
+                            <% } %>
+                            <% if (!v.editable) { %>
+                                <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-1">Impose par le type de serveur, non modifiable.</p>
+                            <% } %>
+                        </div>
+                    <% }) %>
+                    <button type="submit" class="self-start font-label-sm text-label-sm uppercase px-6 py-4 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        Enregistrer la configuration
+                    </button>
+                </form>
+            </section>
+        <% } %>
+
         <% if (isOwner && eggs && eggs.length > 0) { %>
             <div class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
                 <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Changer d'egg / Réinstaller</h2>
                 <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md flex items-start gap-3">
                     <span class="material-symbols-outlined text-[24px]">warning</span>
-                    <p><strong>Attention :</strong> la réinstallation efface définitivement toutes les données du serveur (fichiers, bases de données, configuration). Cette action est irréversible.</p>
+                    <p><strong>La réinstallation ne supprime pas tout</strong>, mais <strong>des pertes de données sont possibles</strong> : le script d&#39;installation est rejoué et peut écraser les fichiers qu&#39;il gère, notamment la configuration et les fichiers du jeu. Fais une sauvegarde avant.<br>Elle est en revanche <strong>obligatoire</strong> après un changement de version ou de type de serveur : sans elle, la nouvelle configuration ne sera pas appliquée.</p>
                 </div>
-                <form action="/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end" data-confirm="Confirmer la réinstallation ? Toutes les données du serveur seront définitivement effacées.">
+                <form action="/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end" data-confirm="Lancer la réinstallation ? Le script d’installation sera rejoué : des pertes de données sont possibles, notamment sur la configuration et les fichiers du jeu.">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <div class="flex-1 w-full">
                         <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de serveur</label>

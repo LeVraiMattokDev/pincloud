@@ -851,6 +851,7 @@ router.get(
             let backupsError = null;
             let backupLimit = null;
             let autoBackupHours = 0;
+            let startupVars = [];
             let consoleError = null;
             await ptero.ensureConfig();
             if (ptero.isConfigured() && server.pterodactyl_uuid) {
@@ -871,6 +872,11 @@ router.get(
                     backupLimit = await ptero.getBackupLimit(server.pterodactyl_uuid);
                 } catch (e) {
                     backupLimit = null;
+                }
+                try {
+                    startupVars = await ptero.getStartupVariables(server.pterodactyl_uuid);
+                } catch (e) {
+                    startupVars = [];
                 }
                 try {
                     autoBackupHours = await getAutoBackupIntervalHours();
@@ -954,6 +960,7 @@ router.get(
                 backupsError,
                 backupLimit,
                 autoBackupHours,
+                startupVars,
                 consoleError,
                 // "owner" ou "collaborator" : la vue masque ce qui est réservé
                 // au propriétaire plutôt que de laisser buter sur un refus.
@@ -1308,6 +1315,34 @@ router.get("/servers/:id/backups/:backupId/download", backupLimiter, async (req,
         req.session.flash = { type: "error", message: "Téléchargement impossible : " + err.message };
         return res.redirect(`/servers/${context.id}#sauvegardes`);
     }
+});
+
+// POST /servers/:id/startup
+// Variables de l'egg : version du jeu, fichier .jar… Propriétaire seul, comme
+// la réinstallation, car un mauvais réglage peut rendre le serveur indémarrable.
+router.post("/servers/:id/startup", filesLimiter, async (req, res, next) => {
+    const context = await loadServerContext(req, res, { ownerOnly: true });
+    if (!context) return;
+    try {
+        const current = await ptero.getStartupVariables(context.server.pterodactyl_uuid);
+        let changed = 0;
+        for (const variable of current) {
+            if (!variable.editable) continue;
+            const submitted = req.body["var_" + variable.key];
+            if (submitted === undefined || String(submitted) === String(variable.value)) continue;
+            await ptero.updateStartupVariable(context.server.pterodactyl_uuid, variable.key, submitted);
+            changed++;
+        }
+        req.session.flash = changed > 0
+            ? {
+                type: "success",
+                message: `${changed} variable(s) enregistrée(s). Lance une réinstallation pour que le changement prenne effet.`,
+            }
+            : { type: "success", message: "Aucune modification à enregistrer." };
+    } catch (err) {
+        req.session.flash = { type: "error", message: "Enregistrement impossible : " + err.message };
+    }
+    res.redirect(`/servers/${context.id}#demarrage`);
 });
 
 router.get("/servers/:id/files", async (req, res, next) => {
