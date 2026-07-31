@@ -5,6 +5,7 @@ const { query } = require("../config/database");
 const { getInvoicesByUser, getInvoiceByServerId } = require("../lib/billing");
 const { withExpiry } = require("../lib/expiry");
 const ptero = require("../lib/pterodactyl");
+const { getServerAccess, listUserServers } = require("../lib/access");
 
 const router = express.Router();
 
@@ -70,18 +71,33 @@ function normalizePteroPath(input) {
     return "/" + segments.join("/");
 }
 
-// GET /api/servers — liste des serveurs du client
+// Contexte d'accès d'une route serveur de l'API.
+// Même modèle que routes/client.js, mais en JSON : l'autorisation est portée
+// par la requête SQL de getServerAccess, et les actions réservées au
+// propriétaire répondent 403 au lieu d'un flash + redirection.
+const OWNER_ONLY_MESSAGE = "Cette action est réservée au propriétaire du serveur.";
+
+async function loadServerAccess(req, res, options = {}) {
+    const { ownerOnly = false } = options;
+
+    const access = await getServerAccess(req.params.id, req.session.userId);
+    if (!access) {
+        res.status(404).json({ error: "Serveur introuvable." });
+        return null;
+    }
+    if (ownerOnly && access.role !== "owner") {
+        res.status(403).json({ error: OWNER_ONLY_MESSAGE });
+        return null;
+    }
+    return access;
+}
+
+// GET /api/servers — serveurs du client : les siens et ceux qui lui sont
+// partagés, chacun avec son rôle.
 router.get("/servers", async (req, res) => {
     try {
-        const result = await query(
-            `SELECT s.*, l.name AS location_name, l.flag AS location_flag
-             FROM servers s
-             JOIN locations l ON l.id = s.location_id
-             WHERE s.user_id = $1
-             ORDER BY s.created_at DESC`,
-            [req.session.userId]
-        );
-        res.json({ servers: withExpiry(result.rows) });
+        const servers = await listUserServers(req.session.userId);
+        res.json({ servers: withExpiry(servers) });
     } catch (err) {
         console.error("API /servers error", err);
         res.status(500).json({ error: "Erreur interne du serveur." });
@@ -97,27 +113,25 @@ router.get(
         if (errMsg) return res.status(400).json({ error: errMsg });
 
         try {
-            const result = await query(
-                `SELECT s.*, l.name AS location_name, l.flag AS location_flag
-                 FROM servers s
-                 JOIN locations l ON l.id = s.location_id
-                 WHERE s.id = $1 AND s.user_id = $2`,
-                [req.params.id, req.session.userId]
-            );
-            if (result.rows.length === 0) {
-                return res.status(404).json({ error: "Ce serveur n'existe pas ou ne t'appartient pas." });
-            }
+            // Fiche lisible par le propriétaire comme par les collaborateurs.
+            const access = await loadServerAccess(req, res);
+            if (!access) return;
 
-            const server = withExpiry(result.rows[0]);
+            const isOwner = access.role === "owner";
+            const server = withExpiry(access.server);
             let pteroStatus = null;
             let pteroError = null;
             let eggs = [];
             let invoice = null;
 
-            try {
-                invoice = await getInvoiceByServerId(server.id);
-            } catch (e) {
-                console.error("API invoice load error", e);
+            // La facture relève de la facturation : elle n'est pas exposée aux
+            // collaborateurs, qui n'ont aucun accès aux documents comptables.
+            if (isOwner) {
+                try {
+                    invoice = await getInvoiceByServerId(server.id);
+                } catch (e) {
+                    console.error("API invoice load error", e);
+                }
             }
 
             try {
@@ -149,7 +163,7 @@ router.get(
                 pteroStatus,
                 pteroError,
                 eggs,
-                panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
+                role: access.role,
             });
         } catch (err) {
             console.error("API /servers/:id error", err);
@@ -171,15 +185,11 @@ router.post(
         if (errMsg) return res.status(400).json({ error: errMsg });
 
         try {
-            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
-                req.params.id,
-                req.session.userId,
-            ]);
-            if (result.rows.length === 0) {
-                return res.status(404).json({ error: "Serveur introuvable." });
-            }
+            // Exploitation courante : ouverte aux collaborateurs.
+            const access = await loadServerAccess(req, res);
+            if (!access) return;
 
-            const server = result.rows[0];
+            const server = access.server;
             if (!server.pterodactyl_uuid) {
                 return res.status(400).json({ error: "Ce serveur n'est pas lié à Pterodactyl." });
             }
@@ -206,15 +216,12 @@ router.post(
         if (errMsg) return res.status(400).json({ error: errMsg });
 
         try {
-            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
-                req.params.id,
-                req.session.userId,
-            ]);
-            if (result.rows.length === 0) {
-                return res.status(404).json({ error: "Serveur introuvable." });
-            }
+            // Propriétaire seul : le changement d'egg réinstalle le serveur et
+            // efface toutes ses données ; c'est au titulaire de l'assumer.
+            const access = await loadServerAccess(req, res, { ownerOnly: true });
+            if (!access) return;
 
-            const server = result.rows[0];
+            const server = access.server;
             if (!server.pterodactyl_server_id) {
                 return res.status(400).json({ error: "Ce serveur n'est pas lié à Pterodactyl." });
             }
@@ -261,15 +268,11 @@ router.get(
         if (errMsg) return res.status(400).json({ error: errMsg });
 
         try {
-            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
-                req.params.id,
-                req.session.userId,
-            ]);
-            if (result.rows.length === 0) {
-                return res.status(404).json({ error: "Serveur introuvable." });
-            }
+            // Gestionnaire de fichiers : ouvert aux collaborateurs.
+            const access = await loadServerAccess(req, res);
+            if (!access) return;
 
-            const server = result.rows[0];
+            const server = access.server;
             if (!server.pterodactyl_uuid) {
                 return res.status(400).json({ error: "Ce serveur n'est pas lié à Pterodactyl." });
             }

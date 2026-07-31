@@ -12,18 +12,35 @@
             <div>
                 <a href="/dashboard" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au dashboard</a>
                 <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight mt-2"><%= server.name %></h1>
-                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère ton serveur et accède au panel Pterodactyl.</p>
+                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère ton serveur : console, fichiers et sauvegardes.</p>
             </div>
             <div class="flex flex-col sm:flex-row gap-4">
                 <a href="/servers/<%= server.id %>/files" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
                     <span class="material-symbols-outlined">folder</span> Fichiers
                 </a>
-                <a href="<%= panelUrl %>" target="_blank" rel="noopener" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                    <span class="material-symbols-outlined">open_in_new</span> Ouvrir Pterodactyl
-                </a>
             </div>
 
         </header>
+
+        <%
+            // Un collaborateur partage l'accès technique du serveur, jamais sa
+            // facturation : tout ce qu'il ne peut pas faire est masqué plus bas
+            // pour qu'il ne bute pas sur des erreurs de permission.
+            const isOwner = serverRole === 'owner';
+        %>
+        <% if (!isOwner) { %>
+            <div class="mb-6 p-4 border-border-width-thick border-on-surface bg-secondary-container text-on-secondary-container neo-shadow flex items-start gap-3">
+                <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">group</span>
+                <div>
+                    <div class="font-label-sm text-label-sm uppercase mb-1">Accès partagé</div>
+                    <p class="font-body-md text-body-md">
+                        Ce serveur ne t'appartient pas : son propriétaire t'a donné accès à la console, aux actions
+                        d'alimentation, aux fichiers et aux sauvegardes. La facturation, le renouvellement de
+                        l'abonnement, la réinstallation et la suppression restent de son ressort.
+                    </p>
+                </div>
+            </div>
+        <% } %>
 
         <%- include('partials/flash') %>
 
@@ -71,7 +88,9 @@
                 <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Échéance</div>
                 <div class="font-headline-md text-headline-md mb-2"><%= expiry.hasExpiry ? expiry.dateLabel : 'Illimitée' %></div>
                 <div class="inline-block border-2 <%= expiryColors[expiry.level] || expiryColors.none %> px-3 py-2 font-label-sm text-label-sm uppercase mb-4"><%= expiry.label %></div>
-                <% if (invoice) { %>
+                <%# La facture appartient au propriétaire : inutile de la
+                    montrer à un collaborateur, qui n'y a pas accès. %>
+                <% if (invoice && isOwner) { %>
                     <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Facture</div>
                     <a href="/invoices/<%= invoice.id %>" class="inline-block font-body-md text-body-md font-bold text-primary hover:underline"><%= invoice.invoice_number %></a>
                 <% } %>
@@ -216,7 +235,6 @@
                             Une sauvegarde automatique est créée toutes les <%= autoBackupHours %> heures.
                             <% if (backupLimit !== null && backupLimit > 0) { %>
                                 Quand les <%= backupLimit %> slot<%= backupLimit > 1 ? 's sont occupés' : ' est occupé' %>, la plus ancienne est supprimée pour laisser la place à la nouvelle.
-                                Verrouille une sauvegarde depuis le panel pour qu'elle ne soit jamais retirée.
                             <% } %>
                         </div>
                     </div>
@@ -278,10 +296,172 @@
                                                         <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-secondary-container text-on-secondary-container border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Restaurer</button>
                                                     </form>
                                                 <% } %>
-                                                <form action="/servers/<%= server.id %>/backups/<%= backup.uuid %>/delete" method="POST" class="inline"
-                                                      data-confirm="Supprimer la sauvegarde « <%= backup.name %> » ? Cette action est irréversible.">
+                                                <%# Pterodactyl refuse la suppression à un collaborateur :
+                                                    mieux vaut ne pas lui proposer le bouton. %>
+                                                <% if (isOwner) { %>
+                                                    <form action="/servers/<%= server.id %>/backups/<%= backup.uuid %>/delete" method="POST" class="inline"
+                                                          data-confirm="Supprimer la sauvegarde « <%= backup.name %> » ? Cette action est irréversible.">
+                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Supprimer</button>
+                                                    </form>
+                                                <% } %>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <% }) %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } %>
+            </section>
+        <% } %>
+
+        <%#
+            SFTP : réservé au propriétaire. Les identifiants sont les siens,
+            personnels, et ne peuvent donc pas être partagés avec ses
+            collaborateurs.
+        %>
+        <% if (isOwner) { %>
+            <section id="sftp" class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
+                    <h2 class="font-headline-md text-headline-md uppercase">Accès SFTP</h2>
+                    <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">key</span>
+                        Identifiants personnels
+                    </span>
+                </div>
+
+                <% if (sftpError) { %>
+                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
+                        Accès SFTP indisponible : <%= sftpError %>
+                    </div>
+                <% } %>
+
+                <%#
+                    Le mot de passe n'existe qu'à cet instant : il est envoyé au
+                    panel puis oublié. Il n'est jamais relu depuis la base.
+                %>
+                <% if (sftpPassword) { %>
+                    <div class="mb-6 p-4 border-border-width-thick border-primary bg-primary-container text-on-primary-container neo-shadow">
+                        <div class="font-label-sm text-label-sm uppercase mb-3 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">password</span>
+                            Nouveau mot de passe SFTP
+                        </div>
+                        <p class="select-all break-all bg-surface text-on-surface border-2 border-on-surface p-3 font-label-sm text-[16px] mb-3"><%= sftpPassword %></p>
+                        <p class="font-body-md text-body-md">
+                            <strong>Copie-le maintenant.</strong> C'est la seule et unique fois qu'il s'affiche :
+                            il ne sera plus jamais visible, ni ici ni ailleurs. Si tu le perds, il faudra en
+                            régénérer un nouveau.
+                        </p>
+                    </div>
+                <% } %>
+
+                <% if (sftp) { %>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Hôte</div>
+                            <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.host %></div>
+                        </div>
+                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Port</div>
+                            <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.port %></div>
+                        </div>
+                        <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Utilisateur</div>
+                            <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.username %></div>
+                        </div>
+                    </div>
+                <% } else if (!sftpError) { %>
+                    <div class="border-2 border-dashed border-outline-variant p-8 text-center mb-6">
+                        <p class="font-body-md text-body-md text-on-surface-variant">Les informations de connexion SFTP ne sont pas encore disponibles pour ce serveur.</p>
+                    </div>
+                <% } %>
+
+                <form action="/servers/<%= server.id %>/sftp/password" method="POST"
+                      data-confirm="Régénérer le mot de passe SFTP ? L'ancien mot de passe cessera immédiatement de fonctionner : tous les clients FTP et scripts qui l'utilisent seront déconnectés tant qu'ils n'auront pas le nouveau.">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                        <span class="material-symbols-outlined">autorenew</span> Régénérer le mot de passe SFTP
+                    </button>
+                </form>
+                <p class="font-body-md text-body-md text-on-surface-variant mt-4">
+                    Le mot de passe SFTP n'est pas conservé en clair chez nous : il ne peut donc pas être réaffiché,
+                    seulement remplacé par un nouveau.
+                </p>
+            </section>
+        <% } %>
+
+        <%#
+            Collaborateurs : le propriétaire seul décide qui accède au serveur.
+        %>
+        <% if (isOwner) { %>
+            <section id="collaborateurs" class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
+                    <h2 class="font-headline-md text-headline-md uppercase">Collaborateurs</h2>
+                    <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
+                        <%= collaborators ? collaborators.length : 0 %>
+                    </span>
+                </div>
+
+                <% if (collaboratorsError) { %>
+                    <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
+                        Collaborateurs indisponibles : <%= collaboratorsError %>
+                    </div>
+                <% } %>
+
+                <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
+                    <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">info</span>
+                    <div>
+                        Un collaborateur peut utiliser la console, les actions d'alimentation, le gestionnaire de
+                        fichiers et les sauvegardes (création, téléchargement, restauration).
+                        Il ne peut pas accéder à la facturation, renouveler l'abonnement, réinstaller ou supprimer
+                        le serveur, supprimer une sauvegarde, ni gérer les collaborateurs.
+                    </div>
+                </div>
+
+                <form action="/servers/<%= server.id %>/collaborators" method="POST" class="flex flex-col sm:flex-row gap-3 mb-2">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <label for="collaborator-email" class="sr-only">Email du collaborateur</label>
+                    <input type="email" id="collaborator-email" name="email" maxlength="255" required placeholder="email@exemple.ch"
+                           class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
+                    <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
+                        Ajouter
+                    </button>
+                </form>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                    La personne doit déjà avoir un compte PinCloud : saisis l'adresse email de ce compte.
+                    Si elle n'en a pas encore, demande-lui d'en créer un avant de l'ajouter.
+                </p>
+
+                <% if (!collaborators || collaborators.length === 0) { %>
+                    <div class="border-2 border-dashed border-outline-variant p-8 text-center">
+                        <p class="font-body-md text-body-md text-on-surface-variant">Aucun collaborateur pour l'instant.</p>
+                        <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">Tu es la seule personne à gérer ce serveur.</p>
+                    </div>
+                <% } else { %>
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="border-b-2 border-on-surface text-left font-label-sm text-label-sm uppercase text-on-surface-variant">
+                                    <th class="py-2 pr-4">Nom</th>
+                                    <th class="py-2 pr-4">Email</th>
+                                    <th class="py-2 pr-4">Ajouté le</th>
+                                    <th class="py-2 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% collaborators.forEach(c => { %>
+                                    <tr class="border-b border-outline-variant align-middle">
+                                        <td class="py-3 pr-4 font-body-md text-body-md break-all"><%= c.name %></td>
+                                        <td class="py-3 pr-4 font-label-sm text-label-sm break-all"><%= c.email %></td>
+                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= new Date(c.created_at).toLocaleDateString('fr-CH') %></td>
+                                        <td class="py-3">
+                                            <div class="flex flex-wrap gap-2 justify-end">
+                                                <form action="/servers/<%= server.id %>/collaborators/<%= c.user_id %>/delete" method="POST" class="inline"
+                                                      data-confirm="Retirer <%= c.email %> des collaborateurs ? Cette personne perdra immédiatement l'accès au serveur.">
                                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Supprimer</button>
+                                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Retirer</button>
                                                 </form>
                                             </div>
                                         </td>
@@ -294,7 +474,7 @@
             </section>
         <% } %>
 
-        <% if (billingPeriods && billingPeriods.length > 0) { %>
+        <% if (isOwner && billingPeriods && billingPeriods.length > 0) { %>
             <div class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
                 <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Renouveler l'abonnement</h2>
                 <% if (expiry.expired) { %>
@@ -330,7 +510,7 @@
             </div>
         <% } %>
 
-        <% if (eggs && eggs.length > 0) { %>
+        <% if (isOwner && eggs && eggs.length > 0) { %>
             <div class="bg-surface brutal-border brutal-shadow p-6 mb-gutter">
                 <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Changer d'egg / Réinstaller</h2>
                 <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md flex items-start gap-3">

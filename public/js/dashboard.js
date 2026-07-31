@@ -340,6 +340,11 @@
         });
         drawerContent.appendChild(powerGrid);
 
+        // Un serveur partagé n'expose que l'exploitation : renouvellement et
+        // réinstallation sont refusés côté serveur pour un collaborateur, les
+        // proposer ici ne produirait que des erreurs.
+        const isOwner = data.role !== "collaborator";
+
         // Abonnement : échéance et temps restant
         const expiry = server.expiry || { hasExpiry: false, level: "none", label: "Sans échéance", dateLabel: "—" };
         drawerContent.appendChild(sectionTitle("Abonnement"));
@@ -347,7 +352,7 @@
         expiryBox.appendChild(h("p", "font-label-sm text-label-sm uppercase opacity-80", "Échéance"));
         expiryBox.appendChild(h("p", "font-headline-md text-headline-md uppercase", expiry.hasExpiry ? expiry.dateLabel : "Illimitée"));
         expiryBox.appendChild(h("p", "font-label-sm text-label-sm uppercase mt-1", expiry.label));
-        if (expiry.hasExpiry) {
+        if (expiry.hasExpiry && isOwner) {
             const renewLink = h("a", "inline-flex items-center gap-2 mt-3 font-label-sm text-label-sm uppercase px-3 py-2 brutal-border bg-surface text-on-surface neo-shadow-sm neo-hover transition-all", "Renouveler");
             renewLink.href = "/servers/" + server.id;
             renewLink.appendChild(icon("autorenew", "text-[18px]"));
@@ -370,7 +375,7 @@
         drawerContent.appendChild(infos);
 
         // Changement d'egg
-        if (data.eggs && data.eggs.length > 0) {
+        if (isOwner && data.eggs && data.eggs.length > 0) {
             drawerContent.appendChild(sectionTitle("Changer d'egg"));
             const eggBox = h("div", "brutal-border brutal-shadow p-4 bg-surface");
             eggBox.appendChild(h("p", "font-body-md text-sm text-on-surface-variant mb-3", "La réinstallation efface toutes les données du serveur."));
@@ -419,14 +424,6 @@
         filesLink.appendChild(icon("folder_open", "text-[18px]"));
         links.appendChild(pageLink);
         links.appendChild(filesLink);
-        if (data.panelUrl) {
-            const panelLink = h("a", "font-label-sm text-label-sm uppercase px-3 py-2 brutal-border bg-primary text-on-primary neo-shadow-sm neo-hover transition-all flex items-center gap-2", "Panel Pterodactyl");
-            panelLink.href = data.panelUrl;
-            panelLink.target = "_blank";
-            panelLink.rel = "noopener";
-            panelLink.appendChild(icon("open_in_new", "text-[18px]"));
-            links.appendChild(panelLink);
-        }
         drawerContent.appendChild(links);
     }
 

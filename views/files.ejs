@@ -12,11 +12,8 @@
             <div>
                 <a href="/servers/<%= server.id %>" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au serveur</a>
                 <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight mt-2"><%= server.name %></h1>
-                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gestionnaire de fichiers Pterodactyl.</p>
+                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gestionnaire de fichiers du serveur.</p>
             </div>
-            <a href="<%= panelUrl %>" target="_blank" rel="noopener" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                <span class="material-symbols-outlined">open_in_new</span> Ouvrir Pterodactyl
-            </a>
         </header>
 
         <%- include('partials/flash') %>

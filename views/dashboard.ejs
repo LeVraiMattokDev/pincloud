@@ -131,8 +131,17 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter mb-gutter">
                     <% servers.forEach(server => { %>
                         <a href="/servers/<%= server.id %>" data-server-id="<%= server.id %>" class="server-card relative block cursor-pointer bg-surface brutal-border brutal-shadow p-5 neo-hover transition-all group">
-                            <div class="flex justify-between items-start mb-4">
-                                <h3 class="font-headline-md text-headline-md uppercase"><%= server.name %></h3>
+                            <div class="flex justify-between items-start gap-2 mb-4">
+                                <div>
+                                    <h3 class="font-headline-md text-headline-md uppercase"><%= server.name %></h3>
+                                    <%# Serveur d'un autre client, partagé en collaboration. %>
+                                    <% if (server.role === 'collaborator') { %>
+                                        <span class="inline-flex items-center gap-1 mt-2 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container px-2 py-1 font-label-sm text-label-sm uppercase">
+                                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">group</span>
+                                            Partagé avec toi
+                                        </span>
+                                    <% } %>
+                                </div>
                                 <%
                                     const status = server.ptero_status || server.status;
                                     const statusColors = {

@@ -12,6 +12,13 @@ const { generateInvoicePdf } = require("../lib/pdf");
 const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
+const {
+    getServerAccess,
+    listUserServers,
+    listCollaborators,
+    addCollaborator,
+    removeCollaborator,
+} = require("../lib/access");
 
 const router = express.Router();
 // requireAuth limité aux préfixes privés pour ne pas intercepter les 404 publiques
@@ -117,6 +124,25 @@ const backupLimiter = clientLimiter({
     redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}#sauvegardes`,
 });
 
+// Régénérer le mot de passe SFTP écrit dans le panel et invalide l'accès
+// précédent : c'est une action rare, on la borne largement en dessous de ce
+// qu'un usage légitime demande.
+const sftpPasswordLimiter = clientLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 5,
+    message: "Trop de régénérations du mot de passe SFTP. Réessaie dans une heure.",
+    redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}#sftp`,
+});
+
+// Ajouts et retraits de collaborateurs : chaque ajout crée un sous-utilisateur
+// sur le panel (et déclenche un email de sa part), d'où une limite par heure.
+const collaboratorLimiter = clientLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 20,
+    message: "Trop d'opérations sur les collaborateurs. Réessaie dans une heure.",
+    redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}#collaborateurs`,
+});
+
 // Chaque ouverture de console demande un jeton au panel. La limite est large
 // (reconnexions et renouvellements de jeton sont normaux) mais bornée.
 const consoleLimiter = rateLimit({
@@ -196,18 +222,13 @@ function optionUnitLabel(resourceType, value) {
 // GET /dashboard
 router.get("/dashboard", async (req, res, next) => {
     try {
-        const serversResult = await query(
-            `SELECT s.*, l.name AS location_name, l.flag AS location_flag
-             FROM servers s
-             LEFT JOIN locations l ON l.id = s.location_id
-             WHERE s.user_id = $1
-             ORDER BY s.created_at DESC`,
-            [req.session.userId]
-        );
+        // Serveurs possédés ET serveurs partagés : chaque ligne porte sa colonne
+        // `role` ("owner" / "collaborator") pour que la carte l'indique.
+        const ownedAndSharedServers = await listUserServers(req.session.userId);
 
         // Fetch real Pterodactyl status for each server (parallel)
         const servers = await Promise.all(
-            serversResult.rows.map(async (server) => {
+            ownedAndSharedServers.map(async (server) => {
                 // expiry : échéance de l'abonnement + temps restant, affichés sur la carte
                 const base = withExpiry(server);
                 if (ptero.isConfigured() && server.pterodactyl_uuid) {
@@ -768,32 +789,33 @@ router.get(
         }
 
         try {
-            const result = await query(
-                `SELECT s.*, l.name AS location_name, l.flag AS location_flag
-                 FROM servers s
-                 JOIN locations l ON l.id = s.location_id
-                 WHERE s.id = $1 AND s.user_id = $2`,
-                [req.params.id, req.session.userId]
-            );
-            if (result.rows.length === 0) {
+            // Fiche accessible au propriétaire comme aux collaborateurs ; c'est
+            // le rôle qui décide de ce que la vue propose.
+            const access = await getServerAccess(req.params.id, req.session.userId);
+            if (!access) {
                 return res.status(404).render("error", {
                     title: "Serveur non trouvé",
-                    message: "Ce serveur n'existe pas ou ne t'appartient pas.",
+                    message: "Ce serveur n'existe pas ou ne t'est pas partagé.",
                     user: res.locals.user,
                 });
             }
 
-            const server = withExpiry(result.rows[0]);
+            const isOwner = access.role === "owner";
+            const server = withExpiry(access.server);
             let pteroStatus = null;
             let pteroError = null;
             let eggs = [];
             let eggsError = null;
             let invoice = null;
 
-            try {
-                invoice = await getInvoiceByServerId(server.id);
-            } catch (e) {
-                console.error("Invoice load error", e);
+            // La facture est celle du propriétaire : un collaborateur n'a aucun
+            // accès à la facturation, on ne la charge donc même pas pour lui.
+            if (isOwner) {
+                try {
+                    invoice = await getInvoiceByServerId(server.id);
+                } catch (e) {
+                    console.error("Invoice load error", e);
+                }
             }
 
             // Durées proposées dans le bloc "Renouveler l'abonnement"
@@ -867,6 +889,57 @@ router.get(
                 }
             }
 
+            // ---------------------- ACCÈS SFTP ----------------------
+            // L'hôte et le port du nœud ne sont connus que du panel, et
+            // l'identifiant SFTP s'écrit « <utilisateur panel>.<identifiant> ».
+            // Le compte panel concerné est celui du propriétaire du serveur :
+            // c'est lui qui porte l'accès SFTP (d'où la régénération du mot de
+            // passe réservée au propriétaire).
+            let sftp = null;
+            let sftpError = null;
+            if (ptero.isConfigured() && server.pterodactyl_uuid) {
+                try {
+                    const ownerResult = await query("SELECT email FROM users WHERE id = $1", [server.user_id]);
+                    const ownerEmail = ownerResult.rows[0] ? ownerResult.rows[0].email : null;
+                    const details = await ptero.getServerDetails(server.pterodactyl_uuid);
+                    if (details && details.sftp && details.identifier && ownerEmail) {
+                        sftp = {
+                            host: details.sftp.ip,
+                            port: details.sftp.port,
+                            username: `${pteroUsernameFromEmail(ownerEmail)}.${details.identifier}`,
+                        };
+                    } else {
+                        // Serveur encore en installation : le panel n'expose pas
+                        // encore d'accès SFTP.
+                        sftpError = "Les accès SFTP ne sont pas encore disponibles pour ce serveur.";
+                    }
+                } catch (e) {
+                    // Un panel injoignable ne doit pas faire tomber la fiche.
+                    sftpError = e.message;
+                }
+            }
+
+            // Motif « flash » : le mot de passe SFTP en clair n'est gardé que le
+            // temps d'une redirection et disparaît dès qu'il a été affiché une
+            // fois. Il n'est stocké nulle part ailleurs en clair.
+            const sftpPassword = req.session.sftpPassword || null;
+            delete req.session.sftpPassword;
+
+            // ---------------------- COLLABORATEURS ----------------------
+            // listCollaborators ne filtre pas sur le propriétaire : c'est ici
+            // qu'on décide de ne pas exposer la liste des invités (donc leurs
+            // emails) à un collaborateur, qui ne peut de toute façon pas la
+            // modifier.
+            let collaborators = [];
+            let collaboratorsError = null;
+            if (isOwner) {
+                try {
+                    collaborators = await listCollaborators(server.id);
+                } catch (e) {
+                    collaboratorsError = e.message;
+                }
+            }
+
             res.render("server", {
                 title: `PinCloud - ${server.name}`,
                 server,
@@ -877,12 +950,19 @@ router.get(
                 eggsError,
                 billingPeriods: periodsResult.rows,
                 offerLimits: pteroLimits,
-                panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
                 backups,
                 backupsError,
                 backupLimit,
                 autoBackupHours,
                 consoleError,
+                // "owner" ou "collaborator" : la vue masque ce qui est réservé
+                // au propriétaire plutôt que de laisser buter sur un refus.
+                serverRole: access.role,
+                sftp,
+                sftpError,
+                sftpPassword,
+                collaborators,
+                collaboratorsError,
                 // La console n'a de sens que si le serveur est réellement lié au panel.
                 consoleEnabled: ptero.isConfigured() && Boolean(server.pterodactyl_uuid),
             });
@@ -908,22 +988,11 @@ router.post(
         }
 
         try {
-            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
-                req.params.id,
-                req.session.userId,
-            ]);
-            if (result.rows.length === 0) {
-                req.session.flash = { type: "error", message: "Serveur introuvable." };
-                return res.redirect("/dashboard");
-            }
+            // Exploitation courante : ouverte aux collaborateurs.
+            const context = await loadServerContext(req, res);
+            if (!context) return;
 
-            const server = result.rows[0];
-            if (!server.pterodactyl_uuid) {
-                req.session.flash = { type: "error", message: "Ce serveur n'est pas lié à Pterodactyl." };
-                return res.redirect(`/servers/${req.params.id}`);
-            }
-
-            await ptero.sendPowerAction(server.pterodactyl_uuid, req.body.signal);
+            await ptero.sendPowerAction(context.server.pterodactyl_uuid, req.body.signal);
             req.session.flash = { type: "success", message: `Action "${req.body.signal}" envoyée.` };
             return res.redirect(`/servers/${req.params.id}`);
         } catch (err) {
@@ -951,15 +1020,14 @@ router.post(
         }
 
         try {
-            const serverResult = await query(
-                "SELECT * FROM servers WHERE id = $1 AND user_id = $2",
-                [req.params.id, req.session.userId]
-            );
-            if (serverResult.rows.length === 0) {
-                req.session.flash = { type: "error", message: "Serveur introuvable." };
-                return res.redirect("/dashboard");
-            }
-            const server = serverResult.rows[0];
+            // Propriétaire seul : le renouvellement crée une facture au nom du
+            // titulaire du serveur et engage un paiement. Un collaborateur n'a
+            // aucun lien contractuel avec l'abonnement.
+            // requireUuid = false : un serveur pas encore provisionné doit
+            // pouvoir être renouvelé.
+            const context = await loadServerContext(req, res, { ownerOnly: true, requireUuid: false });
+            if (!context) return;
+            const server = context.server;
 
             // La durée demandée doit être une période de facturation active
             const periodResult = await query(
@@ -1038,16 +1106,12 @@ router.post(
         }
 
         try {
-            const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
-                req.params.id,
-                req.session.userId,
-            ]);
-            if (result.rows.length === 0) {
-                req.session.flash = { type: "error", message: "Serveur introuvable." };
-                return res.redirect("/dashboard");
-            }
+            // Propriétaire seul : changer d'egg réinstalle le serveur et efface
+            // toutes les données. Irréversible, donc réservé au titulaire.
+            const context = await loadServerContext(req, res, { ownerOnly: true, requireUuid: false });
+            if (!context) return;
 
-            const server = result.rows[0];
+            const server = context.server;
             if (!server.pterodactyl_server_id) {
                 req.session.flash = { type: "error", message: "Ce serveur n'est pas lié à Pterodactyl." };
                 return res.redirect(`/servers/${req.params.id}`);
@@ -1090,6 +1154,9 @@ router.post(
 );
 
 // ---------------------- FILE MANAGER ----------------------
+// Toutes les routes /files/* sont ouvertes aux collaborateurs : le partage
+// d'administration n'aurait aucun intérêt sans l'accès aux fichiers, et les
+// sous-utilisateurs Pterodactyl reçoivent les permissions file.* correspondantes.
 
 // Étend connect-src de la réponse en cours avec l'origine du démon Wings.
 // helmet écrit l'en-tête avant que la route s'exécute, et l'hôte du nœud n'est
@@ -1104,50 +1171,66 @@ function allowConsoleOrigin(res, origin) {
     );
 }
 
-async function getUserServer(req, res, idParam) {
-    const id = parseInt(idParam, 10);
-    if (!Number.isInteger(id) || id <= 0) {
+// Message unique pour toutes les actions fermées aux collaborateurs : le refus
+// doit être explicite (« tu n'as pas le droit ») et non un « serveur
+// introuvable », qui laisserait croire à un bug.
+const OWNER_ONLY_MESSAGE = "Cette action est réservée au propriétaire du serveur.";
+
+// Contexte d'accès d'une route serveur rendue en HTML.
+// L'autorisation vient de getServerAccess (contrainte portée par le SQL) :
+//   - aucun accès          → « Serveur introuvable » + retour au tableau de bord
+//   - ownerOnly + invité   → refus explicite + retour à la fiche serveur
+//   - requireUuid          → refus si le serveur n'est pas encore lié au panel
+// Retourne null quand la réponse a déjà été envoyée, sinon
+// { id, server, role, isOwner }.
+async function loadServerContext(req, res, options = {}) {
+    const { ownerOnly = false, requireUuid = true, redirectTo = null } = options;
+
+    const access = await getServerAccess(req.params.id, req.session.userId);
+    if (!access) {
         req.session.flash = { type: "error", message: "Serveur introuvable." };
         res.redirect("/dashboard");
         return null;
     }
-    const result = await query("SELECT * FROM servers WHERE id = $1 AND user_id = $2", [
-        id,
-        req.session.userId,
-    ]);
-    if (result.rows.length === 0) {
-        req.session.flash = { type: "error", message: "Serveur introuvable." };
-        res.redirect("/dashboard");
+
+    const id = access.server.id;
+    const back = redirectTo || `/servers/${id}`;
+    const isOwner = access.role === "owner";
+
+    if (ownerOnly && !isOwner) {
+        req.session.flash = { type: "error", message: OWNER_ONLY_MESSAGE };
+        res.redirect(back);
         return null;
     }
-    const server = result.rows[0];
-    if (!server.pterodactyl_uuid) {
+    if (requireUuid && !access.server.pterodactyl_uuid) {
         req.session.flash = { type: "error", message: "Ce serveur n'est pas lié à Pterodactyl." };
-        res.redirect(`/servers/${id}`);
+        res.redirect(back);
         return null;
     }
-    return { id, server };
+
+    return { id, server: access.server, role: access.role, isOwner };
 }
 
-// GET /servers/:id/files
+// Nom d'utilisateur SFTP d'un compte panel : Pterodactyl le dérive de la partie
+// locale de l'email, exactement comme createUser() le fait à la création du
+// compte. Le suffixe est l'identifiant court du serveur.
+function pteroUsernameFromEmail(email) {
+    return String(email || "").split("@")[0].replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+}
+
 // GET /servers/:id/console-token
 // Renvoie un jeton WebSocket de courte durée pour la console. La clé API ne
 // quitte jamais le serveur : le navigateur ne reçoit qu'un jeton propre à ce
 // serveur, que Pterodactyl fait expirer au bout de quelques minutes.
+// Console : ouverte aux collaborateurs (c'est le cœur de l'exploitation
+// partagée). Réponse JSON, y compris pour les refus.
 router.get("/servers/:id/console-token", consoleLimiter, async (req, res) => {
-    const id = parseInt(req.params.id, 10);
-    if (!Number.isInteger(id) || id <= 0) {
-        return res.status(400).json({ error: "Serveur introuvable." });
-    }
     try {
-        const result = await query(
-            "SELECT pterodactyl_uuid FROM servers WHERE id = $1 AND user_id = $2",
-            [id, req.session.userId]
-        );
-        if (result.rows.length === 0) {
+        const access = await getServerAccess(req.params.id, req.session.userId);
+        if (!access) {
             return res.status(404).json({ error: "Serveur introuvable." });
         }
-        const uuid = result.rows[0].pterodactyl_uuid;
+        const uuid = access.server.pterodactyl_uuid;
         if (!uuid) {
             return res.status(409).json({ error: "Ce serveur n'est pas lié au panel." });
         }
@@ -1162,8 +1245,9 @@ router.get("/servers/:id/console-token", consoleLimiter, async (req, res) => {
 // ---------------------- SAUVEGARDES ----------------------
 
 // POST /servers/:id/backups : crée une sauvegarde
+// Ouverte aux collaborateurs (le sous-utilisateur panel a bien backup.create).
 router.post("/servers/:id/backups", backupLimiter, async (req, res, next) => {
-    const context = await getUserServer(req, res, req.params.id);
+    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes` });
     if (!context) return;
     try {
         const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 100) : "";
@@ -1177,8 +1261,9 @@ router.post("/servers/:id/backups", backupLimiter, async (req, res, next) => {
 });
 
 // POST /servers/:id/backups/:backupId/restore
+// Ouverte aux collaborateurs (backup.restore fait partie de leurs permissions).
 router.post("/servers/:id/backups/:backupId/restore", backupLimiter, async (req, res, next) => {
-    const context = await getUserServer(req, res, req.params.id);
+    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes` });
     if (!context) return;
     try {
         await ptero.restoreBackup(context.server.pterodactyl_uuid, req.params.backupId);
@@ -1190,8 +1275,15 @@ router.post("/servers/:id/backups/:backupId/restore", backupLimiter, async (req,
 });
 
 // POST /servers/:id/backups/:backupId/delete
+// Propriétaire seul : la suppression d'une sauvegarde est destructive et
+// définitive. Le sous-utilisateur Pterodactyl d'un collaborateur n'a
+// volontairement pas la permission backup.delete ; on refuse donc ici aussi,
+// avec un message clair, plutôt que de relayer une erreur du panel.
 router.post("/servers/:id/backups/:backupId/delete", backupLimiter, async (req, res, next) => {
-    const context = await getUserServer(req, res, req.params.id);
+    const context = await loadServerContext(req, res, {
+        ownerOnly: true,
+        redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes`,
+    });
     if (!context) return;
     try {
         await ptero.deleteBackup(context.server.pterodactyl_uuid, req.params.backupId);
@@ -1205,8 +1297,9 @@ router.post("/servers/:id/backups/:backupId/delete", backupLimiter, async (req, 
 // GET /servers/:id/backups/:backupId/download
 // Pterodactyl renvoie une URL signée de courte durée : on y redirige plutôt que
 // de faire transiter l'archive par l'application.
+// Ouverte aux collaborateurs (backup.download fait partie de leurs permissions).
 router.get("/servers/:id/backups/:backupId/download", backupLimiter, async (req, res, next) => {
-    const context = await getUserServer(req, res, req.params.id);
+    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes` });
     if (!context) return;
     try {
         const url = await ptero.getBackupDownloadUrl(context.server.pterodactyl_uuid, req.params.backupId);
@@ -1219,7 +1312,7 @@ router.get("/servers/:id/backups/:backupId/download", backupLimiter, async (req,
 
 router.get("/servers/:id/files", async (req, res, next) => {
     try {
-        const data = await getUserServer(req, res, req.params.id);
+        const data = await loadServerContext(req, res);
         if (!data) return;
         const { id, server } = data;
 
@@ -1246,7 +1339,7 @@ router.get("/servers/:id/files", async (req, res, next) => {
             filesError,
             editFile: null,
             fileContent: null,
-            panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
+            serverRole: data.role,
         });
     } catch (err) {
         next(err);
@@ -1256,7 +1349,7 @@ router.get("/servers/:id/files", async (req, res, next) => {
 // GET /servers/:id/files/edit
 router.get("/servers/:id/files/edit", async (req, res, next) => {
     try {
-        const data = await getUserServer(req, res, req.params.id);
+        const data = await loadServerContext(req, res);
         if (!data) return;
         const { id, server } = data;
 
@@ -1282,7 +1375,7 @@ router.get("/servers/:id/files/edit", async (req, res, next) => {
             filesError,
             editFile: filePath,
             fileContent,
-            panelUrl: ptero.getPanelUrl(server.pterodactyl_uuid),
+            serverRole: data.role,
         });
     } catch (err) {
         next(err);
@@ -1292,7 +1385,7 @@ router.get("/servers/:id/files/edit", async (req, res, next) => {
 // POST /servers/:id/files/save
 router.post("/servers/:id/files/save", filesLimiter, async (req, res, next) => {
     try {
-        const data = await getUserServer(req, res, req.params.id);
+        const data = await loadServerContext(req, res);
         if (!data) return;
         const { id, server } = data;
 
@@ -1317,7 +1410,7 @@ router.post("/servers/:id/files/save", filesLimiter, async (req, res, next) => {
 // POST /servers/:id/files/delete
 router.post("/servers/:id/files/delete", filesLimiter, async (req, res, next) => {
     try {
-        const data = await getUserServer(req, res, req.params.id);
+        const data = await loadServerContext(req, res);
         if (!data) return;
         const { id, server } = data;
 
@@ -1341,7 +1434,7 @@ router.post("/servers/:id/files/delete", filesLimiter, async (req, res, next) =>
 // POST /servers/:id/files/rename
 router.post("/servers/:id/files/rename", filesLimiter, async (req, res, next) => {
     try {
-        const data = await getUserServer(req, res, req.params.id);
+        const data = await loadServerContext(req, res);
         if (!data) return;
         const { id, server } = data;
 
@@ -1366,7 +1459,7 @@ router.post("/servers/:id/files/rename", filesLimiter, async (req, res, next) =>
 // POST /servers/:id/files/mkdir
 router.post("/servers/:id/files/mkdir", filesLimiter, async (req, res, next) => {
     try {
-        const data = await getUserServer(req, res, req.params.id);
+        const data = await loadServerContext(req, res);
         if (!data) return;
         const { id, server } = data;
 
@@ -1390,7 +1483,7 @@ router.post("/servers/:id/files/mkdir", filesLimiter, async (req, res, next) => 
 // POST /servers/:id/files/pull
 router.post("/servers/:id/files/pull", filesLimiter, async (req, res, next) => {
     try {
-        const data = await getUserServer(req, res, req.params.id);
+        const data = await loadServerContext(req, res);
         if (!data) return;
         const { id, server } = data;
 
@@ -1417,6 +1510,257 @@ router.post("/servers/:id/files/pull", filesLimiter, async (req, res, next) => {
         return res.redirect(`/servers/${req.params.id}/files`);
     }
 });
+
+// ---------------------- ACCÈS SFTP ----------------------
+
+// POST /servers/:id/sftp/password : régénère le mot de passe SFTP.
+// Propriétaire seul : le SFTP s'appuie sur le compte panel du propriétaire du
+// serveur, compte qui lui sert aussi pour tous ses autres serveurs. Un
+// collaborateur qui pourrait le réinitialiser couperait l'accès du
+// propriétaire partout d'un coup.
+router.post(
+    "/servers/:id/sftp/password",
+    sftpPasswordLimiter,
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/dashboard");
+        }
+
+        // requireUuid = false : le mot de passe appartient au compte panel, pas
+        // au serveur ; il peut être régénéré avant même le provisionnement.
+        const context = await loadServerContext(req, res, {
+            ownerOnly: true,
+            requireUuid: false,
+            redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sftp`,
+        });
+        if (!context) return;
+        const back = `/servers/${context.id}#sftp`;
+
+        try {
+            const userResult = await query("SELECT * FROM users WHERE id = $1", [req.session.userId]);
+            const user = userResult.rows[0];
+            if (!user || !user.pterodactyl_id) {
+                req.session.flash = {
+                    type: "error",
+                    message:
+                        "Ton compte n'a pas encore d'accès au panel de jeu : il est créé au premier déploiement. " +
+                        "Contacte le support si ton serveur est déjà en ligne.",
+                };
+                return res.redirect(back);
+            }
+
+            const password = ptero.generateSftpPassword();
+            await ptero.updateUserPassword(user.pterodactyl_id, user, password);
+
+            // Le mot de passe en clair n'est jamais écrit en base : on n'en garde
+            // qu'un hash bcrypt au même coût que lib/deploy.js.
+            const passwordHash = await bcrypt.hash(password, 12);
+            await query("UPDATE users SET pterodactyl_password = $1 WHERE id = $2", [passwordHash, user.id]);
+
+            // Affichage unique : la session ne le porte que jusqu'au prochain
+            // rendu de la fiche serveur, qui l'efface en le lisant.
+            req.session.sftpPassword = password;
+            req.session.flash = {
+                type: "success",
+                message: "Nouveau mot de passe SFTP généré. Note-le maintenant, il ne sera plus affiché.",
+            };
+            return res.redirect(back);
+        } catch (err) {
+            console.error("SFTP password error", err.message);
+            req.session.flash = {
+                type: "error",
+                message: "Impossible de régénérer le mot de passe SFTP : " + err.message,
+            };
+            return res.redirect(back);
+        }
+    }
+);
+
+// ---------------------- COLLABORATEURS ----------------------
+
+// Traduction des refus renvoyés par addCollaborator. Les libellés restent
+// volontairement pauvres en information : ce formulaire ne doit pas servir à
+// sonder l'existence des comptes PinCloud au-delà du strict nécessaire.
+const COLLABORATOR_REASONS = {
+    not_owner: OWNER_ONLY_MESSAGE,
+    unknown_user: "Aucun compte PinCloud actif avec cet email. La personne doit d'abord créer un compte sur PinCloud.",
+    is_owner: "Tu es déjà le propriétaire de ce serveur.",
+    already: "Cette personne a déjà accès à ce serveur.",
+};
+
+// POST /servers/:id/collaborators : partage l'administration du serveur.
+// Propriétaire seul : donner accès à son serveur revient à déléguer la console
+// et les fichiers ; un invité ne doit pas pouvoir inviter à son tour, sinon la
+// liste des accès échappe au titulaire.
+router.post(
+    "/servers/:id/collaborators",
+    collaboratorLimiter,
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("email").trim()
+            .notEmpty().withMessage("L'email du collaborateur est requis.")
+            .isLength({ max: 255 }).withMessage("Adresse email trop longue.")
+            .isEmail().withMessage("Adresse email invalide."),
+    ],
+    async (req, res, next) => {
+        const back = `/servers/${encodeURIComponent(req.params.id)}#collaborateurs`;
+
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(back);
+        }
+
+        const context = await loadServerContext(req, res, {
+            ownerOnly: true,
+            requireUuid: false,
+            redirectTo: back,
+        });
+        if (!context) return;
+
+        try {
+            const result = await addCollaborator(context.id, req.session.userId, req.body.email);
+            if (!result.ok) {
+                req.session.flash = {
+                    type: "error",
+                    message: COLLABORATOR_REASONS[result.reason] || "Impossible d'ajouter ce collaborateur.",
+                };
+                return res.redirect(`/servers/${context.id}#collaborateurs`);
+            }
+
+            await ptero.ensureConfig();
+            if (ptero.isConfigured() && context.server.pterodactyl_uuid) {
+                try {
+                    await ptero.createSubuser(
+                        context.server.pterodactyl_uuid,
+                        result.user.email,
+                        ptero.COLLABORATOR_PERMISSIONS
+                    );
+                } catch (pteroErr) {
+                    // Sans sous-utilisateur sur le panel, l'invité verrait le
+                    // serveur dans PinCloud mais aucune action ne marcherait :
+                    // on annule l'ajout en base plutôt que de laisser un accès
+                    // à moitié créé.
+                    await removeCollaborator(context.id, req.session.userId, result.user.id);
+                    console.error("Collaborator subuser error", pteroErr.message);
+                    req.session.flash = {
+                        type: "error",
+                        message:
+                            "Le panel de jeu a refusé de créer l'accès de " + result.user.email +
+                            " : l'ajout a été annulé. (" + pteroErr.message + ")",
+                    };
+                    return res.redirect(`/servers/${context.id}#collaborateurs`);
+                }
+                req.session.flash = {
+                    type: "success",
+                    message: `${result.user.email} peut désormais administrer ce serveur.`,
+                };
+            } else {
+                // Serveur pas encore lié au panel : l'accès PinCloud est réel,
+                // l'accès technique suivra le provisionnement.
+                req.session.flash = {
+                    type: "success",
+                    message:
+                        `${result.user.email} a désormais accès à ce serveur sur PinCloud. ` +
+                        "Le serveur n'étant pas encore lié au panel de jeu, l'accès à la console et aux fichiers ne sera actif qu'ensuite.",
+                };
+            }
+            return res.redirect(`/servers/${context.id}#collaborateurs`);
+        } catch (err) {
+            console.error("Add collaborator error", err.message);
+            req.session.flash = { type: "error", message: "Impossible d'ajouter ce collaborateur : " + err.message };
+            return res.redirect(`/servers/${context.id}#collaborateurs`);
+        }
+    }
+);
+
+// POST /servers/:id/collaborators/:userId/delete : retire un collaborateur.
+// Propriétaire seul, pour la même raison que l'ajout : la liste des accès
+// appartient au titulaire du serveur.
+router.post(
+    "/servers/:id/collaborators/:userId/delete",
+    collaboratorLimiter,
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        param("userId").isInt().withMessage("Collaborateur invalide."),
+    ],
+    async (req, res, next) => {
+        const back = `/servers/${encodeURIComponent(req.params.id)}#collaborateurs`;
+
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(back);
+        }
+
+        const context = await loadServerContext(req, res, {
+            ownerOnly: true,
+            requireUuid: false,
+            redirectTo: back,
+        });
+        if (!context) return;
+
+        try {
+            // L'email est relevé avant le retrait : c'est la seule clé qui
+            // permette de retrouver le sous-utilisateur correspondant côté panel.
+            let target = null;
+            try {
+                const current = await listCollaborators(context.id);
+                target = current.find((c) => String(c.user_id) === String(req.params.userId)) || null;
+            } catch (e) {
+                console.error("List collaborators error", e.message);
+            }
+
+            const removed = await removeCollaborator(context.id, req.session.userId, req.params.userId);
+            if (!removed) {
+                req.session.flash = { type: "error", message: "Ce collaborateur n'a pas accès à ce serveur." };
+                return res.redirect(`/servers/${context.id}#collaborateurs`);
+            }
+
+            // Le panel est traité en « best effort » : l'accès PinCloud doit
+            // disparaître dans tous les cas, sinon un panel indisponible
+            // laisserait le collaborateur en place. L'échec est signalé pour que
+            // le propriétaire puisse relancer l'opération.
+            let pteroWarning = null;
+            await ptero.ensureConfig();
+            if (ptero.isConfigured() && context.server.pterodactyl_uuid) {
+                if (!target) {
+                    pteroWarning = "l'email du collaborateur n'a pas pu être relu";
+                } else {
+                    try {
+                        const subusers = await ptero.listSubusers(context.server.pterodactyl_uuid);
+                        const match = (subusers || []).find(
+                            (s) => String(s.email || "").trim().toLowerCase() === String(target.email).trim().toLowerCase()
+                        );
+                        if (match) {
+                            await ptero.deleteSubuser(context.server.pterodactyl_uuid, match.uuid);
+                        }
+                    } catch (pteroErr) {
+                        console.error("Remove subuser error", pteroErr.message);
+                        pteroWarning = pteroErr.message;
+                    }
+                }
+            }
+
+            req.session.flash = pteroWarning
+                ? {
+                    type: "error",
+                    message:
+                        "Accès PinCloud retiré, mais la suppression du compte sur le panel de jeu a échoué (" +
+                        pteroWarning + "). Contacte le support pour couper aussi cet accès.",
+                }
+                : { type: "success", message: "Collaborateur retiré." };
+            return res.redirect(`/servers/${context.id}#collaborateurs`);
+        } catch (err) {
+            console.error("Remove collaborator error", err.message);
+            req.session.flash = { type: "error", message: "Impossible de retirer ce collaborateur : " + err.message };
+            return res.redirect(`/servers/${context.id}#collaborateurs`);
+        }
+    }
+);
 
 // ---------------------- INVOICES ----------------------
 
