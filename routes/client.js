@@ -585,10 +585,31 @@ router.post(
                 try {
                     const result = await fulfillPendingDeployment(paidInvoice || invoice);
                     console.log("[Free deploy] Deployment result", result ? { serverId: result.server?.id, invoiceId: result.invoice?.id } : null);
-                    req.session.flash = {
-                        type: "success",
-                        message: `Ton serveur est déployé. Facture à 0 ${pricing.currency}, aucun paiement requis.`,
-                    };
+
+                    // fulfillPendingDeployment renvoie null sans lever d'erreur
+                    // (facture déjà liée à un serveur, ou réclamation atomique
+                    // perdue). Sans ce contrôle, on annonçait « Ton serveur est
+                    // déployé » alors qu'aucun serveur n'avait été créé.
+                    if (!result || !result.server) {
+                        console.error("[Free deploy] Aucun serveur créé pour la facture", invoice.id);
+                        req.session.flash = {
+                            type: "error",
+                            message: "Le déploiement n'a pas abouti. Contacte le support en indiquant la facture " + invoice.invoice_number + ".",
+                        };
+                        return res.redirect(`/invoices/${invoice.id}`);
+                    }
+
+                    // Sans Pterodactyl, le serveur n'existe qu'en base et reste
+                    // « pending » : le dire plutôt que d'annoncer un serveur prêt.
+                    req.session.flash = result.provisioned === false
+                        ? {
+                            type: "error",
+                            message: "Ta commande est enregistrée, mais le serveur n'a pas pu être provisionné automatiquement. L'équipe prend le relais.",
+                        }
+                        : {
+                            type: "success",
+                            message: `Ton serveur est déployé. Facture à 0 ${pricing.currency}, aucun paiement requis.`,
+                        };
                     return res.redirect("/dashboard");
                 } catch (deployErr) {
                     console.error("[Free deploy] Error", deployErr);
