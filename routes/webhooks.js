@@ -8,6 +8,7 @@ const {
 } = require("../lib/billing");
 const { fulfillPendingDeployment } = require("../lib/deploy");
 const { renewServerFromInvoice } = require("../lib/expiry");
+const { savePaymentMethod } = require("../lib/autorenew");
 
 const router = express.Router();
 
@@ -102,6 +103,61 @@ async function handleCheckoutSession(session) {
     }
 }
 
+// Enregistre le moyen de paiement utilisé, quand le client a demandé le
+// renouvellement automatique.
+//
+// Deux chemins mènent ici : une session « payment » avec
+// setup_future_usage (paiement + enregistrement), et une session « setup »
+// (enregistrement seul, depuis le profil). Les deux finissent sur le même
+// UPDATE, qui est idempotent.
+//
+// Ne lève jamais : un échec d'enregistrement de carte ne doit pas faire
+// répondre 500 à Stripe, ce qui ferait rejouer tout le traitement du paiement.
+async function handleSavedPaymentMethod(session) {
+    try {
+        const userId = session.metadata && (session.metadata.pincloud_user_id || session.metadata.user_id);
+        if (!userId || !session.customer) return;
+
+        let paymentMethodId = null;
+
+        if (session.setup_intent) {
+            const intent = typeof session.setup_intent === "string"
+                ? await stripeLib.retrieveSetupIntent(session.setup_intent)
+                : session.setup_intent;
+            if (intent && intent.status === "succeeded" && intent.payment_method) {
+                paymentMethodId = typeof intent.payment_method === "string"
+                    ? intent.payment_method
+                    : intent.payment_method.id;
+            }
+        } else if (session.payment_intent) {
+            const intent = await stripeLib.retrievePaymentIntent(
+                typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent.id
+            );
+            // Seulement si la carte a bien été enregistrée pour un usage
+            // ultérieur : sinon Stripe refusera le prélèvement hors session.
+            if (intent && intent.setup_future_usage && intent.payment_method) {
+                paymentMethodId = typeof intent.payment_method === "string"
+                    ? intent.payment_method
+                    : intent.payment_method.id;
+            }
+        }
+
+        if (!paymentMethodId) return;
+
+        const summary = await stripeLib.getPaymentMethodSummary(paymentMethodId);
+        await savePaymentMethod(userId, {
+            customerId: typeof session.customer === "string" ? session.customer : session.customer.id,
+            paymentMethodId: summary.id,
+            brand: summary.brand,
+            last4: summary.last4,
+            exp: summary.exp,
+        });
+        console.log(`[Stripe webhook] Moyen de paiement enregistré pour l'utilisateur ${userId}.`);
+    } catch (err) {
+        console.error("[Stripe webhook] Enregistrement du moyen de paiement impossible :", err.message);
+    }
+}
+
 // POST /webhooks/stripe
 // Monté avec express.raw() dans server.js AVANT express.json() et la protection CSRF :
 // Stripe a besoin du corps brut pour vérifier la signature.
@@ -144,7 +200,17 @@ router.post("/stripe", async (req, res) => {
             event.type === "checkout.session.completed" ||
             event.type === "checkout.session.async_payment_succeeded"
         ) {
-            await handleCheckoutSession(event.data.object);
+            const session = event.data.object;
+
+            // Session « setup » : aucun paiement, seulement une carte à
+            // enregistrer. handleCheckoutSession n'a rien à y faire, elle
+            // exigerait un invoice_id qui n'existe pas.
+            if (session.mode === "setup") {
+                await handleSavedPaymentMethod(session);
+            } else {
+                await handleCheckoutSession(session);
+                await handleSavedPaymentMethod(session);
+            }
         }
         // Répondre 200 même pour les événements non gérés
         return res.status(200).json({ received: true });

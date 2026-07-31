@@ -16,6 +16,7 @@ const {
     listOwnedCodes: listReferralCodes,
     applyCreditToInvoice,
 } = require("../lib/credits");
+const { savePaymentMethod, removePaymentMethod, getPaymentMethodOf } = require("../lib/autorenew");
 const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
@@ -281,13 +282,15 @@ router.get("/profile", async (req, res, next) => {
     try {
         const result = await query(
             `SELECT id, email, name, role, active, phone, address, city, postal_code, country, company, vat_number,
-                    support_signature, created_at
+                    support_signature, stripe_payment_method_id, payment_method_brand, payment_method_last4,
+                    payment_method_exp, created_at
              FROM users WHERE id = $1`,
             [req.session.userId]
         );
         res.render("profile", {
             title: "PinCloud - Mon profil",
             account: result.rows[0],
+            paymentMethod: getPaymentMethodOf(result.rows[0]),
             error: req.session.profileError || null,
             success: req.session.profileSuccess || null,
         });
@@ -331,6 +334,184 @@ router.post(
             if (wantsJson) return res.json({ ok: true, message: "Profil mis à jour." });
             req.session.profileSuccess = "Profil mis à jour.";
             res.redirect("/profile");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// --- Moyen de paiement enregistré et renouvellement automatique --------------
+
+// POST /profile/payment-method : ouvre une session Stripe en mode « setup ».
+// Aucun montant : la carte est simplement enregistrée pour les prélèvements à
+// venir. C'est le seul moyen d'activer le renouvellement sur un serveur
+// existant sans attendre le prochain paiement.
+router.post("/profile/payment-method", payLimiter, async (req, res, next) => {
+    try {
+        await stripeLib.ensureConfig();
+        if (!stripeLib.isConfigured()) {
+            req.session.profileError = "Le paiement en ligne n'est pas configuré.";
+            return res.redirect("/profile");
+        }
+
+        const userResult = await query(
+            "SELECT id, email, name, stripe_customer_id FROM users WHERE id = $1",
+            [req.session.userId]
+        );
+        const account = userResult.rows[0];
+        if (!account) {
+            req.session.profileError = "Compte introuvable.";
+            return res.redirect("/profile");
+        }
+
+        const customerId = await stripeLib.getOrCreateCustomer(account);
+        // Mémorisé tout de suite : si le client abandonne la session, on ne
+        // recréera pas un second client Stripe à la tentative suivante.
+        await query("UPDATE users SET stripe_customer_id = $2 WHERE id = $1", [account.id, customerId]);
+
+        const baseUrl = `${req.protocol}://${req.get("host")}`;
+        const session = await stripeLib.createSetupSession({
+            customerId,
+            userId: account.id,
+            successUrl: `${baseUrl}/profile/payment-method/success?session_id={CHECKOUT_SESSION_ID}`,
+            cancelUrl: `${baseUrl}/profile`,
+        });
+        return res.redirect(303, session.url);
+    } catch (err) {
+        console.error("[Carte] Session d'enregistrement impossible :", err.message);
+        req.session.profileError = "Impossible d'ouvrir la page d'enregistrement de la carte.";
+        return res.redirect("/profile");
+    }
+});
+
+// GET /profile/payment-method/success : enregistre la carte après la session.
+//
+// Le webhook fait foi en production ; cette route couvre son délai pour que le
+// client voie sa carte immédiatement. Les deux passent par savePaymentMethod,
+// qui est idempotent (un simple UPDATE).
+router.get("/profile/payment-method/success", async (req, res, next) => {
+    const sessionId = typeof req.query.session_id === "string" ? req.query.session_id : "";
+    if (!sessionId) return res.redirect("/profile");
+
+    try {
+        await stripeLib.ensureConfig();
+        const session = await stripeLib.retrieveCheckoutSession(sessionId);
+
+        // La session doit appartenir au compte connecté : sans ce contrôle,
+        // un identifiant de session récupéré ailleurs rattacherait la carte
+        // d'autrui à ce compte.
+        const sessionUserId = session.metadata && session.metadata.pincloud_user_id;
+        if (String(sessionUserId) !== String(req.session.userId)) {
+            console.error(`[Carte] Session ${sessionId} refusée : utilisateur ${sessionUserId} ≠ ${req.session.userId}.`);
+            req.session.profileError = "Cette session de paiement ne correspond pas à ton compte.";
+            return res.redirect("/profile");
+        }
+
+        if (!session.setup_intent) {
+            req.session.profileError = "La carte n'a pas été enregistrée.";
+            return res.redirect("/profile");
+        }
+
+        const intent = typeof session.setup_intent === "string"
+            ? await stripeLib.retrieveSetupIntent(session.setup_intent)
+            : session.setup_intent;
+
+        if (!intent || intent.status !== "succeeded" || !intent.payment_method) {
+            req.session.profileError = "La carte n'a pas pu être validée.";
+            return res.redirect("/profile");
+        }
+
+        const summary = await stripeLib.getPaymentMethodSummary(
+            typeof intent.payment_method === "string" ? intent.payment_method : intent.payment_method.id
+        );
+        await savePaymentMethod(req.session.userId, {
+            customerId: session.customer,
+            paymentMethodId: summary.id,
+            brand: summary.brand,
+            last4: summary.last4,
+            exp: summary.exp,
+        });
+
+        req.session.profileSuccess = "Carte enregistrée. Tu peux activer le renouvellement automatique sur tes serveurs.";
+        return res.redirect("/profile#paiement");
+    } catch (err) {
+        console.error("[Carte] Enregistrement impossible :", err.message);
+        req.session.profileError = "Impossible d'enregistrer la carte.";
+        return res.redirect("/profile");
+    }
+});
+
+// POST /profile/payment-method/delete
+router.post("/profile/payment-method/delete", async (req, res, next) => {
+    try {
+        const result = await removePaymentMethod(req.session.userId);
+        req.session.profileSuccess = result.autoRenewDisabled > 0
+            ? `Carte retirée. Le renouvellement automatique a été désactivé sur ${result.autoRenewDisabled} serveur(s).`
+            : "Carte retirée.";
+        res.redirect("/profile#paiement");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /servers/:id/auto-renew : active ou coupe le renouvellement automatique.
+//
+// Propriétaire uniquement : un collaborateur gère le serveur, pas le compte
+// bancaire de son propriétaire.
+router.post(
+    "/servers/:id/auto-renew",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/dashboard");
+        }
+
+        try {
+            const access = await getServerAccess(req.params.id, req.session.userId);
+            if (!access) {
+                return res.status(404).render("error", {
+                    title: "Serveur non trouvé",
+                    message: "Ce serveur n'existe pas ou ne t'est pas partagé.",
+                    user: res.locals.user,
+                });
+            }
+            if (access.role !== "owner") {
+                req.session.flash = { type: "error", message: "Seul le propriétaire gère le renouvellement." };
+                return res.redirect(`/servers/${req.params.id}#abonnement`);
+            }
+
+            const enable = !!req.body.enable;
+
+            // Activer sans carte enregistrée promettrait un renouvellement qui
+            // ne peut pas avoir lieu.
+            if (enable) {
+                const card = await query(
+                    "SELECT stripe_payment_method_id FROM users WHERE id = $1",
+                    [req.session.userId]
+                );
+                if (!card.rows[0] || !card.rows[0].stripe_payment_method_id) {
+                    req.session.flash = {
+                        type: "error",
+                        message: "Enregistre d'abord une carte depuis ton profil pour activer le renouvellement automatique.",
+                    };
+                    return res.redirect(`/servers/${req.params.id}#abonnement`);
+                }
+            }
+
+            await query(
+                "UPDATE servers SET auto_renew = $2, auto_renew_last_error = NULL WHERE id = $1 AND user_id = $3",
+                [req.params.id, enable, req.session.userId]
+            );
+
+            req.session.flash = {
+                type: "success",
+                message: enable
+                    ? "Renouvellement automatique activé. Tu seras débité quelques jours avant l'échéance."
+                    : "Renouvellement automatique désactivé. Pense à renouveler à la main avant l'échéance.",
+            };
+            res.redirect(`/servers/${req.params.id}#abonnement`);
         } catch (err) {
             next(err);
         }
@@ -735,10 +916,32 @@ router.post(
                 return res.redirect("/configurer");
             }
 
+            // Renouvellement automatique demandé : on rattache la commande à un
+            // client Stripe et on enregistre la carte pour les prélèvements à
+            // venir. Le drapeau est repris après paiement, dans
+            // pending_deployment, pour activer auto_renew sur le serveur créé.
+            const wantsAutoRenew = !!req.body.auto_renew;
+            let customerId = null;
+            if (wantsAutoRenew) {
+                const accountResult = await query(
+                    "SELECT id, email, name, stripe_customer_id FROM users WHERE id = $1",
+                    [req.session.userId]
+                );
+                customerId = await stripeLib.getOrCreateCustomer(accountResult.rows[0]);
+                await query("UPDATE users SET stripe_customer_id = $2 WHERE id = $1", [req.session.userId, customerId]);
+                await query(
+                    `UPDATE invoices SET pending_deployment = pending_deployment || '{"auto_renew": true}'::jsonb
+                     WHERE id = $1 AND pending_deployment IS NOT NULL`,
+                    [invoice.id]
+                );
+            }
+
             const baseUrl = `${req.protocol}://${req.get("host")}`;
             const session = await stripeLib.createCheckoutSession({
                 invoice,
                 user: { email: req.session.userEmail, name: req.session.userName },
+                saveCard: wantsAutoRenew,
+                customerId,
                 successUrl: `${baseUrl}/deploy/success?invoice_id=${invoice.id}&session_id={CHECKOUT_SESSION_ID}`,
                 cancelUrl: `${baseUrl}/deploy/cancel?invoice_id=${invoice.id}`,
             });
@@ -902,6 +1105,15 @@ router.get(
                 eggsError = e.message;
             }
 
+            // Propriétaire du serveur : c'est sa carte qui sera débitée par le
+            // renouvellement automatique, pas celle du visiteur.
+            const ownerResult = await query(
+                `SELECT id, stripe_payment_method_id, payment_method_brand, payment_method_last4, payment_method_exp
+                 FROM users WHERE id = $1`,
+                [server.user_id]
+            );
+            const owner = ownerResult.rows[0] || null;
+
             let pteroLimits = null;
             await ptero.ensureConfig();
             if (ptero.isConfigured() && server.pterodactyl_server_id) {
@@ -1037,6 +1249,10 @@ router.get(
                 collaboratorsError,
                 // La console n'a de sens que si le serveur est réellement lié au panel.
                 consoleEnabled: ptero.isConfigured() && Boolean(server.pterodactyl_uuid),
+                // Carte du PROPRIÉTAIRE du serveur, pas du visiteur : c'est
+                // elle qui sera débitée. Un collaborateur ne voit de toute
+                // façon pas le bloc, mais la donnée doit être juste.
+                paymentMethod: getPaymentMethodOf(owner),
             });
         } catch (err) {
             next(err);

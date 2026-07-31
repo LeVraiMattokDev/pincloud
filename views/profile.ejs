@@ -135,6 +135,57 @@
                 </div>
 
                 <%#
+                    Moyen de paiement enregistré. Aucune donnée de carte ne
+                    transite ni n'est stockée ici : Stripe héberge la saisie, on
+                    ne conserve qu'un identifiant opaque et de quoi que le
+                    client reconnaisse sa carte.
+                %>
+                <div id="paiement" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Moyen de paiement</h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                        Enregistre une carte pour activer le renouvellement automatique de tes serveurs.
+                        La saisie se fait chez Stripe&nbsp;; PinCloud ne voit ni ne conserve ton numéro de carte.
+                    </p>
+
+                    <% if (paymentMethod) { %>
+                        <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest flex flex-wrap items-center justify-between gap-3">
+                            <span class="font-body-md text-body-md">
+                                <strong class="uppercase"><%= paymentMethod.brand %></strong>
+                                •••• <%= paymentMethod.last4 %>
+                                <% if (paymentMethod.exp) { %>
+                                    <span class="text-on-surface-variant">— expire <%= paymentMethod.exp %></span>
+                                <% } %>
+                            </span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <form action="/profile/payment-method" method="POST" class="flex-1">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                                    Remplacer la carte
+                                </button>
+                            </form>
+                            <form action="/profile/payment-method/delete" method="POST" class="flex-1"
+                                  data-confirm="Retirer cette carte ? Le renouvellement automatique sera désactivé sur tous tes serveurs.">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <button type="submit" class="w-full bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all">
+                                    Retirer
+                                </button>
+                            </form>
+                        </div>
+                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-4">
+                            Le renouvellement s'active serveur par serveur, depuis l'onglet « Abonnement » de chaque serveur.
+                        </p>
+                    <% } else { %>
+                        <form action="/profile/payment-method" method="POST">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                                Enregistrer une carte
+                            </button>
+                        </form>
+                    <% } %>
+                </div>
+
+                <%#
                     Signature support : réservée à l'équipe. La route
                     POST /profile/signature refuse de toute façon les comptes
                     client, cette condition n'est qu'un filtre d'affichage.

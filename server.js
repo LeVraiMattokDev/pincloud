@@ -24,6 +24,7 @@ const { runAutoBackups } = require("./lib/autobackup");
 const { runMigrations } = require("./lib/migrate");
 const { ensureTemplates } = require("./lib/mailer");
 const monitoring = require("./lib/monitoring");
+const { runAutoRenewals } = require("./lib/autorenew");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -312,8 +313,15 @@ app.listen(PORT, async () => {
     //   de rétention configuré dans /admin/settings
     const SIX_HOURS = 6 * 60 * 60 * 1000;
     const runMaintenance = () => {
-        checkUnpaidInvoices().catch((err) => console.error("[Maintenance] Erreur impayés :", err));
-        checkExpiredServers().catch((err) => console.error("[Maintenance] Erreur échéances :", err));
+        // Le renouvellement automatique passe EN PREMIER, et on l'attend :
+        // sinon la vérification d'échéance pourrait suspendre un serveur que
+        // le prélèvement s'apprêtait à prolonger.
+        runAutoRenewals()
+            .catch((err) => console.error("[Renouvellement] Erreur :", err.message))
+            .then(() => {
+                checkUnpaidInvoices().catch((err) => console.error("[Maintenance] Erreur impayés :", err));
+                checkExpiredServers().catch((err) => console.error("[Maintenance] Erreur échéances :", err));
+            });
     };
     runMaintenance();
     setInterval(runMaintenance, SIX_HOURS);

@@ -256,6 +256,25 @@
                             </label>
                         <% } %>
 
+                        <%#
+                            Renouvellement automatique. La carte est enregistrée
+                            pendant le paiement Stripe ; si le paiement échoue ou
+                            est abandonné, rien n'est enregistré et l'option
+                            reste sans effet.
+                        %>
+                        <% if (user) { %>
+                            <label class="flex items-start gap-3 mb-4 p-3 border-border-width-thin border-on-surface bg-surface-container-lowest cursor-pointer">
+                                <input type="checkbox" name="auto_renew" value="1" class="w-5 h-5 accent-primary mt-0.5">
+                                <span class="font-body-md text-body-md">
+                                    <strong class="uppercase font-label-sm text-label-sm">Renouveler automatiquement</strong>
+                                    <span class="block text-on-surface-variant">
+                                        Ta carte est enregistrée et débitée quelques jours avant chaque échéance.
+                                        Résiliable à tout moment depuis la fiche du serveur.
+                                    </span>
+                                </span>
+                            </label>
+                        <% } %>
+
                         <div class="bg-secondary-container text-on-secondary-container p-4 border-border-width-thin border-on-surface mb-6 flex justify-between items-center">
                             <span class="font-label-sm text-label-sm uppercase font-bold">Total</span>
                             <span id="summary-total" class="font-headline-lg text-headline-lg"><%= defaultOffer ? defaultOffer.display_price : '0.00' %></span>
