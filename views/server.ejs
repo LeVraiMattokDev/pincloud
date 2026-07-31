@@ -191,7 +191,7 @@
                     <div id="console-stats" class="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4"
                          data-limit-memory="<%= offerLimits && offerLimits.memory_mb ? offerLimits.memory_mb : '' %>"
                          data-limit-disk="<%= offerLimits && offerLimits.disk_mb ? offerLimits.disk_mb : '' %>"
-                         data-limit-cpu="<%= offerLimits && offerLimits.cpu_limit ? offerLimits.cpu_limit : '' %>">
+                         data-limit-cpu="<%= offerLimits && offerLimits.cpu_percent ? offerLimits.cpu_percent : '' %>">
                         <% const statTiles = [['CPU','cpu'],['Mémoire','ram'],['Disque','disk'],['Réseau','net']]; %>
                         <% statTiles.forEach(([label, key]) => { %>
                             <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
