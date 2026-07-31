@@ -20,6 +20,7 @@ const {
     listTransactions: listCreditTransactions,
     adminAdjust: adjustCredit,
 } = require("../lib/credits");
+const monitoring = require("../lib/monitoring");
 
 const router = express.Router();
 router.use(requireStaffOrAdmin);
@@ -3098,6 +3099,143 @@ router.post("/pdf-template", async (req, res, next) => {
         await saveInvoiceTemplate(templateHtml);
         req.session.flash = { type: "success", message: "Template PDF enregistré." };
         res.redirect("/admin/pdf-template");
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------- SUPERVISION ----------------------
+//
+// Réservé aux administrateurs : la garde en amont refuse par défaut tout
+// chemin qui n'est pas explicitement ouvert au staff, ces routes en font
+// partie. Les traces d'erreur peuvent contenir des chemins de fichiers et des
+// fragments de requête, elles n'ont rien à faire devant le support.
+
+// GET /admin/supervision
+router.get("/supervision", async (req, res, next) => {
+    try {
+        const includeResolved = req.query.tout === "1";
+        const [errors, summary] = await Promise.all([
+            monitoring.listErrors({ includeResolved, limit: 200 }),
+            monitoring.getStatusSummary(),
+        ]);
+        res.render("admin/supervision", {
+            title: "Supervision - Admin",
+            active: "supervision",
+            errors,
+            includeResolved,
+            components: summary.components,
+            incidents: summary.incidents,
+            flash: res.locals.flash,
+        });
+        delete req.session.flash;
+    } catch (err) {
+        next(err);
+    }
+});
+
+// POST /admin/supervision/errors/:id/resolve
+router.post(
+    "/supervision/errors/:id/resolve",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        try {
+            const ok = await monitoring.resolveError(parseInt(req.params.id, 10));
+            req.session.flash = ok
+                ? { type: "success", message: "Erreur marquée comme traitée. Elle réapparaîtra si elle se reproduit." }
+                : { type: "error", message: "Erreur introuvable ou déjà traitée." };
+            res.redirect("/admin/supervision");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/supervision/errors/:id/delete
+router.post(
+    "/supervision/errors/:id/delete",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        try {
+            await monitoring.deleteError(parseInt(req.params.id, 10));
+            req.session.flash = { type: "success", message: "Erreur supprimée du journal." };
+            res.redirect("/admin/supervision");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/supervision/incidents : publie un incident sur la page /status
+router.post(
+    "/supervision/incidents",
+    [
+        body("title").trim().notEmpty().withMessage("Le titre est requis.")
+            .isLength({ max: 255 }).withMessage("Titre trop long."),
+        body("severity").isIn(["info", "maintenance", "degraded", "outage"]).withMessage("Gravité invalide."),
+        body("body").optional().trim().isLength({ max: 5000 }).withMessage("Description trop longue."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/supervision");
+        }
+        try {
+            await query(
+                `INSERT INTO status_incidents (title, body, severity, created_by_user_id)
+                 VALUES ($1, $2, $3, $4)`,
+                [req.body.title.trim(), (req.body.body || "").trim() || null, req.body.severity, req.session.userId]
+            );
+            req.session.flash = { type: "success", message: "Incident publié sur la page d'état." };
+            res.redirect("/admin/supervision");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/supervision/incidents/:id/resolve
+router.post(
+    "/supervision/incidents/:id/resolve",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        try {
+            const result = await query(
+                "UPDATE status_incidents SET resolved_at = NOW() WHERE id = $1 AND resolved_at IS NULL RETURNING id",
+                [parseInt(req.params.id, 10)]
+            );
+            req.session.flash = result.rowCount > 0
+                ? { type: "success", message: "Incident marqué comme résolu." }
+                : { type: "error", message: "Incident introuvable ou déjà résolu." };
+            res.redirect("/admin/supervision");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/supervision/incidents/:id/delete
+router.post(
+    "/supervision/incidents/:id/delete",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        try {
+            await query("DELETE FROM status_incidents WHERE id = $1", [parseInt(req.params.id, 10)]);
+            req.session.flash = { type: "success", message: "Incident supprimé." };
+            res.redirect("/admin/supervision");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/supervision/probe : relance les sondes immédiatement
+router.post("/supervision/probe", async (req, res, next) => {
+    try {
+        await monitoring.runHealthChecks();
+        req.session.flash = { type: "success", message: "Sondes relancées." };
+        res.redirect("/admin/supervision");
     } catch (err) {
         next(err);
     }

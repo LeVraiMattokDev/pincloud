@@ -3,6 +3,7 @@ const { query } = require("../config/database");
 const { getAllContent } = require("../lib/content");
 const { formatPriceAuto, getCurrency } = require("../lib/currency");
 const { getBalance: getCreditBalance } = require("../lib/credits");
+const { getStatusSummary } = require("../lib/monitoring");
 
 const router = express.Router();
 
@@ -278,5 +279,24 @@ for (const [slug, page] of Object.entries(legalPages)) {
         });
     });
 }
+
+// GET /status : page de disponibilité publique.
+//
+// Alimentée par les sondes de la passe de maintenance, plus les incidents
+// saisis par l'équipe. Volontairement publique et sans authentification : une
+// page de statut qu'il faut être connecté pour lire ne sert à rien pendant une
+// panne d'authentification.
+router.get("/status", async (req, res, next) => {
+    try {
+        const summary = await getStatusSummary();
+        res.render("status", {
+            title: "PinCloud - État des services",
+            components: summary.components,
+            incidents: summary.incidents,
+        });
+    } catch (err) {
+        next(err);
+    }
+});
 
 module.exports = router;

@@ -23,6 +23,7 @@ const ptero = require("./lib/pterodactyl");
 const { runAutoBackups } = require("./lib/autobackup");
 const { runMigrations } = require("./lib/migrate");
 const { ensureTemplates } = require("./lib/mailer");
+const monitoring = require("./lib/monitoring");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -191,6 +192,24 @@ app.set("views", path.join(__dirname, "views"));
 // `tickets` (la liste), et un local de rendu masque toujours celui de l'app.
 app.locals.ticketUi = require("./lib/tickets");
 
+// Sonde de disponibilité, destinée à un superviseur externe (UptimeRobot,
+// Better Stack, la sonde d'un hébergeur…).
+//
+// Déclarée avant le CSRF et avant les routes : elle doit répondre même quand
+// la session ou le reste de l'application vont mal, et une requête GET sans
+// état n'a rien à faire du jeton CSRF.
+//
+// Elle n'expose aucun détail : un superviseur n'a besoin que du code HTTP, et
+// le message d'erreur d'une base injoignable contient souvent l'hôte, le port
+// et le nom d'utilisateur.
+app.get("/healthz", async (req, res) => {
+    const probe = await monitoring.probeDatabase();
+    const healthy = probe.status !== "down";
+    res.status(healthy ? 200 : 503)
+        .set("Cache-Control", "no-store")
+        .json({ status: healthy ? "ok" : "error", database: probe.status, latency_ms: probe.latency_ms });
+});
+
 // CSRF protection for all POST/PUT/DELETE
 app.use(csrfProtection);
 
@@ -209,6 +228,13 @@ app.use((err, req, res, next) => {
     // en clair dans les logs.
     console.error(`[Erreur] ${req.method} ${req.originalUrl} :`, err && err.message, err && err.stack);
 
+    const status = err.status || err.statusCode || 500;
+
+    // Journalise l'erreur en base et alerte l'équipe. Détaché : l'écriture ne
+    // doit pas retarder la réponse au client, et un incident de journalisation
+    // ne doit pas produire une seconde erreur. recordError n'échoue jamais.
+    monitoring.recordError(err, req, status).catch(() => {});
+
     // Réponse déjà commencée (ex : PDF envoyé en flux) : on ne peut plus rendre
     // de page, on laisse Express fermer proprement la connexion.
     if (res.headersSent) {
@@ -218,7 +244,6 @@ app.use((err, req, res, next) => {
     const message = IS_PRODUCTION
         ? "Une erreur est survenue."
         : err.message || "Erreur interne du serveur.";
-    const status = err.status || err.statusCode || 500;
 
     // Une erreur survenue avant la session (parsing du corps, store indisponible)
     // laisse res.locals vide : on rétablit les valeurs attendues par les vues,
@@ -304,4 +329,23 @@ app.listen(PORT, async () => {
     };
     runBackups();
     setInterval(runBackups, ONE_HOUR);
+
+    // Sondes de disponibilité. Rythme plus soutenu que la maintenance : une
+    // page de statut qui date de six heures ne renseigne sur rien. Cinq
+    // minutes donnent 288 relevés par jour et par composant, ce que la purge
+    // à 30 jours garde à une taille négligeable.
+    const FIVE_MINUTES = 5 * 60 * 1000;
+    const runProbes = () => {
+        monitoring.runHealthChecks().catch((err) => console.error("[Supervision] Erreur de sonde :", err.message));
+    };
+    runProbes();
+    setInterval(runProbes, FIVE_MINUTES);
+
+    // Purge quotidienne des relevés et des erreurs traitées.
+    const ONE_DAY = 24 * 60 * 60 * 1000;
+    const runPurge = () => {
+        monitoring.purgeOldHealthChecks().catch(() => {});
+        monitoring.purgeOldErrors().catch(() => {});
+    };
+    setInterval(runPurge, ONE_DAY);
 });
