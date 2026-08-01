@@ -166,7 +166,9 @@
                 tabs.push({ id: 'acces', label: 'Accès', icon: 'key', anchors: ['sftp', 'collaborateurs'] });
             }
             if (hasBilling) {
-                tabs.push({ id: 'abonnement', label: 'Abonnement', icon: 'receipt_long', anchors: ['abonnement'] });
+                // « offre » est ancré sur le même onglet : le changement de
+                // gamme est une décision d'abonnement, pas de configuration.
+                tabs.push({ id: 'abonnement', label: 'Abonnement', icon: 'receipt_long', anchors: ['abonnement', 'offre'] });
             }
         %>
 
@@ -1110,6 +1112,103 @@
                                     </p>
                                 <% } %>
                             </section>
+
+                            <%#
+                                Changement de gamme. Réservé au propriétaire : l'opération
+                                modifie le prix récurrent de l'abonnement.
+
+                                Chaque montant vient de quoteOfferChange(), la fonction même
+                                qui construira la facture — l'affiché et le prélevé ne peuvent
+                                pas diverger.
+                            %>
+                            <% if (isOwner && typeof offerChoices !== 'undefined' && offerChoices.length > 0) { %>
+                                <section id="offre" class="bg-surface brutal-border brutal-shadow p-6 mt-gutter">
+                                    <h3 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2">Changer d'offre</h3>
+                                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                                        <% if (currentOffer) { %>
+                                            Offre actuelle : <strong class="text-on-surface"><%= currentOffer.name %></strong> — <%= parseFloat(currentOffer.price).toFixed(2) %> <%= currentOffer.currency %> par mois.
+                                        <% } %>
+                                    </p>
+
+                                    <% if (pendingOfferChange) { %>
+                                        <div class="mb-6 p-4 border-border-width-thick border-on-surface bg-primary-container text-on-primary-container neo-shadow">
+                                            <p class="font-body-md text-body-md">
+                                                <strong>Changement en attente de paiement.</strong>
+                                                Passage à <strong><%= pendingOfferChange.to_offer_name || pendingOfferChange.to_offer_slug %></strong>
+                                                pour <strong><%= parseFloat(pendingOfferChange.amount).toFixed(2) %> <%= pendingOfferChange.currency %></strong>.
+                                                La nouvelle offre s'applique dès que la facture est réglée.
+                                            </p>
+                                            <div class="flex flex-wrap gap-3 mt-4">
+                                                <% if (pendingOfferChange.invoice_id) { %>
+                                                    <a href="/invoices/<%= pendingOfferChange.invoice_id %>" class="font-label-sm text-label-sm uppercase px-4 py-3 bg-primary text-on-primary border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
+                                                        Payer la facture <%= pendingOfferChange.invoice_number %>
+                                                    </a>
+                                                <% } %>
+                                                <form action="/servers/<%= server.id %>/change-offer/cancel" method="POST">
+                                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">
+                                                        Annuler la demande
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    <% } %>
+
+                                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                        <% offerChoices.forEach(choice => { %>
+                                            <% const q = choice.quote; %>
+                                            <div class="p-5 border-border-width-thick border-on-surface bg-surface-container-lowest neo-shadow flex flex-col">
+                                                <div class="flex items-start justify-between gap-3 mb-2">
+                                                    <h4 class="font-headline-md text-[20px] leading-tight uppercase"><%= choice.offer.name %></h4>
+                                                    <% if (q.ok) { %>
+                                                        <span class="shrink-0 inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase whitespace-nowrap <%= q.kind === 'upgrade' ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface' %>">
+                                                            <%= q.kind === 'upgrade' ? 'Supérieure' : 'Inférieure' %>
+                                                        </span>
+                                                    <% } %>
+                                                </div>
+                                                <p class="font-body-md text-body-md text-on-surface-variant mb-3">
+                                                    <strong class="text-on-surface"><%= parseFloat(choice.offer.price).toFixed(2) %> <%= choice.offer.currency %></strong> par mois
+                                                    <% if (choice.offer.ram_gb) { %> — <%= choice.offer.ram_gb %> Go de RAM<% } %>
+                                                    <% if (choice.offer.vcpu) { %>, <%= choice.offer.vcpu %> vCPU<% } %>
+                                                    <% if (choice.offer.storage_gb) { %>, <%= choice.offer.storage_gb %> Go de disque<% } %>
+                                                </p>
+
+                                                <% if (!q.ok) { %>
+                                                    <p class="font-label-sm text-label-sm text-on-surface-variant uppercase mt-auto"><%= q.error %></p>
+                                                <% } else if (q.kind === 'upgrade') { %>
+                                                    <p class="font-body-md text-body-md mb-4">
+                                                        À payer maintenant : <strong><%= q.amount.toFixed(2) %> <%= q.currency %></strong>
+                                                        <span class="block font-label-sm text-label-sm text-on-surface-variant uppercase mt-1">
+                                                            Différence de <%= q.monthlyDelta.toFixed(2) %> <%= q.currency %> par mois, au prorata des <%= q.days %> jour(s) qu'il te reste. Ton échéance ne bouge pas.
+                                                        </span>
+                                                    </p>
+                                                <% } else { %>
+                                                    <p class="font-body-md text-body-md mb-4">
+                                                        Gratuit, effet immédiat.
+                                                        <span class="block font-label-sm text-label-sm text-on-surface-variant uppercase mt-1">
+                                                            La période déjà réglée n'est ni remboursée ni créditée. Ton prochain renouvellement passe à <%= q.monthlyAfter.toFixed(2) %> <%= q.currency %> par mois.
+                                                        </span>
+                                                    </p>
+                                                <% } %>
+
+                                                <% if (q.ok && !pendingOfferChange) { %>
+                                                    <form action="/servers/<%= server.id %>/change-offer" method="POST" class="mt-auto">
+                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                        <input type="hidden" name="offer_slug" value="<%= choice.offer.slug %>">
+                                                        <button type="submit" class="w-full font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thick border-on-surface transition-all <%= q.kind === 'upgrade' ? 'bg-primary text-on-primary neo-shadow neo-hover neo-active' : 'bg-surface-container-lowest hover:bg-surface-variant' %>">
+                                                            <%= q.kind === 'upgrade' ? 'Passer à cette offre' : 'Redescendre à cette offre' %>
+                                                        </button>
+                                                    </form>
+                                                <% } %>
+                                            </div>
+                                        <% }) %>
+                                    </div>
+
+                                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-6 uppercase">
+                                        Le changement conserve ton serveur, ses fichiers et son adresse. Seules les ressources allouées et le prix changent. Les options supplémentaires que tu paies déjà sont conservées.
+                                    </p>
+                                </section>
+                            <% } %>
                         </div>
                     <% } %>
 

@@ -8,6 +8,7 @@ const {
 } = require("../lib/billing");
 const { fulfillPendingDeployment } = require("../lib/deploy");
 const { renewServerFromInvoice } = require("../lib/expiry");
+const { applyPaidOfferChange } = require("../lib/offerchange");
 const { savePaymentMethod } = require("../lib/autorenew");
 
 const router = express.Router();
@@ -100,6 +101,9 @@ async function handleCheckoutSession(session) {
     // /success a déjà confirmé le paiement.
     if (paidNow) {
         await renewServerFromInvoice(paidNow);
+        // Changement de gamme payé. Réclamation atomique côté offerchange :
+        // si la page /success a déjà appliqué, cet appel ne fait rien.
+        await applyPaidOfferChange(paidNow);
     }
 
     // Déploiement différé : le serveur n'est créé qu'après paiement confirmé.

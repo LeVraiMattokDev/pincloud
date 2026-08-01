@@ -150,14 +150,17 @@ router.get("/configurer", async (req, res, next) => {
 const legalPages = {
     "mentions-legales": {
         title: "Mentions légales",
-        updatedAt: "27 juillet 2026",
+        updatedAt: "1er août 2026",
         body: `
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Éditeur du site</h2>
                 <p><strong>PinStudio</strong><br>
                 Entreprise individuelle suisse<br>
                 Propriétaire : Mathys Cerdeira<br>
+                Route de la Crête Blanche 28A<br>
+                3960 Sierre, Valais, Suisse<br>
                 Contact : <a href="mailto:contact@mattok.ch" class="text-primary font-bold">contact@mattok.ch</a></p>
+                <p>PinStudio n'est pas assujettie à la TVA : aucune TVA n'est facturée sur les prestations.</p>
             </section>
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Hébergement</h2>
@@ -169,8 +172,8 @@ const legalPages = {
             </section>
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Non-paiement des factures</h2>
-                <p>En cas de non-paiement d'une facture sous 7 jours, le serveur est suspendu.</p>
-                <p>En cas de non-paiement sous 14 jours, le serveur et toutes ses données sont supprimés définitivement.</p>
+                <p>À l'échéance d'un abonnement non renouvelé, le serveur est suspendu et ses données sont conservées.</p>
+                <p>Sept jours après l'échéance, le serveur et toutes ses données sont supprimés définitivement. Un avertissement par courriel est envoyé trois jours avant. Le détail figure à l'article 3 bis des <a href="/cgv" class="text-primary font-bold">CGV</a>.</p>
             </section>
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Responsabilité</h2>
@@ -180,7 +183,7 @@ const legalPages = {
     },
     cgv: {
         title: "Conditions Générales de Vente",
-        updatedAt: "27 juillet 2026",
+        updatedAt: "1er août 2026",
         body: `
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Article 1 — Objet</h2>
@@ -188,11 +191,20 @@ const legalPages = {
             </section>
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Article 2 — Prix et paiement</h2>
-                <p>Les prix sont indiqués en francs suisses (CHF), TVA incluse. Le paiement s'effectue par virement bancaire sous 14 jours suivant l'émission de la facture. Tout retard de paiement peut entraîner la suspension du service.</p>
+                <p>Les prix sont indiqués dans la devise affichée sur le site au moment de la commande. PinStudio n'étant pas assujettie à la TVA, aucune TVA n'est facturée et les montants indiqués sont les montants dus.</p>
+                <p>Le paiement s'effectue en ligne par carte bancaire depuis l'espace client, via notre prestataire Stripe. Le paiement par virement bancaire reste possible sur demande auprès du support. Toute facture est due à la date d'échéance qui y figure, fixée à 14 jours après son émission sauf mention contraire.</p>
+                <p>Le renouvellement automatique est facultatif : il s'active et se désactive serveur par serveur depuis l'espace client. Lorsqu'il est actif, la carte enregistrée est débitée quelques jours avant l'échéance. En cas d'échec du prélèvement, le client reçoit un lien de paiement et le service n'est pas interrompu immédiatement.</p>
+                <p>Tout retard de paiement peut entraîner la suspension du service, puis sa suppression définitive dans les conditions prévues à l'article 3 bis.</p>
             </section>
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Article 3 — Durée et résiliation</h2>
-                <p>Les abonnements sont souscrits pour une durée déterminée (1, 3, 6 ou 12 mois). Ils ne sont pas remboursables, sauf en cas de défaut majeur de service constaté par PinStudio. La résiliation prend effet à la fin de la période en cours.</p>
+                <p>Les abonnements sont souscrits pour une durée déterminée (1, 3, 6 ou 12 mois). Ils ne sont pas remboursables, sauf en cas de défaut majeur de service constaté par PinStudio. La résiliation prend effet à la fin de la période en cours : il suffit de désactiver le renouvellement automatique depuis l'espace client, aucune démarche écrite n'est exigée.</p>
+            </section>
+            <section>
+                <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Article 3 bis — Suspension et suppression</h2>
+                <p>À l'échéance d'un abonnement non renouvelé, le serveur est suspendu : il n'est plus accessible, mais ses données sont conservées.</p>
+                <p><strong>Sept jours après l'échéance, le serveur et l'intégralité de ses données sont supprimés définitivement.</strong> Les sauvegardes associées sont détruites avec lui. Cette suppression est irréversible : aucune restauration n'est possible.</p>
+                <p>Un courriel d'avertissement est envoyé au client trois jours avant la suppression, à l'adresse associée à son compte. Il lui appartient de maintenir cette adresse à jour et de récupérer ses données avant l'échéance. Un second courriel confirme la suppression une fois celle-ci effectuée.</p>
             </section>
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Article 4 — Obligations du client</h2>
@@ -239,32 +251,6 @@ const legalPages = {
             <section>
                 <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Cookies</h2>
                 <p>Le site utilise uniquement des cookies techniques nécessaires au fonctionnement (session, authentification). Aucun cookie tiers de tracking n'est utilisé.</p>
-            </section>
-        `,
-    },
-    sla: {
-        title: "Service Level Agreement (SLA)",
-        updatedAt: "27 juillet 2026",
-        body: `
-            <section>
-                <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Engagement de disponibilité</h2>
-                <p>PinStudio s'engage à maintenir une disponibilité de <strong>99,9 %</strong> du réseau et de l'infrastructure d'hébergement, mesurée mensuellement.</p>
-            </section>
-            <section>
-                <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Exclusions</h2>
-                <p>La disponibilité ne comprend pas : les maintenances planifiées (notifiées 48h à l'avance), les pannes imputables au client (mauvaise configuration, surcharge), les cas de force majeure, et les attaques DDoS dépassant les capacités de mitigation.</p>
-            </section>
-            <section>
-                <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Support technique</h2>
-                <ul class="list-disc pl-6 space-y-2">
-                    <li><strong>Tickets support</strong> : réponse sous 24h ouvrées.</li>
-                    <li><strong>Incidents critiques</strong> (serveur inaccessible) : prise en charge sous 4h.</li>
-                    <li><strong>Maintenance planifiée</strong> : notification par email 48h à l'avance.</li>
-                </ul>
-            </section>
-            <section>
-                <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">Compensation</h2>
-                <p>En cas de non-respect du SLA (disponibilité &lt; 99,9 % sur un mois), le client peut demander un avoir équivalent à <strong>5 %</strong> de la facture mensuelle par tranche de 0,1 % de manquement, dans la limite de 50 % de la facture mensuelle.</p>
             </section>
         `,
     },

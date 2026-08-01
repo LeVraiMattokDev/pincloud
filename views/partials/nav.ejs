@@ -15,6 +15,7 @@
         <div class="hidden md:flex items-center gap-gutter">
             <a class="<%= active === 'home' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/">Accueil</a>
             <a class="<%= active === 'configurer' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/configurer">Configurer</a>
+            <a class="<%= active === 'docs' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/docs">Docs</a>
             <% if (user) { %>
                 <% if (user.role === 'admin' || user.role === 'staff') { %>
                     <a class="<%= active === 'admin' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/admin">Admin</a>
@@ -78,6 +79,7 @@
     <div id="mobile-menu" class="hidden-menu md:hidden absolute top-full left-0 w-full bg-surface-container border-b-border-width-thick border-on-surface shadow-[4px_4px_0px_0px_rgba(27,27,27,1)] px-margin-mobile py-4 flex flex-col gap-3">
         <a class="<%= active === 'home' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/">Accueil</a>
         <a class="<%= active === 'configurer' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/configurer">Configurer</a>
+        <a class="<%= active === 'docs' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/docs">Docs</a>
         <% if (user) { %>
             <% if (user.role === 'admin' || user.role === 'staff') { %>
                 <a class="<%= active === 'admin' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/admin">Admin</a>

@@ -9,6 +9,7 @@ const { deployServer, buildDeploymentInvoice, extrasFromInvoice, withMonthlyTota
 const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoicePreviewHtml } = require("../lib/pdf");
 const { getSettings, setSetting } = require("../lib/settings");
 const { withExpiry, setServerExpiry, extendServerExpiry, renewServerFromInvoice } = require("../lib/expiry");
+const { applyPaidOfferChange } = require("../lib/offerchange");
 const ptero = require("../lib/pterodactyl");
 const stripeLib = require("../lib/stripe");
 const discord = require("../lib/discord");
@@ -2931,6 +2932,10 @@ router.post(
             const invoice = await markInvoicePaid(req.params.id);
             // Facture de renouvellement : prolonge l'échéance du serveur facturé.
             const renewed = invoice ? await renewServerFromInvoice(invoice) : null;
+            // Une facture de changement de gamme réglée par virement est
+            // encaissée ici : sans cet appel, le client paierait sa montée en
+            // gamme sans jamais l'obtenir.
+            if (invoice) await applyPaidOfferChange(invoice);
             req.session.flash = {
                 type: invoice ? "success" : "error",
                 message: invoice
@@ -3325,6 +3330,8 @@ const SETTINGS_KEYS = [
     "CURRENCY",
     "EXPIRY_SUSPEND_GRACE_DAYS",
     "EXPIRY_DELETE_AFTER_DAYS",
+    // Préavis, en jours, de l'e-mail « suppression imminente » (0 = aucun).
+    "EXPIRY_DELETE_WARN_DAYS",
     "AUTO_BACKUP_INTERVAL_HOURS",
     "AUTO_RENEW_LEAD_DAYS",
     "MAIL_ENABLED",
@@ -3387,6 +3394,7 @@ router.get("/settings", async (req, res, next) => {
 const NUMERIC_SETTINGS = {
     EXPIRY_SUSPEND_GRACE_DAYS: { min: 0, max: 3650, label: "Le délai de tolérance avant suspension (jours)" },
     EXPIRY_DELETE_AFTER_DAYS: { min: 0, max: 3650, label: "Le délai avant suppression (jours)" },
+    EXPIRY_DELETE_WARN_DAYS: { min: 0, max: 3650, label: "Le préavis avant suppression (jours)" },
     AUTO_BACKUP_INTERVAL_HOURS: { min: 0, max: 8760, label: "L'intervalle de sauvegarde (heures)" },
     AUTO_RENEW_LEAD_DAYS: { min: 0, max: 365, label: "L'avance de renouvellement automatique (jours)" },
     SMTP_PORT: { min: 1, max: 65535, label: "Le port SMTP" },

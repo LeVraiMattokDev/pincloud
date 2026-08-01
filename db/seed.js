@@ -499,9 +499,13 @@ async function seed() {
         // Default PDF invoice template (ON CONFLICT DO NOTHING : ne pas écraser
         // un template déjà personnalisé via /admin/pdf-template)
         await client.query(
+            // Ré-aligné sur le template du code à chaque seed. En DO NOTHING,
+            // la copie déposée au premier seed masquait définitivement toute
+            // correction ultérieure de lib/pdf.js — c'est ainsi que la ligne
+            // « TVA (7.7%) » a survécu au changement de taux.
             `INSERT INTO pdf_templates (key, template_html)
              VALUES ('invoice', $1)
-             ON CONFLICT (key) DO NOTHING`,
+             ON CONFLICT (key) DO UPDATE SET template_html = EXCLUDED.template_html`,
             [DEFAULT_INVOICE_TEMPLATE]
         );
 

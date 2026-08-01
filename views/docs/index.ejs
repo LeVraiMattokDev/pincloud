@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('../partials/head') %>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('../partials/nav', { active: 'docs' }) %>
+
+    <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6">
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Documentation</h1>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2 max-w-2xl">
+                Tout ce qu'il faut savoir pour piloter ton serveur : la console, les fichiers, les sauvegardes,
+                la facturation. Cherche ci-dessous avant d'ouvrir un ticket, la réponse y est souvent déjà.
+            </p>
+        </header>
+
+        <%
+            // Toutes les navigations de cette page sont de simples liens : les
+            // filtres vivent dans l'URL, restent partageables (un support colle
+            // le lien dans un ticket) et fonctionnent sans JavaScript.
+            function buildUrl(overrides) {
+                const params = new URLSearchParams();
+                const merged = Object.assign({ categorie: categorySlug, q: search }, overrides);
+                Object.keys(merged).forEach(key => {
+                    if (merged[key]) params.set(key, merged[key]);
+                });
+                const qs = params.toString();
+                return qs ? `/docs?${qs}` : '/docs';
+            }
+        %>
+
+        <div class="mb-gutter">
+            <form action="/docs" method="GET" class="flex flex-wrap items-end gap-3">
+                <% if (categorySlug) { %><input type="hidden" name="categorie" value="<%= categorySlug %>"><% } %>
+                <div class="grow min-w-[220px] max-w-2xl">
+                    <label for="q" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Rechercher dans la documentation</label>
+                    <input type="search" id="q" name="q" value="<%= search %>" maxlength="100" placeholder="ex: adresse ip, plugin, sauvegarde, facture"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
+                </div>
+                <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-5 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">Chercher</button>
+                <% if (search) { %>
+                    <a href="<%= buildUrl({ q: '' }) %>" class="font-label-sm text-label-sm uppercase px-5 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">Effacer</a>
+                <% } %>
+            </form>
+        </div>
+
+        <nav aria-label="Filtres par catégorie" class="flex flex-wrap gap-2 mb-gutter">
+            <a href="<%= buildUrl({ categorie: '' }) %>"
+               <%- categorySlug === '' ? 'aria-current="page"' : '' %>
+               class="inline-flex items-center gap-2 px-4 py-2 font-label-sm text-label-sm uppercase border-border-width-thick border-on-surface transition-all <%= categorySlug === '' ? 'bg-on-surface text-surface neo-shadow' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
+                Tout
+                <span class="px-1.5 py-0.5 text-[11px] leading-none <%= categorySlug === '' ? 'bg-surface text-on-surface' : 'bg-surface-variant text-on-surface' %>"><%= totalCount %></span>
+            </a>
+            <% categories.forEach(categorie => { %>
+                <a href="<%= buildUrl({ categorie: categorie.slug }) %>"
+                   <%- categorySlug === categorie.slug ? 'aria-current="page"' : '' %>
+                   class="inline-flex items-center gap-2 px-4 py-2 font-label-sm text-label-sm uppercase border-border-width-thick border-on-surface transition-all <%= categorySlug === categorie.slug ? 'bg-on-surface text-surface neo-shadow' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true"><%= categorie.icon %></span>
+                    <%= categorie.label %>
+                    <span class="px-1.5 py-0.5 text-[11px] leading-none <%= categorySlug === categorie.slug ? 'bg-surface text-on-surface' : 'bg-surface-variant text-on-surface' %>"><%= counts[categorie.slug] %></span>
+                </a>
+            <% }) %>
+        </nav>
+
+        <% if (groups.length === 0) { %>
+            <div class="bg-surface-container-lowest border-border-width-thick border-on-surface neo-shadow p-8 text-center">
+                <h2 class="font-headline-md text-headline-md uppercase mb-4">Aucun article</h2>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                    <% if (search) { %>
+                        Rien ne correspond à « <%= search %> »<% if (categorySlug) { %> dans cette catégorie<% } %>.
+                        Essaie un mot plus court, ou <a href="/docs" class="text-primary font-bold hover:underline">reviens à toute la documentation</a>.
+                    <% } else { %>
+                        Cette catégorie ne contient encore aucun article.
+                    <% } %>
+                </p>
+                <a href="/support/new" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">
+                    Ouvrir un ticket
+                </a>
+            </div>
+        <% } else { %>
+            <div class="flex flex-col gap-10 md:gap-12">
+                <% groups.forEach(groupe => { %>
+                    <section>
+                        <h2 class="font-headline-md text-headline-md uppercase mb-2 flex items-center gap-2 border-l-border-width-thick border-primary pl-4">
+                            <span class="material-symbols-outlined text-[22px]" aria-hidden="true"><%= groupe.category.icon %></span>
+                            <%= groupe.category.label %>
+                        </h2>
+                        <p class="font-body-md text-body-md text-on-surface-variant mb-4 pl-4"><%= groupe.category.description %></p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-gutter">
+                            <% groupe.articles.forEach(article => { %>
+                                <a href="/docs/<%= article.slug %>"
+                                   class="group flex flex-col bg-surface brutal-border brutal-shadow brutal-button-hover transition-all p-5 md:p-6">
+                                    <h3 class="font-headline-sm text-headline-sm uppercase mb-2 group-hover:text-primary transition-colors"><%= article.title %></h3>
+                                    <p class="font-body-md text-body-md text-on-surface-variant grow"><%= article.summary %></p>
+                                    <span class="mt-4 inline-flex items-center gap-2 font-label-sm text-label-sm uppercase text-primary">
+                                        Lire l'article
+                                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform" aria-hidden="true">arrow_forward</span>
+                                    </span>
+                                </a>
+                            <% }) %>
+                        </div>
+                    </section>
+                <% }) %>
+            </div>
+        <% } %>
+
+        <section class="mt-10 md:mt-12 bg-secondary-container text-on-secondary-container brutal-border-thick brutal-shadow p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div>
+                <h2 class="font-headline-md text-headline-md uppercase mb-2">Tu n'as pas trouvé ?</h2>
+                <p class="font-body-md text-body-md">
+                    Ouvre un ticket : l'équipe répond en français, depuis Sierre.
+                    Indique le nom de ton serveur et le message d'erreur exact, tu gagneras un aller-retour.
+                </p>
+            </div>
+            <a href="/support/new" class="shrink-0 text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                Ouvrir un ticket
+            </a>
+        </section>
+
+        <p class="mt-8 font-label-sm text-label-sm uppercase text-on-surface-variant">Dernière mise à jour : <%= updatedAt %></p>
+    </main>
+
+    <%- include('../partials/footer', { content: {} }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

@@ -16,6 +16,30 @@
             <a href="/support" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au support</a>
         </header>
 
+        <%#
+            Détournement de ticket. C'est l'endroit le plus utile pour le faire :
+            le client a déjà son problème en tête mais n'a encore rien écrit.
+            Les quatre liens sont les motifs de ticket les plus fréquents.
+        %>
+        <div class="max-w-3xl mb-gutter p-5 md:p-6 bg-secondary-container text-on-secondary-container brutal-border brutal-shadow">
+            <div class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">menu_book</span>
+                <div>
+                    <h2 class="font-label-sm text-label-sm uppercase font-bold mb-2">Avant d'écrire : la réponse est peut-être déjà écrite</h2>
+                    <p class="font-body-md text-body-md mb-3">
+                        La <a href="/docs" class="font-bold underline hover:text-primary transition-colors">documentation</a>
+                        couvre la console, les fichiers, les sauvegardes et la facturation. Les questions les plus fréquentes :
+                    </p>
+                    <ul class="flex flex-wrap gap-2 font-label-sm text-label-sm uppercase">
+                        <li><a href="/docs/serveur-ne-demarre-pas" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors">Mon serveur ne démarre pas</a></li>
+                        <li><a href="/docs/trouver-adresse-de-connexion" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors">Trouver mon adresse IP</a></li>
+                        <li><a href="/docs/installer-un-plugin-ou-un-mod" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors">Installer un plugin</a></li>
+                        <li><a href="/docs/facturation-et-renouvellement" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors">Facturation et renouvellement</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
         <div class="max-w-3xl bg-surface brutal-border-thick brutal-shadow p-6 md:p-8">
             <% if (error) { %>
                 <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-label-sm text-label-sm uppercase">

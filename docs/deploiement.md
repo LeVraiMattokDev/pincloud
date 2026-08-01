@@ -48,6 +48,7 @@ PTERODACTYL_DEFAULT_LOCATION_ID=1
 EXPIRY_SUSPEND_GRACE_DAYS=0
 # Jours après l'échéance avant suppression définitive (0 = jamais)
 EXPIRY_DELETE_AFTER_DAYS=7
+EXPIRY_DELETE_WARN_DAYS=3
 ```
 
 Points importants :

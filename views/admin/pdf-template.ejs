@@ -30,7 +30,7 @@
         <div class="mt-6 border-t-border-width-thin border-on-surface pt-4">
             <h4 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Variables disponibles</h4>
             <div class="flex flex-wrap gap-2 font-mono text-xs">
-                <% ["invoice_number", "client_name", "client_email", "client_address", "items_table", "total_ht", "vat_amount", "total_ttc", "status", "due_date", "created_at", "company_name", "company_address", "company_vat"].forEach(function(v) { %>
+                <% ["invoice_number", "client_name", "client_email", "client_address", "items_table", "totals_table", "vat_notice", "total_ttc", "status", "due_date", "created_at", "company_name", "company_address", "company_vat"].forEach(function(v) { %>
                     <span class="border-border-width-thin border-on-surface bg-surface-container-lowest px-2 py-1">{{<%= v %>}}</span>
                 <% }); %>
             </div>

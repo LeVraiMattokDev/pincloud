@@ -18,6 +18,7 @@ const clientRoutes = require("./routes/client");
 const supportRoutes = require("./routes/support");
 const apiRoutes = require("./routes/api");
 const adminRoutes = require("./routes/admin");
+const docsRoutes = require("./routes/docs");
 const { checkUnpaidInvoices, checkExpiredServers } = require("./lib/maintenance");
 const ptero = require("./lib/pterodactyl");
 const { runAutoBackups } = require("./lib/autobackup");
@@ -224,6 +225,9 @@ app.use(csrfProtection);
 
 // Routes
 app.use("/", publicRoutes);
+// Base de connaissances publique. Monté sous /docs : le routeur définit "/" et
+// "/:slug", il capterait toutes les URL racine s'il était monté à la racine.
+app.use("/docs", docsRoutes);
 app.use("/", authRoutes);
 app.use("/", clientRoutes);
 app.use("/", supportRoutes);

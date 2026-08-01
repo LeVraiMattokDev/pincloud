@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <%- include('../partials/head') %>
+    <meta name="description" content="<%= article.summary %>">
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
+
+    <%- include('../partials/nav', { active: 'docs' }) %>
+
+    <main id="contenu" tabindex="-1" class="max-w-[900px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <nav aria-label="Fil d'Ariane" class="mb-4 flex flex-wrap items-center gap-2 font-label-sm text-label-sm uppercase text-on-surface-variant">
+            <a href="/docs" class="hover:text-primary transition-colors">Documentation</a>
+            <% if (category) { %>
+                <span aria-hidden="true">/</span>
+                <a href="/docs?categorie=<%= category.slug %>" class="hover:text-primary transition-colors"><%= category.label %></a>
+            <% } %>
+        </nav>
+
+        <header class="mb-8 border-b-border-width-thick border-on-surface pb-6">
+            <% if (category) { %>
+                <span class="inline-flex items-center gap-2 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container px-3 py-1 font-label-sm text-label-sm uppercase mb-3">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true"><%= category.icon %></span>
+                    <%= category.label %>
+                </span>
+            <% } %>
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase tracking-tight"><%= article.title %></h1>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-3"><%= article.summary %></p>
+            <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-3">Dernière mise à jour : <%= updatedAt %></p>
+        </header>
+
+        <article class="bg-surface brutal-border brutal-shadow p-6 md:p-8 space-y-8 font-body-md text-body-md leading-relaxed">
+            <%- article.body %>
+        </article>
+
+        <% if (related.length > 0) { %>
+            <section class="mt-10">
+                <h2 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4">À lire aussi</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <% related.forEach(autre => { %>
+                        <a href="/docs/<%= autre.slug %>"
+                           class="group flex flex-col bg-surface-container-lowest border-border-width-thin border-on-surface neo-shadow-sm neo-hover transition-all p-4">
+                            <span class="font-body-lg text-body-lg font-bold group-hover:text-primary transition-colors"><%= autre.title %></span>
+                            <span class="font-body-md text-body-md text-on-surface-variant mt-1"><%= autre.summary %></span>
+                        </a>
+                    <% }) %>
+                </div>
+            </section>
+        <% } %>
+
+        <section class="mt-10 bg-secondary-container text-on-secondary-container brutal-border-thick brutal-shadow p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div>
+                <h2 class="font-headline-md text-headline-md uppercase mb-2">Ça ne résout pas ton problème ?</h2>
+                <p class="font-body-md text-body-md">
+                    Ouvre un ticket en précisant le nom de ton serveur, le message d'erreur exact
+                    et ce que tu as déjà essayé.
+                </p>
+            </div>
+            <a href="/support/new" class="shrink-0 text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                Ouvrir un ticket
+            </a>
+        </section>
+
+        <div class="mt-8">
+            <a href="/docs" class="inline-block bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">
+                ← Toute la documentation
+            </a>
+        </div>
+    </main>
+
+    <%- include('../partials/footer', { content: {} }) %>
+
+    <script src="/js/scripts.js"></script>
+</body>
+</html>

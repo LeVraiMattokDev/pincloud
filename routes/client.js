@@ -23,6 +23,14 @@ const { savePaymentMethod, removePaymentMethod, getPaymentMethodOf } = require("
 const twofactor = require("../lib/twofactor");
 const ticketsLib = require("../lib/tickets");
 const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
+const {
+    listChangeableOffers,
+    quoteOfferChange,
+    requestOfferChange,
+    applyPaidOfferChange,
+    cancelPendingChange,
+    getPendingChange,
+} = require("../lib/offerchange");
 const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
 const {
@@ -1232,6 +1240,7 @@ router.get("/deploy/success", async (req, res, next) => {
                     if (updated) {
                         invoice = updated;
                         await renewServerFromInvoice(updated);
+                        await applyPaidOfferChange(updated);
                     }
                 }
             } catch (e) {
@@ -1485,10 +1494,37 @@ router.get(
                 }
             }
 
+            // ---------------------- CHANGEMENT DE GAMME ----------------------
+            // Réservé au propriétaire : l'opération engage le prix du contrat.
+            // Chaque offre proposée est chiffrée par la MÊME fonction que celle
+            // qui facturera : le montant affiché ne peut pas différer du montant
+            // prélevé.
+            let offerChoices = [];
+            let currentOffer = null;
+            let pendingOfferChange = null;
+            if (isOwner) {
+                try {
+                    const changeable = await listChangeableOffers(server);
+                    currentOffer = changeable.current;
+                    pendingOfferChange = await getPendingChange(server.id);
+                    offerChoices = await Promise.all(
+                        changeable.offers.map(async (offer) => ({
+                            offer,
+                            quote: await quoteOfferChange({ server, targetSlug: offer.slug }),
+                        }))
+                    );
+                } catch (e) {
+                    console.error("Offer change list error", e);
+                }
+            }
+
             res.render("server", {
                 title: `PinCloud - ${server.name}`,
                 server,
                 invoice,
+                currentOffer,
+                offerChoices,
+                pendingOfferChange,
                 pteroStatus,
                 pteroError,
                 eggs,
@@ -1645,6 +1681,115 @@ router.post(
             console.error("Renew error", err);
             req.session.flash = { type: "error", message: err.message || "Erreur lors du renouvellement." };
             return res.redirect(`/servers/${req.params.id}`);
+        }
+    }
+);
+
+// POST /servers/:id/change-offer : montée ou descente en gamme.
+//
+// Propriétaire seul, comme le renouvellement : l'opération change le prix
+// récurrent de l'abonnement. Un collaborateur gère le serveur, pas le contrat.
+router.post(
+    "/servers/:id/change-offer",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("offer_slug").trim().notEmpty().withMessage("Offre invalide.").isLength({ max: 255 }),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/servers/${req.params.id}`);
+        }
+
+        try {
+            const context = await loadServerContext(req, res, { ownerOnly: true, requireUuid: false });
+            if (!context) return;
+            const server = context.server;
+
+            const result = await requestOfferChange({
+                server,
+                targetSlug: req.body.offer_slug,
+                userId: req.session.userId,
+            });
+
+            if (!result.ok) {
+                req.session.flash = { type: "error", message: result.error };
+                return res.redirect(`/servers/${server.id}#offre`);
+            }
+
+            // Descente en gamme : appliquée sur-le-champ, rien à encaisser.
+            if (result.kind === "downgrade") {
+                req.session.flash = {
+                    type: "success",
+                    message:
+                        `Ton serveur passe à « ${result.quote.target.name} ». ` +
+                        `Ton prochain renouvellement sera facturé ${formatPrice(result.quote.monthlyAfter, result.quote.currency)} par mois.` +
+                        (result.applied && !result.applied.panelUpdated && server.pterodactyl_server_id
+                            ? " Les nouvelles limites seront appliquées au panel sous peu."
+                            : ""),
+                };
+                return res.redirect(`/servers/${server.id}#offre`);
+            }
+
+            // Montée en gamme : à payer avant application.
+            const invoice = result.invoice;
+            await stripeLib.ensureConfig();
+            if (!stripeLib.isConfigured()) {
+                req.session.flash = {
+                    type: "error",
+                    message: `Le paiement en ligne n'est pas configuré. Facture ${invoice.invoice_number} créée, contacte le support pour la régler.`,
+                };
+                return res.redirect(`/invoices/${invoice.id}`);
+            }
+
+            const baseUrl = `${req.protocol}://${req.get("host")}`;
+            const session = await stripeLib.createCheckoutSession({
+                invoice,
+                user: { email: req.session.userEmail, name: req.session.userName },
+                successUrl: `${baseUrl}/invoices/${invoice.id}/success?session_id={CHECKOUT_SESSION_ID}`,
+                cancelUrl: `${baseUrl}/invoices/${invoice.id}/cancel`,
+            });
+            return res.redirect(303, session.url);
+        } catch (err) {
+            console.error("Change offer error", err);
+            req.session.flash = { type: "error", message: err.message || "Erreur lors du changement d'offre." };
+            return res.redirect(`/servers/${req.params.id}#offre`);
+        }
+    }
+);
+
+// POST /servers/:id/change-offer/cancel : abandonne une montée en gamme non
+// payée. Libère l'emplacement unique pour en demander une autre.
+router.post(
+    "/servers/:id/change-offer/cancel",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/servers/${req.params.id}`);
+        }
+
+        try {
+            const context = await loadServerContext(req, res, { ownerOnly: true, requireUuid: false });
+            if (!context) return;
+
+            const cancelled = await cancelPendingChange(context.server.id);
+            // La facture correspondante est annulée elle aussi : la laisser
+            // impayée ferait relancer le client pour un changement abandonné.
+            if (cancelled && cancelled.invoice_id) {
+                await cancelInvoice(cancelled.invoice_id);
+            }
+            req.session.flash = {
+                type: cancelled ? "success" : "error",
+                message: cancelled
+                    ? "Demande de changement d'offre annulée."
+                    : "Aucune demande de changement d'offre en attente.",
+            };
+            return res.redirect(`/servers/${context.server.id}#offre`);
+        } catch (err) {
+            next(err);
         }
     }
 );
@@ -2777,6 +2922,7 @@ router.post(
                 const paid = await markInvoicePaid(invoice.id);
                 if (paid) {
                     await renewServerFromInvoice(paid);
+                    await applyPaidOfferChange(paid);
                     if (!paid.server_id && paid.pending_deployment) {
                         try {
                             await fulfillPendingDeployment(paid);
@@ -2847,6 +2993,8 @@ router.get(
                             invoice = updated;
                             // Renouvellement : prolonge l'échéance du serveur facturé.
                             await renewServerFromInvoice(updated);
+                            // Changement de gamme : applique la nouvelle offre.
+                            await applyPaidOfferChange(updated);
                         }
                     }
                 } catch (e) {

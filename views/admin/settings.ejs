@@ -82,7 +82,14 @@
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">0 = jamais de suppression automatique. Défaut : 7 jours.</p>
             </div>
+            <div>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Avertir avant suppression (jours)</label>
+                <input type="number" name="EXPIRY_DELETE_WARN_DAYS" value="<%= values.EXPIRY_DELETE_WARN_DAYS %>" min="0" placeholder="3"
+                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Un e-mail part ce nombre de jours avant la destruction. 0 = aucun avertissement. Défaut : 3 jours.</p>
+            </div>
         </div>
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">La suppression est définitive : le serveur, ses fichiers et ses sauvegardes sont détruits. L'article 3 bis des CGV annonce 7 jours et un avertissement à 3 jours — si tu changes ces valeurs, mets les CGV à jour.</p>
         <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Vérification toutes les 6 heures. Un serveur sans échéance n'est jamais suspendu ni supprimé automatiquement.</p>
 
         <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Sauvegardes automatiques</h3>
