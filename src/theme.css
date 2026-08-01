@@ -1,0 +1,188 @@
+/* Palette PinCloud — prototype de mode sombre.
+ *
+ * Les couleurs étaient des valeurs fixes dans tailwind.config.js : « bg-surface »
+ * compilait vers « background-color: #f9f9f9 », impossible à thématiser. Elles
+ * deviennent des variables CSS, et .dark les remplace.
+ *
+ * Les valeurs sont des TRIPLETS RGB sans fonction, pas des #hex : la config
+ * Tailwind les enveloppe dans « rgb(var(--x) / <alpha-value>) », ce qui préserve
+ * les modificateurs d'opacité. Sans ça, le « bg-on-surface/50 » du tableau de
+ * bord cesserait de fonctionner.
+ *
+ * Le vrai enjeu du mode sombre néobrutaliste n'est pas la couleur de fond,
+ * c'est le sort des ombres portées : le décalage dur EST le style. Deux
+ * réponses possibles, une seule tient.
+ *
+ *   Ombre claire sur fond très sombre — écartée. Chaque élément se retrouve
+ *   cerné d'un liseré éblouissant, effet autocollant, insoutenable à l'usage.
+ *
+ *   Fonds remontés au-dessus du noir pur, ombre laissée NOIRE — retenue. Elle
+ *   est plus sombre que le fond, donc parfaitement lisible, et elle creuse.
+ *
+ * Les surfaces sont des gris NEUTRES : une variante teintée d'ardoise donnait
+ * un rendu « spatial » étranger à la marque. La couleur vient des accents.
+ *
+ * Second levier : --border-strong découple la couleur des contours de celle du
+ * texte. Sans lui, « border-on-surface » (présent sur presque chaque élément)
+ * peindrait tous les traits en blanc et ramènerait le tapage par la fenêtre.
+ */
+
+:root {
+    --background: 249 249 249;
+    --surface: 249 249 249;
+    --surface-bright: 249 249 249;
+    --surface-dim: 218 218 218;
+    --surface-container-lowest: 255 255 255;
+    --surface-container-low: 243 243 243;
+    --surface-container: 238 238 238;
+    --surface-container-high: 232 232 232;
+    --surface-container-highest: 226 226 226;
+    --surface-variant: 226 226 226;
+    --surface-tint: 18 74 240;
+
+    --on-surface: 27 27 27;
+    --on-surface-variant: 67 70 86;
+    --on-background: 27 27 27;
+
+    --outline: 116 118 136;
+    --outline-variant: 196 197 217;
+
+    --primary: 0 64 224;
+    --on-primary: 255 255 255;
+    --primary-container: 46 91 255;
+    --on-primary-container: 239 239 255;
+    --primary-fixed: 221 225 255;
+    --primary-fixed-dim: 184 195 255;
+    --on-primary-fixed: 0 19 86;
+    --on-primary-fixed-variant: 0 53 190;
+    --inverse-primary: 184 195 255;
+
+    --secondary: 112 93 0;
+    --on-secondary: 255 255 255;
+    --secondary-container: 253 212 0;
+    --on-secondary-container: 111 92 0;
+    --secondary-fixed: 255 225 112;
+    --secondary-fixed-dim: 233 196 0;
+    --on-secondary-fixed: 34 27 0;
+    --on-secondary-fixed-variant: 84 70 0;
+
+    --tertiary: 153 49 0;
+    --on-tertiary: 255 255 255;
+    --tertiary-container: 194 65 0;
+    --on-tertiary-container: 255 236 230;
+    --tertiary-fixed: 255 219 207;
+    --tertiary-fixed-dim: 255 181 155;
+    --on-tertiary-fixed: 56 13 0;
+    --on-tertiary-fixed-variant: 129 40 0;
+
+    --error: 186 26 26;
+    --on-error: 255 255 255;
+    --error-container: 255 218 214;
+    --on-error-container: 147 0 10;
+
+    --inverse-surface: 48 48 48;
+    --inverse-on-surface: 241 241 241;
+
+    /* Bordures et ombres néobrutalistes. En clair, les deux sont le même noir
+     * d'encre historique : rien ne change. */
+    --shadow: 27 27 27;
+    --border-strong: 27 27 27;
+}
+
+/* ---------------------------------------------------------------------------
+ * Thème sombre
+ *
+ * Première tentative écartée : fonds quasi noirs + ombres quasi blanches. Le
+ * décalage dur devenait un liseré éblouissant autour de CHAQUE élément, effet
+ * autocollant, illisible sur la durée.
+ *
+ * Principe retenu : on remonte les fonds nettement au-dessus du noir pur, ce
+ * qui rend de nouveau lisibles des ombres NOIRES. Le décalage dur — la
+ * signature du style — est conservé, mais il creuse au lieu d'éblouir.
+ *
+ * Les surfaces sont des gris neutres. Une variante teintée d'ardoise avait été
+ * essayée puis abandonnée : elle donnait un rendu « spatial » qui n'a rien à
+ * voir avec la marque.
+ *
+ * Le blanc est réservé au texte. Les contours passent par --border-strong,
+ * volontairement plus sourd, sinon les bordures de 2 à 4 px présentes partout
+ * ramènent exactement le tapage qu'on veut éviter.
+ * ------------------------------------------------------------------------ */
+.dark {
+    /* Gris NEUTRES. Une version précédente teintait les fonds en ardoise
+     * bleutée : l'ensemble prenait un air de vaisseau spatial au lieu de
+     * ressembler à PinCloud. La couleur doit venir des accents de marque — le
+     * jaune, le bleu — pas des surfaces, qui restent des gris purs et étagés.
+     * L'écart entre --background et --surface est ce qui détache les cartes. */
+    --background: 24 24 24;
+    --surface: 35 35 35;
+    --surface-bright: 48 48 48;
+    --surface-dim: 18 18 18;
+    --surface-container-lowest: 29 29 29;
+    --surface-container-low: 32 32 32;
+    --surface-container: 40 40 40;
+    --surface-container-high: 48 48 48;
+    --surface-container-highest: 58 58 58;
+    --surface-variant: 48 48 48;
+    --surface-tint: 122 154 245;
+
+    /* Texte : blanc cassé neutre, jamais 255. Le blanc pur sur fond sombre
+     * bave et fatigue à la lecture. Aucune dominante colorée ici non plus. */
+    --on-surface: 235 235 235;
+    --on-surface-variant: 168 168 168;
+    --on-background: 235 235 235;
+
+    --outline: 128 128 128;
+    --outline-variant: 66 66 66;
+
+    /* Le bleu de marque est illisible sur fond sombre : éclairci pour rester
+     * lisible, mais sans virer au néon — c'est un bleu, pas une enseigne. */
+    --primary: 122 154 245;
+    --on-primary: 8 20 62;
+    --primary-container: 52 92 230;
+    --on-primary-container: 232 238 255;
+    --primary-fixed: 38 45 68;
+    --primary-fixed-dim: 54 64 96;
+    --on-primary-fixed: 210 220 255;
+    --on-primary-fixed-variant: 164 184 255;
+    --inverse-primary: 0 64 224;
+
+    /* Le jaune est la signature de PinCloud. Il tient tel quel sur fond sombre
+     * et c'est le seul aplat auquel on ne touche pas. */
+    --secondary: 233 196 0;
+    --on-secondary: 34 27 0;
+    --secondary-container: 253 212 0;
+    --on-secondary-container: 40 32 0;
+    --secondary-fixed: 255 225 112;
+    --secondary-fixed-dim: 233 196 0;
+    --on-secondary-fixed: 34 27 0;
+    --on-secondary-fixed-variant: 84 70 0;
+
+    --tertiary: 255 176 148;
+    --on-tertiary: 56 13 0;
+    --tertiary-container: 156 52 0;
+    --on-tertiary-container: 255 232 224;
+    --tertiary-fixed: 106 33 0;
+    --tertiary-fixed-dim: 138 44 0;
+    --on-tertiary-fixed: 255 219 207;
+    --on-tertiary-fixed-variant: 255 181 155;
+
+    /* Les conteneurs d'erreur s'inversent : le rose pâle d'origine ferait une
+     * tache aveuglante. Fond rouge sourd, texte clair. */
+    --error: 255 141 130;
+    --on-error: 74 0 2;
+    --error-container: 72 28 26;
+    --on-error-container: 255 209 204;
+
+    --inverse-surface: 235 235 235;
+    --inverse-on-surface: 24 24 24;
+
+    /* L'ombre reste NOIRE : plus sombre que le fond, donc parfaitement
+     * lisible, et elle creuse. Une ombre claire cernait chaque élément d'un
+     * liseré éblouissant. Noir neutre, sans dominante bleue. */
+    --shadow: 8 8 8;
+
+    /* Contours nettement plus sourds que le texte : assez présents pour que le
+     * style reste anguleux, assez discrets pour ne pas saturer l'écran. */
+    --border-strong: 102 102 102;
+}

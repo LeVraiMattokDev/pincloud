@@ -1,6 +1,11 @@
 /* Source du CSS compilé. Ne pas éditer public/css/tailwind.css : il est
    régénéré par `npm run build:css`. Les styles néobrutalistes maison restent
    dans public/css/styles.css, chargé séparément. */
+
+/* Les variables de palette d'abord : les utilitaires générés plus bas les
+   référencent, et .dark les remplace. */
+@import "./theme.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

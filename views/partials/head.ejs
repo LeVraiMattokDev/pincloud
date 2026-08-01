@@ -8,6 +8,24 @@
     s'affiche, et un éclair de contenu non stylé le temps du calcul.
     La configuration du thème vit désormais dans tailwind.config.js.
 %>
+<%#
+    Choix du thème AVANT le premier rendu. Si on attendait scripts.js, la page
+    s'afficherait en clair une fraction de seconde avant de basculer — l'éclair
+    blanc est exactement ce qu'un utilisateur en mode sombre ne veut pas voir.
+    Ordre : choix explicite mémorisé, sinon préférence du système.
+%>
+<script>
+    (function () {
+        try {
+            var choix = localStorage.getItem("pincloud-theme");
+            var sombre = choix === "dark" ||
+                (!choix && window.matchMedia("(prefers-color-scheme: dark)").matches);
+            if (sombre) document.documentElement.classList.add("dark");
+        } catch (e) {
+            // localStorage inaccessible (navigation privée stricte) : thème clair.
+        }
+    })();
+</script>
 <link rel="stylesheet" href="/css/tailwind.css"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet"/>

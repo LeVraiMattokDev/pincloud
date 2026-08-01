@@ -597,3 +597,71 @@
     }, true);
 
 })();
+
+// ---------------------------------------------------------------------------
+// Bascule de thème clair / sombre
+// ---------------------------------------------------------------------------
+//
+// L'application du thème se fait dans partials/head.ejs, avant le premier
+// rendu, pour éviter l'éclair clair. Ce bloc ne gère que la bascule manuelle
+// et la mise à jour des boutons.
+(function () {
+    "use strict";
+
+    const STORAGE_KEY = "pincloud-theme";
+    const root = document.documentElement;
+
+    function estSombre() {
+        return root.classList.contains("dark");
+    }
+
+    // Reflète l'état sur tous les boutons : il y en a un en bureau et un en
+    // mobile, ils doivent rester d'accord.
+    function rafraichirBoutons() {
+        const sombre = estSombre();
+        document.querySelectorAll("[data-theme-toggle]").forEach(function (bouton) {
+            bouton.setAttribute("aria-pressed", sombre ? "true" : "false");
+            const icone = bouton.querySelector("[data-theme-icon]");
+            if (icone) icone.textContent = sombre ? "light_mode" : "dark_mode";
+            const libelle = bouton.querySelector("[data-theme-label]");
+            if (libelle) libelle.textContent = sombre ? "Thème clair" : "Thème sombre";
+        });
+    }
+
+    function basculer() {
+        const sombre = !estSombre();
+        root.classList.toggle("dark", sombre);
+        try {
+            // Le choix explicite prime ensuite sur la préférence système.
+            localStorage.setItem(STORAGE_KEY, sombre ? "dark" : "light");
+        } catch (e) {
+            // Stockage indisponible : la bascule vaut pour la page en cours.
+        }
+        rafraichirBoutons();
+    }
+
+    // Délégué : les boutons existent dès le rendu, mais la délégation évite
+    // d'avoir à ré-attacher si un fragment est réinjecté.
+    document.addEventListener("click", function (e) {
+        const bouton = e.target.closest("[data-theme-toggle]");
+        if (!bouton) return;
+        e.preventDefault();
+        basculer();
+    });
+
+    // Suit la préférence système tant que l'utilisateur n'a rien choisi.
+    try {
+        const media = window.matchMedia("(prefers-color-scheme: dark)");
+        const onChange = function (event) {
+            if (localStorage.getItem(STORAGE_KEY)) return;
+            root.classList.toggle("dark", event.matches);
+            rafraichirBoutons();
+        };
+        if (media.addEventListener) media.addEventListener("change", onChange);
+        else if (media.addListener) media.addListener(onChange);
+    } catch (e) {
+        // matchMedia absent : rien à suivre.
+    }
+
+    rafraichirBoutons();
+})();

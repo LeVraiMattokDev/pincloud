@@ -6,23 +6,23 @@ html {
 }
 
 body {
-    background-color: #f9f9f9;
-    color: #1b1b1b;
+    background-color: rgb(var(--background));
+    color: rgb(var(--on-surface));
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
 
 /* Neo-Brutalist Shadows */
 .neo-shadow {
-    box-shadow: 4px 4px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 4px 4px 0px 0px rgb(var(--shadow));
 }
 
 .neo-shadow-sm {
-    box-shadow: 2px 2px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 2px 2px 0px 0px rgb(var(--shadow));
 }
 
 .neo-shadow-lg {
-    box-shadow: 8px 8px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 8px 8px 0px 0px rgb(var(--shadow));
 }
 
 .neo-hover {
@@ -31,7 +31,7 @@ body {
 
 .neo-hover:hover {
     transform: translate(2px, 2px);
-    box-shadow: 2px 2px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 2px 2px 0px 0px rgb(var(--shadow));
 }
 
 .neo-hover-lg {
@@ -40,12 +40,12 @@ body {
 
 .neo-hover-lg:hover {
     transform: translate(4px, 4px);
-    box-shadow: 4px 4px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 4px 4px 0px 0px rgb(var(--shadow));
 }
 
 .neo-active:active {
     transform: translate(4px, 4px);
-    box-shadow: 0px 0px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 0px 0px 0px 0px rgb(var(--shadow));
 }
 
 /* Alias historiques `brutal-*`, utilisés dans tout l'espace client et le layout
@@ -55,25 +55,25 @@ body {
    bordure ni ombre, c'est-à-dire sans le style néobrutaliste du reste du site.
    Mêmes valeurs que les classes neo-* correspondantes. */
 .brutal-border {
-    border: 2px solid rgba(27, 27, 27, 1);
+    border: 2px solid rgb(var(--shadow));
 }
 
 .brutal-border-thick {
-    border: 4px solid rgba(27, 27, 27, 1);
+    border: 4px solid rgb(var(--shadow));
 }
 
 /* Bord droit seul : utilisé pour le remplissage des barres de ressources, qui
    doit se terminer par une arête franche plutôt qu'en dégradé. */
 .brutal-border-r {
-    border-right: 2px solid rgba(27, 27, 27, 1);
+    border-right: 2px solid rgb(var(--shadow));
 }
 
 .brutal-shadow {
-    box-shadow: 4px 4px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 4px 4px 0px 0px rgb(var(--shadow));
 }
 
 .brutal-shadow-sm {
-    box-shadow: 2px 2px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 2px 2px 0px 0px rgb(var(--shadow));
 }
 
 .brutal-button-hover {
@@ -82,12 +82,12 @@ body {
 
 .brutal-button-hover:hover {
     transform: translate(2px, 2px);
-    box-shadow: 2px 2px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 2px 2px 0px 0px rgb(var(--shadow));
 }
 
 .brutal-button-hover:active {
     transform: translate(4px, 4px);
-    box-shadow: 0px 0px 0px 0px rgba(27, 27, 27, 1);
+    box-shadow: 0px 0px 0px 0px rgb(var(--shadow));
 }
 
 /* Material Symbols alignment helpers */
@@ -97,8 +97,8 @@ body {
 
 /* Selection */
 ::selection {
-    background-color: #fdd400;
-    color: #1b1b1b;
+    background-color: rgb(var(--secondary-container));
+    color: rgb(var(--on-secondary-container));
 }
 
 /* Focus visible */
@@ -127,11 +127,11 @@ input[type="radio"] {
 /* Header polish */
 nav {
     backdrop-filter: blur(8px);
-    background-color: rgba(255, 255, 255, 0.95) !important;
+    background-color: rgb(var(--surface-container-lowest) / 0.95) !important;
 }
 
 nav a.group img {
-    filter: drop-shadow(2px 2px 0px rgba(27, 27, 27, 1));
+    filter: drop-shadow(2px 2px 0px rgb(var(--shadow)));
 }
 
 #mobile-menu.open-menu {
@@ -149,4 +149,42 @@ nav a.group img {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+
+/* --- Mode sombre : rattrapages ------------------------------------------
+ *
+ * Trois ombres sont écrites en dur dans les vues, en valeur arbitraire
+ * Tailwind : shadow-[4px_4px_0px_0px_rgba(27,27,27,1)] et sa variante 2px.
+ * Elles pointent vers le noir d'encre du thème clair, qui n'est pas celui du
+ * thème sombre : on les réaligne sur --shadow. Le sélecteur par sous-chaîne
+ * évite d'avoir à échapper les crochets et les virgules.
+ *
+ * C'est un rattrapage de prototype : la bonne correction est de remplacer ces
+ * valeurs arbitraires par une classe nommée (.neo-shadow existe déjà).
+ */
+.dark [class*="shadow-[4px_4px_0px_0px_rgba"] {
+    box-shadow: 4px 4px 0px 0px rgb(var(--shadow)) !important;
+}
+.dark [class*="shadow-[2px_2px_0px_0px_rgba"] {
+    box-shadow: 2px 2px 0px 0px rgb(var(--shadow)) !important;
+}
+
+/* Le focus jaune (#e9c400) reste lisible sur les deux thèmes, on n'y touche pas. */
+
+/* La bordure des champs de formulaire vient du plugin forms, qui pose une
+ * couleur fixe : on la réaligne sur le thème. */
+.dark input:not([type="checkbox"]):not([type="radio"]),
+.dark select,
+.dark textarea {
+    border-color: rgb(var(--on-surface));
+    color-scheme: dark;
+}
+
+/* Le QR code de double authentification est un PNG noir sur blanc : sur fond
+ * sombre il faut lui garder son fond clair, sinon il devient illisible par les
+ * lecteurs de code. */
+.dark img[alt*="QR"] {
+    background: #ffffff;
+    padding: 8px;
 }

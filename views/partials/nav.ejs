@@ -32,6 +32,16 @@
         </div>
 
         <div class="hidden md:flex items-center gap-4">
+            <%#
+                Bascule de thème. Pas de gestionnaire inline (scriptSrcAttr est
+                à 'none') : scripts.js branche l'écouteur sur data-theme-toggle.
+                aria-pressed reflète l'état, mis à jour par le script.
+            %>
+            <button type="button" data-theme-toggle aria-pressed="false"
+                    aria-label="Basculer entre thème clair et sombre" title="Thème clair / sombre"
+                    class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest text-on-surface hover:bg-surface-variant transition-colors flex items-center">
+                <span class="material-symbols-outlined text-[20px]" data-theme-icon>dark_mode</span>
+            </button>
             <% if (user) { %>
                 <span class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= user.name %></span>
                 <form action="/logout" method="POST" class="inline">
@@ -70,6 +80,12 @@
             <% } %>
         <% } %>
         <div class="flex flex-col gap-2 mt-2">
+            <%# Même bascule qu'en bureau : sur mobile aussi le thème doit se choisir. %>
+            <button type="button" data-theme-toggle aria-pressed="false"
+                    class="w-full text-center font-label-sm text-label-sm uppercase text-on-surface border-border-width-thin border-on-surface bg-surface py-3 neo-shadow flex items-center justify-center gap-2">
+                <span class="material-symbols-outlined text-[18px]" data-theme-icon>dark_mode</span>
+                <span data-theme-label>Thème sombre</span>
+            </button>
             <% if (user) { %>
                 <form action="/logout" method="POST" class="w-full">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
