@@ -31,7 +31,7 @@
             <nav aria-label="Catégories de tickets" class="flex flex-wrap gap-2 mb-6">
                 <% tabs.forEach(tab => { %>
                     <a href="<%= tab.href %>"
-                       <%= view === tab.key ? 'aria-current="page"' : '' %>
+                       <%- view === tab.key ? 'aria-current="page"' : '' %>
                        class="inline-flex items-center gap-2 px-4 py-2 font-label-sm text-label-sm uppercase brutal-border transition-all <%= view === tab.key ? 'bg-on-surface text-surface brutal-shadow' : 'bg-surface text-on-surface-variant hover:bg-surface-variant' %>">
                         <%= tab.label %>
                         <span class="px-1.5 py-0.5 text-[11px] leading-none <%= view === tab.key ? 'bg-surface text-on-surface' : 'bg-surface-variant text-on-surface' %>"><%= tab.count %></span>

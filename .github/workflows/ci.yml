@@ -75,6 +75,12 @@ jobs:
       - name: Vérifier que le CSS couvre les classes utilisées
         run: node scripts/check-css.js
 
+      # Les attributs `pattern` sont invisibles pour les tests HTTP : fetch
+      # ignore la validation HTML. Un formulaire peut donc être vert côté
+      # serveur et refuser toute saisie dans un navigateur.
+      - name: Vérifier les motifs de validation des formulaires
+        run: node scripts/check-form-patterns.js
+
       - name: Créer le schéma et les données de démonstration
         run: |
           npm run db:init

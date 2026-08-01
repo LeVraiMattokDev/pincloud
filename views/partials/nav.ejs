@@ -43,7 +43,20 @@
                 <span class="material-symbols-outlined text-[20px]" data-theme-icon>dark_mode</span>
             </button>
             <% if (user) { %>
-                <span class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= user.name %></span>
+                <%#
+                    Le nom mène au profil : c'est l'endroit où tout le monde
+                    clique par réflexe, et ce n'était qu'un <span> inerte.
+                    aria-current quand on y est déjà.
+                %>
+                <a href="/profile"
+                   <%- active === 'profile' ? 'aria-current="page"' : '' %>
+                   class="flex items-center gap-2 px-2 py-1 font-label-sm text-label-sm uppercase transition-colors <%= active === 'profile' ? 'text-primary font-black' : 'text-on-surface-variant hover:text-primary' %>">
+                    <span aria-hidden="true"
+                          class="w-7 h-7 shrink-0 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container flex items-center justify-center text-[11px] font-bold">
+                        <%= ticketUi.initials(user.name) %>
+                    </span>
+                    <%= user.name %>
+                </a>
                 <form action="/logout" method="POST" class="inline">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="font-label-sm text-label-sm uppercase text-on-surface hover:text-primary transition-colors px-3 py-2">Déconnexion</button>
@@ -78,6 +91,15 @@
                     <% } %>
                 </a>
             <% } %>
+        <% } %>
+        <% if (user) { %>
+            <%# Accès au profil aussi depuis le menu mobile. %>
+            <a href="/profile" class="<%= active === 'profile' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2 flex items-center gap-2">
+                <span aria-hidden="true" class="w-6 h-6 shrink-0 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container flex items-center justify-center text-[10px] font-bold">
+                    <%= ticketUi.initials(user.name) %>
+                </span>
+                Mon profil
+            </a>
         <% } %>
         <div class="flex flex-col gap-2 mt-2">
             <%# Même bascule qu'en bureau : sur mobile aussi le thème doit se choisir. %>

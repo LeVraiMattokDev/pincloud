@@ -25,7 +25,7 @@
 <nav aria-label="Filtres de statut" class="flex flex-wrap gap-2 mb-4">
     <% Object.keys(views).forEach(key => { %>
         <a href="<%= buildUrl({ vue: key }) %>"
-           <%= viewKey === key ? 'aria-current="page"' : '' %>
+           <%- viewKey === key ? 'aria-current="page"' : '' %>
            class="inline-flex items-center gap-2 px-4 py-2 font-label-sm text-label-sm uppercase border-border-width-thick border-on-surface transition-all <%= viewKey === key ? 'bg-on-surface text-surface neo-shadow' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
             <%= views[key].label %>
             <span class="px-1.5 py-0.5 text-[11px] leading-none <%= viewKey === key ? 'bg-surface text-on-surface' : 'bg-surface-variant text-on-surface' %>"><%= counts[key] %></span>

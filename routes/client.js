@@ -21,6 +21,7 @@ const {
 } = require("../lib/credits");
 const { savePaymentMethod, removePaymentMethod, getPaymentMethodOf } = require("../lib/autorenew");
 const twofactor = require("../lib/twofactor");
+const ticketsLib = require("../lib/tickets");
 const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
@@ -327,9 +328,24 @@ router.get("/profile", async (req, res, next) => {
         delete req.session.profileSuccess;
         delete req.session.recoveryCodes;
 
+        // Récapitulatif de compte : ce que le client veut vérifier d'un coup
+        // d'œil en arrivant. Une seule requête agrégée plutôt qu'un appel par
+        // chiffre.
+        const stats = await query(
+            `SELECT
+                (SELECT COUNT(*)::int FROM servers WHERE user_id = $1)                        AS servers,
+                (SELECT COUNT(*)::int FROM invoices WHERE user_id = $1 AND status = 'unpaid') AS unpaid_invoices,
+                (SELECT COUNT(*)::int FROM tickets  WHERE user_id = $1
+                                                      AND status = ANY($2::text[]))           AS open_tickets`,
+            [req.session.userId, ticketsLib.ACTIVE_STATUSES]
+        );
+
         res.render("profile", {
             title: "PinCloud - Mon profil",
             account,
+            stats: stats.rows[0],
+            creditBalance: await getCreditBalance(req.session.userId),
+            currency: await getCurrency(),
             paymentMethod: getPaymentMethodOf(account),
             // Écran d'activation en cours, et codes de secours fraîchement
             // générés : les deux ne transitent qu'une fois, par la session.

@@ -42,7 +42,7 @@
                     %>
                     <input type="text" id="token" name="token" required autofocus autocomplete="<%= useRecovery ? 'off' : 'one-time-code' %>"
                            inputmode="<%= useRecovery ? 'text' : 'numeric' %>"
-                           <%= useRecovery ? 'maxlength="11"' : 'pattern="[0-9]{6}" maxlength="6"' %>
+                           <%- useRecovery ? 'maxlength="11"' : 'pattern="[0-9]{6}" maxlength="6"' %>
                            placeholder="<%= useRecovery ? 'XXXXX-XXXXX' : '000000' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-4 font-mono text-headline-md tracking-[0.3em] text-center focus:outline-none focus:border-primary neo-shadow-sm uppercase">
                 </div>

@@ -5,29 +5,139 @@
 </head>
 <body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
 
-    <%- include('partials/nav', { active: 'dashboard' }) %>
+    <%- include('partials/nav', { active: 'profile' }) %>
+
+    <%
+        const money = (v) => (parseFloat(v) || 0).toFixed(2) + ' ' + currency;
+        const membreDepuis = account.created_at
+            ? new Date(account.created_at).toLocaleDateString('fr-CH', { month: 'long', year: 'numeric' })
+            : null;
+        const roleLabels = { client: 'Client', staff: 'Équipe support', admin: 'Administrateur' };
+        const estEquipe = account.role === 'admin' || account.role === 'staff';
+
+        // Sommaire : uniquement les sections réellement rendues plus bas, sinon
+        // un lien mènerait à une ancre inexistante.
+        const sections = [
+            { id: 'informations', label: 'Informations', icon: 'badge' },
+            { id: 'securite', label: 'Sécurité', icon: 'shield' },
+            { id: 'paiement', label: 'Paiement', icon: 'credit_card' },
+        ];
+        if (estEquipe) sections.push({ id: 'signature', label: 'Signature support', icon: 'draw' });
+    %>
 
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
-        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6">
+        <header class="mb-8 border-b-border-width-thick border-on-surface pb-6">
             <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Mon profil</h1>
-            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les informations de ton compte.</p>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Tes informations, ta sécurité et ton moyen de paiement.</p>
         </header>
 
         <% if (error) { %>
-            <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
+            <div role="alert" class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
                 <%= error %>
             </div>
         <% } %>
         <% if (success) { %>
-            <div class="mb-6 p-4 border-border-width-thick bg-secondary-container text-on-secondary-container border-on-surface neo-shadow">
+            <div role="status" class="mb-6 p-4 border-border-width-thick bg-secondary-container text-on-secondary-container border-on-surface neo-shadow">
                 <%= success %>
             </div>
         <% } %>
 
+        <%#
+            Récapitulatif de compte. La page enchaînait cinq formulaires sans
+            rien dire de l'état du compte : il fallait ouvrir chaque section
+            pour savoir si la double authentification était active ou s'il
+            restait une facture à payer.
+        %>
+        <section class="mb-gutter bg-surface brutal-border-thick brutal-shadow p-6 md:p-8">
+            <div class="flex flex-col md:flex-row md:items-center gap-5 pb-6 mb-6 border-b-2 border-dashed border-outline-variant">
+                <span aria-hidden="true"
+                      class="w-16 h-16 shrink-0 brutal-border bg-secondary-container text-on-secondary-container flex items-center justify-center font-headline-md text-headline-md">
+                    <%= ticketUi.initials(account.name) %>
+                </span>
+                <div class="min-w-0">
+                    <h2 class="font-headline-md text-headline-md uppercase break-words"><%= account.name %></h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant break-all"><%= account.email %></p>
+                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                        <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase <%= estEquipe ? 'bg-primary text-on-primary' : 'bg-surface-variant text-on-surface-variant' %>">
+                            <%= roleLabels[account.role] || account.role %>
+                        </span>
+                        <% if (membreDepuis) { %>
+                            <span class="font-label-sm text-label-sm text-on-surface-variant">Membre depuis <%= membreDepuis %></span>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+
+            <dl class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                    <dt class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Serveurs</dt>
+                    <dd class="font-headline-md text-headline-md"><%= stats.servers %></dd>
+                </div>
+                <div class="border-2 border-on-surface px-3 py-2 <%= stats.unpaid_invoices > 0 ? 'bg-error-container text-on-error-container' : 'bg-surface-container-lowest' %>">
+                    <dt class="font-label-sm text-label-sm uppercase <%= stats.unpaid_invoices > 0 ? '' : 'text-on-surface-variant' %> mb-1">Factures à payer</dt>
+                    <dd class="font-headline-md text-headline-md">
+                        <% if (stats.unpaid_invoices > 0) { %>
+                            <a href="/invoices" class="underline"><%= stats.unpaid_invoices %></a>
+                        <% } else { %>0<% } %>
+                    </dd>
+                </div>
+                <div class="border-2 border-on-surface px-3 py-2 <%= creditBalance > 0 ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-lowest' %>">
+                    <dt class="font-label-sm text-label-sm uppercase <%= creditBalance > 0 ? '' : 'text-on-surface-variant' %> mb-1">Crédit</dt>
+                    <dd class="font-body-lg text-body-lg font-bold">
+                        <a href="/parrainage" class="<%= creditBalance > 0 ? 'underline' : '' %>"><%= money(creditBalance) %></a>
+                    </dd>
+                </div>
+                <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
+                    <dt class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Tickets ouverts</dt>
+                    <dd class="font-headline-md text-headline-md">
+                        <% if (stats.open_tickets > 0) { %>
+                            <a href="/support" class="underline"><%= stats.open_tickets %></a>
+                        <% } else { %>0<% } %>
+                    </dd>
+                </div>
+            </dl>
+
+            <%#
+                Rappel de sécurité : la double authentification protège l'accès
+                aux fichiers des serveurs et aux identifiants SFTP. Ne l'affiche
+                que si elle est inactive — sinon c'est du bruit.
+            %>
+            <% if (!account.totp_enabled) { %>
+                <p class="mt-4 p-3 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md">
+                    <span class="material-symbols-outlined text-[18px] align-text-bottom" aria-hidden="true">shield</span>
+                    La double authentification n'est pas active.
+                    <a href="#securite" class="text-primary underline">L'activer</a> protège l'accès à tes fichiers et à tes identifiants SFTP.
+                </p>
+            <% } %>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-gutter items-start">
+            <%#
+                Sommaire par ancres plutôt que par onglets : de vrais liens, donc
+                aucune dépendance au JavaScript, et le contenu reste imprimable
+                et cherchable en entier. Collant sur grand écran, bande
+                horizontale sur mobile.
+            %>
+            <nav aria-label="Sections du profil"
+                 class="lg:sticky lg:top-28 flex lg:flex-col gap-2 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0">
+                <% sections.forEach(section => { %>
+                    <a href="#<%= section.id %>"
+                       class="shrink-0 flex items-center gap-2 px-4 py-3 font-label-sm text-label-sm uppercase brutal-border bg-surface text-on-surface hover:bg-surface-variant transition-colors whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true"><%= section.icon %></span>
+                        <%= section.label %>
+                    </a>
+                <% }) %>
+                <a href="/dashboard"
+                   class="shrink-0 flex items-center gap-2 px-4 py-3 font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors whitespace-nowrap">
+                    ← Tableau de bord
+                </a>
+            </nav>
+
+            <div class="flex flex-col gap-gutter min-w-0">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
-            <!-- Profile info -->
-            <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
-                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Informations</h2>
+                <section id="informations" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
+                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Informations</h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Adresse de facturation : elle figure sur tes factures et tes PDF.</p>
                 <form action="/profile" method="POST" class="flex flex-col gap-6">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -85,12 +195,13 @@
                         Mettre à jour le profil
                     </button>
                 </form>
-            </div>
+                </section>
 
-            <!-- Security -->
-            <div class="flex flex-col gap-gutter">
-                <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
-                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Changer l'email</h2>
+                <section id="securite" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
+                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Sécurité</h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Adresse de connexion, mot de passe et double authentification.</p>
+
+                    <h3 class="font-headline-sm text-headline-sm uppercase mb-4">Changer l'email</h3>
                     <form action="/profile/email" method="POST" class="flex flex-col gap-6">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <div>
@@ -110,7 +221,7 @@
                 </div>
 
                 <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
-                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Changer le mot de passe</h2>
+                    <h3 class="font-headline-sm text-headline-sm uppercase mb-4 pt-6 mt-6 border-t-2 border-dashed border-outline-variant">Changer le mot de passe</h3>
                     <form action="/profile/password" method="POST" class="flex flex-col gap-6">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <div>
@@ -132,20 +243,18 @@
                             Mettre à jour le mot de passe
                         </button>
                     </form>
-                </div>
 
-                <%#
-                    Double authentification. Le secret et le QR ne transitent
-                    que par la session, jamais par l'URL : une URL se retrouve
-                    dans l'historique, les journaux du proxy et le Referer.
-                %>
-                <div id="securite" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
-                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">
+                    <%#
+                        Double authentification. Le secret et le QR ne transitent
+                        que par la session, jamais par l'URL : une URL se retrouve
+                        dans l'historique, les journaux du proxy et le Referer.
+                    %>
+                    <h3 class="font-headline-sm text-headline-sm uppercase mb-4 pt-6 mt-6 border-t-2 border-dashed border-outline-variant">
                         Double authentification
                         <span class="ml-2 inline-block border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm <%= account.totp_enabled ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface-variant' %>">
                             <%= account.totp_enabled ? 'Active' : 'Inactive' %>
                         </span>
-                    </h2>
+                    </h3>
 
                     <%# Codes de secours : affichés une seule fois, ils sont hachés en base. %>
                     <% if (recoveryCodes && recoveryCodes.length > 0) { %>
@@ -236,13 +345,15 @@
                     <% } %>
                 </div>
 
+                </section>
+
                 <%#
                     Moyen de paiement enregistré. Aucune donnée de carte ne
                     transite ni n'est stockée ici : Stripe héberge la saisie, on
                     ne conserve qu'un identifiant opaque et de quoi que le
                     client reconnaisse sa carte.
                 %>
-                <div id="paiement" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+                <section id="paiement" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
                     <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Moyen de paiement</h2>
                     <p class="font-body-md text-body-md text-on-surface-variant mb-6">
                         Enregistre une carte pour activer le renouvellement automatique de tes serveurs.
@@ -285,7 +396,7 @@
                             </button>
                         </form>
                     <% } %>
-                </div>
+                </section>
 
                 <%#
                     Signature support : réservée à l'équipe. La route
@@ -293,7 +404,7 @@
                     client, cette condition n'est qu'un filtre d'affichage.
                 %>
                 <% if (account.role === 'admin' || account.role === 'staff') { %>
-                    <div id="signature" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
+                    <section id="signature" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
                         <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Signature support</h2>
                         <p class="font-body-md text-body-md text-on-surface-variant mb-6">
                             Ajoutée sous tes réponses aux tickets, séparée du corps du message. Elle est figée à l'envoi&nbsp;:
@@ -312,7 +423,7 @@
                                 Enregistrer la signature
                             </button>
                         </form>
-                    </div>
+                    </section>
                 <% } %>
             </div>
         </div>
