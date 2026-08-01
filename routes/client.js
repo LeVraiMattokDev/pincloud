@@ -35,11 +35,13 @@ const {
 } = require("../lib/offerchange");
 const stripeLib = require("../lib/stripe");
 const ptero = require("../lib/pterodactyl");
+const accessLib = require("../lib/access");
 const {
     getServerAccess,
     listUserServers,
     listCollaborators,
     addCollaborator,
+    setCollaboratorPermissions,
     removeCollaborator,
 } = require("../lib/access");
 
@@ -1548,6 +1550,11 @@ router.get(
                 autoRenewLeadDays: await getLeadDays(),
                 serverActivity,
                 activityLabel: activity.actionLabel,
+                // Permissions du visiteur : un collaborateur ne voit que les
+                // onglets de ses domaines. Le propriétaire a tout à true.
+                serverPerms: access.perms,
+                collabPermissions: accessLib.COLLAB_PERMISSIONS,
+                collabPermissionLabels: accessLib.COLLAB_PERMISSION_LABELS,
                 pteroStatus,
                 pteroError,
                 eggs,
@@ -1607,7 +1614,7 @@ router.post(
 
         try {
             // Exploitation courante : ouverte aux collaborateurs.
-            const context = await loadServerContext(req, res);
+            const context = await loadServerContext(req, res, { permission: "console" });
             if (!context) return;
 
             await ptero.sendPowerAction(context.server.pterodactyl_uuid, req.body.signal);
@@ -2008,7 +2015,7 @@ const OWNER_ONLY_MESSAGE = "Cette action est réservée au propriétaire du serv
 // Retourne null quand la réponse a déjà été envoyée, sinon
 // { id, server, role, isOwner }.
 async function loadServerContext(req, res, options = {}) {
-    const { ownerOnly = false, requireUuid = true, redirectTo = null } = options;
+    const { ownerOnly = false, requireUuid = true, redirectTo = null, permission = null } = options;
 
     const access = await getServerAccess(req.params.id, req.session.userId);
     if (!access) {
@@ -2026,13 +2033,22 @@ async function loadServerContext(req, res, options = {}) {
         res.redirect(back);
         return null;
     }
+    // Permission granulaire : le propriétaire passe toujours (can() le sait) ;
+    // un collaborateur doit porter le drapeau. C'est le point d'application côté
+    // serveur — masquer un onglet dans la vue ne suffit pas, un POST direct
+    // doit être refusé ici.
+    if (permission && !accessLib.can(access, permission)) {
+        req.session.flash = { type: "error", message: "Tu n'as pas la permission d'effectuer cette action sur ce serveur." };
+        res.redirect(back);
+        return null;
+    }
     if (requireUuid && !access.server.pterodactyl_uuid) {
         req.session.flash = { type: "error", message: "Ce serveur n'est pas encore provisionné." };
         res.redirect(back);
         return null;
     }
 
-    return { id, server: access.server, role: access.role, isOwner };
+    return { id, server: access.server, role: access.role, isOwner, perms: access.perms, access };
 }
 
 // Nom d'utilisateur SFTP d'un compte panel : Pterodactyl le dérive de la partie
@@ -2054,6 +2070,10 @@ router.get("/servers/:id/console-token", consoleLimiter, async (req, res) => {
         if (!access) {
             return res.status(404).json({ error: "Serveur introuvable." });
         }
+        // Un collaborateur sans la permission « console » ne reçoit pas de jeton.
+        if (!accessLib.can(access, "console")) {
+            return res.status(403).json({ error: "Tu n'as pas accès à la console de ce serveur." });
+        }
         const uuid = access.server.pterodactyl_uuid;
         if (!uuid) {
             return res.status(409).json({ error: "Ce serveur n'est pas lié au panel." });
@@ -2071,7 +2091,7 @@ router.get("/servers/:id/console-token", consoleLimiter, async (req, res) => {
 // POST /servers/:id/backups : crée une sauvegarde
 // Ouverte aux collaborateurs (le sous-utilisateur panel a bien backup.create).
 router.post("/servers/:id/backups", backupLimiter, async (req, res, next) => {
-    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes` });
+    const context = await loadServerContext(req, res, { permission: "backups", redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes` });
     if (!context) return;
     try {
         const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 100) : "";
@@ -2099,7 +2119,7 @@ const scheduleLimiter = clientLimiter({
 
 // POST /servers/:id/schedules
 router.post("/servers/:id/schedules", scheduleLimiter, async (req, res, next) => {
-    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
+    const context = await loadServerContext(req, res, { permission: "schedules", redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
     if (!context) return;
     try {
         // Action validée AVANT de créer le schedule. Sinon, une action refusée
@@ -2144,7 +2164,7 @@ router.post("/servers/:id/schedules", scheduleLimiter, async (req, res, next) =>
 
 // POST /servers/:id/schedules/:scheduleId/toggle
 router.post("/servers/:id/schedules/:scheduleId/toggle", scheduleLimiter, async (req, res, next) => {
-    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
+    const context = await loadServerContext(req, res, { permission: "schedules", redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
     if (!context) return;
     try {
         // L'API exige la définition complète sur une mise à jour : on relit la
@@ -2165,7 +2185,7 @@ router.post("/servers/:id/schedules/:scheduleId/toggle", scheduleLimiter, async 
 
 // POST /servers/:id/schedules/:scheduleId/delete
 router.post("/servers/:id/schedules/:scheduleId/delete", scheduleLimiter, async (req, res, next) => {
-    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
+    const context = await loadServerContext(req, res, { permission: "schedules", redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
     if (!context) return;
     try {
         await ptero.deleteSchedule(context.server.pterodactyl_uuid, req.params.scheduleId);
@@ -2254,7 +2274,7 @@ router.post("/servers/:id/databases/:databaseId/delete", databaseLimiter, async 
 // POST /servers/:id/backups/:backupId/restore
 // Ouverte aux collaborateurs (backup.restore fait partie de leurs permissions).
 router.post("/servers/:id/backups/:backupId/restore", backupLimiter, async (req, res, next) => {
-    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes` });
+    const context = await loadServerContext(req, res, { permission: "backups", redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes` });
     if (!context) return;
     try {
         await ptero.restoreBackup(context.server.pterodactyl_uuid, req.params.backupId);
@@ -2292,7 +2312,7 @@ router.post("/servers/:id/backups/:backupId/delete", backupLimiter, async (req, 
 // de faire transiter l'archive par l'application.
 // Ouverte aux collaborateurs (backup.download fait partie de leurs permissions).
 router.get("/servers/:id/backups/:backupId/download", backupLimiter, async (req, res, next) => {
-    const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes` });
+    const context = await loadServerContext(req, res, { permission: "backups", redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sauvegardes` });
     if (!context) return;
     try {
         const url = await ptero.getBackupDownloadUrl(context.server.pterodactyl_uuid, req.params.backupId);
@@ -2333,7 +2353,7 @@ router.post("/servers/:id/startup", filesLimiter, async (req, res, next) => {
 
 router.get("/servers/:id/files", async (req, res, next) => {
     try {
-        const data = await loadServerContext(req, res);
+        const data = await loadServerContext(req, res, { permission: "files" });
         if (!data) return;
         const { id, server } = data;
 
@@ -2387,7 +2407,7 @@ router.get("/servers/:id/files", async (req, res, next) => {
 // GET /servers/:id/files/edit
 router.get("/servers/:id/files/edit", async (req, res, next) => {
     try {
-        const data = await loadServerContext(req, res);
+        const data = await loadServerContext(req, res, { permission: "files" });
         if (!data) return;
         const { id, server } = data;
 
@@ -2427,7 +2447,7 @@ router.get("/servers/:id/files/edit", async (req, res, next) => {
 // POST /servers/:id/files/save
 router.post("/servers/:id/files/save", filesLimiter, async (req, res, next) => {
     try {
-        const data = await loadServerContext(req, res);
+        const data = await loadServerContext(req, res, { permission: "files" });
         if (!data) return;
         const { id, server } = data;
 
@@ -2452,7 +2472,7 @@ router.post("/servers/:id/files/save", filesLimiter, async (req, res, next) => {
 // POST /servers/:id/files/delete
 router.post("/servers/:id/files/delete", filesLimiter, async (req, res, next) => {
     try {
-        const data = await loadServerContext(req, res);
+        const data = await loadServerContext(req, res, { permission: "files" });
         if (!data) return;
         const { id, server } = data;
 
@@ -2476,7 +2496,7 @@ router.post("/servers/:id/files/delete", filesLimiter, async (req, res, next) =>
 // POST /servers/:id/files/rename
 router.post("/servers/:id/files/rename", filesLimiter, async (req, res, next) => {
     try {
-        const data = await loadServerContext(req, res);
+        const data = await loadServerContext(req, res, { permission: "files" });
         if (!data) return;
         const { id, server } = data;
 
@@ -2501,7 +2521,7 @@ router.post("/servers/:id/files/rename", filesLimiter, async (req, res, next) =>
 // POST /servers/:id/files/mkdir
 router.post("/servers/:id/files/mkdir", filesLimiter, async (req, res, next) => {
     try {
-        const data = await loadServerContext(req, res);
+        const data = await loadServerContext(req, res, { permission: "files" });
         if (!data) return;
         const { id, server } = data;
 
@@ -2525,7 +2545,7 @@ router.post("/servers/:id/files/mkdir", filesLimiter, async (req, res, next) => 
 // POST /servers/:id/files/pull
 router.post("/servers/:id/files/pull", filesLimiter, async (req, res, next) => {
     try {
-        const data = await loadServerContext(req, res);
+        const data = await loadServerContext(req, res, { permission: "files" });
         if (!data) return;
         const { id, server } = data;
 
@@ -2571,6 +2591,10 @@ router.get("/servers/:id/files/upload-url", uploadUrlLimiter, async (req, res) =
         const access = await getServerAccess(req.params.id, req.session.userId);
         if (!access) {
             return res.status(404).json({ error: "Serveur introuvable." });
+        }
+        // L'envoi de fichiers relève de la permission « fichiers ».
+        if (!accessLib.can(access, "files")) {
+            return res.status(403).json({ error: "Tu n'as pas accès aux fichiers de ce serveur." });
         }
         const uuid = access.server.pterodactyl_uuid;
         if (!uuid) {
@@ -2716,7 +2740,11 @@ router.post(
         if (!context) return;
 
         try {
-            const result = await addCollaborator(context.id, req.session.userId, req.body.email);
+            // Permissions cochées dans le formulaire (perm_console, perm_files…).
+            // Aucune case = collaborateur sans domaine : légitime (accès en
+            // lecture de la fiche), c'est le choix du propriétaire.
+            const perms = accessLib.permsFromBody(req.body);
+            const result = await addCollaborator(context.id, req.session.userId, req.body.email, perms);
             if (!result.ok) {
                 req.session.flash = {
                     type: "error",
@@ -2768,6 +2796,40 @@ router.post(
             console.error("Add collaborator error", err.message);
             req.session.flash = { type: "error", message: "Impossible d'ajouter ce collaborateur : " + err.message };
             return res.redirect(`/servers/${context.id}#collaborateurs`);
+        }
+    }
+);
+
+// POST /servers/:id/collaborators/:userId/permissions : modifie les domaines
+// d'un collaborateur. Propriétaire seul : un invité ne s'auto-attribue pas de
+// droits (garanti aussi par la clause SQL de setCollaboratorPermissions).
+router.post(
+    "/servers/:id/collaborators/:userId/permissions",
+    collaboratorLimiter,
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        param("userId").isInt().withMessage("Collaborateur invalide."),
+    ],
+    async (req, res, next) => {
+        const back = `/servers/${encodeURIComponent(req.params.id)}#collaborateurs`;
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(back);
+        }
+
+        const context = await loadServerContext(req, res, { ownerOnly: true, requireUuid: false, redirectTo: back });
+        if (!context) return;
+
+        try {
+            const perms = accessLib.permsFromBody(req.body);
+            const updated = await setCollaboratorPermissions(context.id, req.session.userId, req.params.userId, perms);
+            req.session.flash = updated
+                ? { type: "success", message: "Permissions du collaborateur mises à jour." }
+                : { type: "error", message: "Ce collaborateur n'a pas accès à ce serveur." };
+            return res.redirect(back);
+        } catch (err) {
+            next(err);
         }
     }
 );

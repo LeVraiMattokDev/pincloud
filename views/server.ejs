@@ -77,9 +77,12 @@
                 <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère ton serveur : console, fichiers et sauvegardes.</p>
             </div>
             <div class="flex flex-col sm:flex-row gap-4">
-                <a href="/servers/<%= server.id %>/files" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                    <span class="material-symbols-outlined">folder</span> Fichiers
-                </a>
+                <%# Bouton Fichiers masqué au collaborateur sans la permission « fichiers ». %>
+                <% if (serverRole === 'owner' || (typeof serverPerms !== 'undefined' && serverPerms && serverPerms.files)) { %>
+                    <a href="/servers/<%= server.id %>/files" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
+                        <span class="material-symbols-outlined">folder</span> Fichiers
+                    </a>
+                <% } %>
             </div>
 
         </header>
@@ -136,14 +139,24 @@
             const hasRenewal = isOwner && billingPeriods && billingPeriods.length > 0;
             const hasBilling = isOwner && (hasRenewal || invoice);
 
+            // Permissions du visiteur. Le propriétaire a tout ; un collaborateur
+            // ne voit que les onglets de ses domaines. Masquer l'onglet est
+            // cosmétique — le refus réel est porté côté serveur par les routes —
+            // mais évite de montrer une action qui échouera.
+            const perms = (typeof serverPerms !== 'undefined' && serverPerms) ? serverPerms : { console: true, files: true, backups: true, schedules: true };
+
             const tabs = [];
-            tabs.push({
-                id: 'console',
-                label: consoleEnabled ? 'Console' : 'Actions',
-                icon: consoleEnabled ? 'terminal' : 'bolt',
-                anchors: consoleEnabled ? ['console'] : ['actions', 'console'],
-            });
-            if (consoleEnabled) {
+            // L'onglet Console/Actions porte les boutons d'alimentation : réservé
+            // à qui a la permission « console ».
+            if (isOwner || perms.console) {
+                tabs.push({
+                    id: 'console',
+                    label: consoleEnabled ? 'Console' : 'Actions',
+                    icon: consoleEnabled ? 'terminal' : 'bolt',
+                    anchors: consoleEnabled ? ['console'] : ['actions', 'console'],
+                });
+            }
+            if (consoleEnabled && (isOwner || perms.backups)) {
                 tabs.push({ id: 'sauvegardes', label: 'Sauvegardes', icon: 'database', anchors: ['sauvegardes'] });
             }
             if (hasStartup || hasEggs) {
@@ -154,7 +167,7 @@
                     anchors: hasStartup ? ['demarrage', 'egg'] : ['egg', 'demarrage'],
                 });
             }
-            if (consoleEnabled) {
+            if (consoleEnabled && (isOwner || perms.schedules)) {
                 tabs.push({ id: 'taches', label: 'Tâches', icon: 'schedule', anchors: ['taches'] });
             }
             // Les bases de données ne sont listées que pour le propriétaire :
@@ -265,6 +278,7 @@
                 <div id="server-tabpanels">
 
                     <!-- Onglet Console (ou Actions si le panel est injoignable) -->
+                    <% if (isOwner || perms.console) { %>
                     <div data-tab-panel="console" id="server-panel-console" role="tabpanel"
                          aria-labelledby="server-tab-console" class="flex flex-col gap-gutter">
                         <%#
@@ -397,8 +411,9 @@
                             </section>
                         <% } %>
                     </div>
+                    <% } %>
 
-                    <% if (consoleEnabled) { %>
+                    <% if (consoleEnabled && (isOwner || perms.backups)) { %>
                         <!-- Onglet Sauvegardes -->
                         <div data-tab-panel="sauvegardes" id="server-panel-sauvegardes" role="tabpanel"
                              aria-labelledby="server-tab-sauvegardes" class="flex flex-col gap-gutter">
@@ -584,7 +599,7 @@
                         Onglet Tâches : cron du panel. Ouvert aux collaborateurs —
                         planifier un redémarrage relève de la gestion courante.
                     %>
-                    <% if (consoleEnabled) { %>
+                    <% if (consoleEnabled && (isOwner || perms.schedules)) { %>
                         <div data-tab-panel="taches" id="server-panel-taches" role="tabpanel"
                              aria-labelledby="server-tab-taches" class="flex flex-col gap-gutter">
                             <section id="taches" class="bg-surface brutal-border brutal-shadow p-6">
@@ -933,21 +948,33 @@
                                 <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
                                     <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">info</span>
                                     <div>
-                                        Un collaborateur peut utiliser la console, les actions d'alimentation, le gestionnaire de
-                                        fichiers et les sauvegardes (création, téléchargement, restauration).
-                                        Il ne peut pas accéder à la facturation, renouveler l'abonnement, réinstaller ou supprimer
-                                        le serveur, supprimer une sauvegarde, ni gérer les collaborateurs.
+                                        Choisis les domaines que chaque collaborateur peut gérer : console et alimentation, fichiers et SFTP,
+                                        sauvegardes (création, téléchargement, restauration), tâches planifiées.
+                                        Restent réservés au propriétaire : la facturation, le renouvellement, le changement d'offre,
+                                        la réinstallation, la résiliation, la suppression d'une sauvegarde, les bases de données et la
+                                        gestion des collaborateurs.
                                     </div>
                                 </div>
 
-                                <form action="/servers/<%= server.id %>/collaborators" method="POST" class="flex flex-col sm:flex-row gap-3 mb-2">
+                                <form action="/servers/<%= server.id %>/collaborators" method="POST" class="mb-2 flex flex-col gap-3">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                    <label for="collaborator-email" class="sr-only">Email du collaborateur</label>
-                                    <input type="email" id="collaborator-email" name="email" maxlength="255" required placeholder="email@exemple.ch"
-                                           class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
-                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
-                                        Ajouter
-                                    </button>
+                                    <div class="flex flex-col sm:flex-row gap-3">
+                                        <label for="collaborator-email" class="sr-only">Email du collaborateur</label>
+                                        <input type="email" id="collaborator-email" name="email" maxlength="255" required placeholder="email@exemple.ch"
+                                               class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
+                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
+                                            Ajouter
+                                        </button>
+                                    </div>
+                                    <fieldset class="flex flex-wrap gap-4">
+                                        <legend class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Permissions accordées</legend>
+                                        <% collabPermissions.forEach(key => { %>
+                                            <label class="flex items-center gap-2 font-body-md text-body-md">
+                                                <input type="checkbox" name="perm_<%= key %>" value="1" checked class="w-5 h-5 accent-primary">
+                                                <%= collabPermissionLabels[key] %>
+                                            </label>
+                                        <% }) %>
+                                    </fieldset>
                                 </form>
                                 <p class="font-body-md text-body-md text-on-surface-variant mb-6">
                                     La personne doit déjà avoir un compte PinCloud : saisis l'adresse email de ce compte.
@@ -972,18 +999,36 @@
                                             </thead>
                                             <tbody>
                                                 <% collaborators.forEach(c => { %>
-                                                    <tr class="border-b border-outline-variant align-middle">
+                                                    <% const cperms = { console: c.perm_console, files: c.perm_files, backups: c.perm_backups, schedules: c.perm_schedules }; %>
+                                                    <tr class="border-b border-outline-variant align-top">
                                                         <td class="py-3 pr-4 font-body-md text-body-md break-all"><%= c.name %></td>
-                                                        <td class="py-3 pr-4 font-label-sm text-label-sm break-all"><%= c.email %></td>
-                                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= new Date(c.created_at).toLocaleDateString('fr-CH') %></td>
-                                                        <td class="py-3">
-                                                            <div class="flex flex-wrap gap-2 justify-end">
-                                                                <form action="/servers/<%= server.id %>/collaborators/<%= c.user_id %>/delete" method="POST" class="inline"
-                                                                      data-confirm="Retirer <%= c.email %> des collaborateurs ? Cette personne perdra immédiatement l'accès au serveur.">
-                                                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Retirer</button>
-                                                                </form>
+                                                        <td class="py-3 pr-4 font-label-sm text-label-sm break-all">
+                                                            <%= c.email %>
+                                                            <div class="mt-1 text-on-surface-variant normal-case">
+                                                                Ajouté le <%= new Date(c.created_at).toLocaleDateString('fr-CH') %>
                                                             </div>
+                                                        </td>
+                                                        <td class="py-3 pr-4" colspan="2">
+                                                            <form action="/servers/<%= server.id %>/collaborators/<%= c.user_id %>/permissions" method="POST" class="flex flex-col gap-3">
+                                                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                                <fieldset class="flex flex-wrap gap-3">
+                                                                    <legend class="sr-only">Permissions de <%= c.email %></legend>
+                                                                    <% collabPermissions.forEach(key => { %>
+                                                                        <label class="flex items-center gap-2 font-label-sm text-label-sm">
+                                                                            <input type="checkbox" name="perm_<%= key %>" value="1" <%= cperms[key] ? 'checked' : '' %> class="w-4 h-4 accent-primary">
+                                                                            <%= collabPermissionLabels[key] %>
+                                                                        </label>
+                                                                    <% }) %>
+                                                                </fieldset>
+                                                                <div class="flex flex-wrap gap-2 justify-end">
+                                                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-secondary-container text-on-secondary-container border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Enregistrer</button>
+                                                                </div>
+                                                            </form>
+                                                            <form action="/servers/<%= server.id %>/collaborators/<%= c.user_id %>/delete" method="POST" class="mt-2 text-right"
+                                                                  data-confirm="Retirer <%= c.email %> des collaborateurs ? Cette personne perdra immédiatement l'accès au serveur.">
+                                                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                                <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Retirer l'accès</button>
+                                                            </form>
                                                         </td>
                                                     </tr>
                                                 <% }) %>
