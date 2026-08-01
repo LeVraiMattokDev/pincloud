@@ -679,8 +679,19 @@
                                                     class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                                                 <option value="power">Alimentation (démarrer, arrêter, redémarrer)</option>
                                                 <option value="command">Commande console</option>
-                                                <option value="backup">Sauvegarde</option>
                                             </select>
+                                            <%#
+                                                Pas d'action « Sauvegarde » ici :
+                                                le rythme des sauvegardes est
+                                                fixé par l'équipe, un cron le
+                                                contournerait. Voir
+                                                SCHEDULE_ACTIONS dans
+                                                lib/pterodactyl.js.
+                                            %>
+                                            <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">
+                                                Les sauvegardes sont automatiques et gérées par l'équipe. Pour une sauvegarde
+                                                ponctuelle, passe par l'onglet <strong>Sauvegardes</strong>.
+                                            </p>
                                         </div>
                                         <div>
                                             <label for="schedule-payload" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valeur</label>
@@ -688,7 +699,7 @@
                                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                                             <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">
                                                 Alimentation : <code class="font-mono">start</code>, <code class="font-mono">stop</code> ou <code class="font-mono">restart</code>.
-                                                Sauvegarde : laisser vide.
+                                                Commande : ce que tu taperais dans la console.
                                             </p>
                                         </div>
                                     </div>
