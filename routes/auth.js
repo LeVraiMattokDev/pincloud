@@ -386,8 +386,17 @@ router.post(
 // ---------------------- INSCRIPTION ----------------------
 
 // GET /register
-router.get("/register", requireGuest, (req, res) => {
-    res.render("register", { title: "Inscription", error: null, values: {} });
+router.get("/register", requireGuest, async (req, res) => {
+    // La vérification par e-mail n'a lieu que si l'envoi est actif. Sans ça, le
+    // compte est créé déjà vérifié et connecté : la page ne doit alors pas
+    // promettre un e-mail de confirmation qui ne partira jamais.
+    await mailer.ensureConfig();
+    res.render("register", {
+        title: "Inscription",
+        error: null,
+        values: {},
+        emailVerification: mailer.isEnabled(),
+    });
 });
 
 // POST /register
@@ -395,13 +404,28 @@ router.post(
     "/register",
     requireGuest,
     [
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
-        body("email").isEmail().normalizeEmail().withMessage("Adresse email invalide."),
-        body("phone").trim().notEmpty().withMessage("Le numéro de téléphone est requis."),
-        body("address").trim().notEmpty().withMessage("L'adresse est requise."),
-        body("city").trim().notEmpty().withMessage("La ville est requise."),
-        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis."),
-        body("country").trim().notEmpty().withMessage("Le pays est requis."),
+        // Les bornes de longueur reprennent la taille des colonnes (db/init.sql) :
+        // sans elles, une saisie plus longue passait la validation puis
+        // déclenchait un 500 opaque « value too long » côté PostgreSQL, en
+        // perdant toute la saisie du visiteur.
+        body("name").trim().notEmpty().withMessage("Le nom est requis.")
+            .isLength({ max: 255 }).withMessage("Le nom ne peut pas dépasser 255 caractères."),
+        body("email").isEmail().normalizeEmail().withMessage("Adresse email invalide.")
+            .isLength({ max: 255 }).withMessage("L'adresse email ne peut pas dépasser 255 caractères."),
+        body("phone").trim().notEmpty().withMessage("Le numéro de téléphone est requis.")
+            .isLength({ max: 50 }).withMessage("Le téléphone ne peut pas dépasser 50 caractères."),
+        body("address").trim().notEmpty().withMessage("L'adresse est requise.")
+            .isLength({ max: 255 }).withMessage("L'adresse ne peut pas dépasser 255 caractères."),
+        body("city").trim().notEmpty().withMessage("La ville est requise.")
+            .isLength({ max: 100 }).withMessage("La ville ne peut pas dépasser 100 caractères."),
+        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis.")
+            .isLength({ max: 20 }).withMessage("Le code postal ne peut pas dépasser 20 caractères."),
+        body("country").trim().notEmpty().withMessage("Le pays est requis.")
+            .isLength({ max: 100 }).withMessage("Le pays ne peut pas dépasser 100 caractères."),
+        body("company").optional({ checkFalsy: true }).trim()
+            .isLength({ max: 255 }).withMessage("La société ne peut pas dépasser 255 caractères."),
+        body("vat_number").optional({ checkFalsy: true }).trim()
+            .isLength({ max: 50 }).withMessage("Le numéro de TVA ne peut pas dépasser 50 caractères."),
         body("password")
             .isLength({ min: 8 }).withMessage("Le mot de passe doit faire au moins 8 caractères.")
             .isLength({ max: MAX_PASSWORD_LENGTH }).withMessage(`Le mot de passe ne doit pas dépasser ${MAX_PASSWORD_LENGTH} caractères.`)
@@ -678,7 +702,17 @@ router.post(
             console.error("Forgot password error", err);
         }
 
-        return res.render("forgot-password", { title: "Mot de passe oublié", error: null, sent: true });
+        // Message honnête quand l'envoi d'e-mails est coupé : promettre un lien
+        // qui ne partira jamais laisse le client attendre en vain. L'info ne
+        // dépend pas de l'existence du compte (réglage global), elle ne rouvre
+        // donc pas la porte à l'énumération.
+        await mailer.ensureConfig();
+        return res.render("forgot-password", {
+            title: "Mot de passe oublié",
+            error: null,
+            sent: true,
+            mailEnabled: mailer.isEnabled(),
+        });
     }
 );
 

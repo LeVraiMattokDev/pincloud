@@ -149,6 +149,17 @@
         <a href="/configurer" class="w-full text-center bg-primary text-on-primary border-border-width-thick border-on-surface py-3 font-label-sm text-label-sm uppercase neo-shadow neo-hover neo-active transition-all mb-4">
             Nouveau serveur
         </a>
+        <%#
+            Bascule de thème : le mode sombre fonctionne dans l'admin, mais le
+            bouton n'existait que sur les pages publiques. Un admin qui vit dans
+            /admin ne pouvait pas changer de thème. scripts.js (chargé en bas)
+            branche l'écouteur sur data-theme-toggle.
+        %>
+        <button type="button" data-theme-toggle aria-pressed="false"
+                aria-label="Basculer entre thème clair et sombre" title="Thème clair / sombre"
+                class="w-full flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-surface-variant transition-all px-4 py-3 font-label-sm text-label-sm uppercase">
+            <span class="material-symbols-outlined" data-theme-icon>dark_mode</span> Thème
+        </button>
         <form action="/logout" method="POST">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="w-full flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase">

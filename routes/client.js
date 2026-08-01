@@ -374,11 +374,22 @@ router.get("/profile", async (req, res, next) => {
 router.post(
     "/profile",
     [
-        body("phone").trim().notEmpty().withMessage("Le numéro de téléphone est requis."),
-        body("address").trim().notEmpty().withMessage("L'adresse est requise."),
-        body("city").trim().notEmpty().withMessage("La ville est requise."),
-        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis."),
-        body("country").trim().notEmpty().withMessage("Le pays est requis."),
+        // Bornes de longueur alignées sur les colonnes (db/init.sql) : une
+        // valeur trop longue passait la validation puis levait un 500 opaque.
+        body("phone").trim().notEmpty().withMessage("Le numéro de téléphone est requis.")
+            .isLength({ max: 50 }).withMessage("Le téléphone ne peut pas dépasser 50 caractères."),
+        body("address").trim().notEmpty().withMessage("L'adresse est requise.")
+            .isLength({ max: 255 }).withMessage("L'adresse ne peut pas dépasser 255 caractères."),
+        body("city").trim().notEmpty().withMessage("La ville est requise.")
+            .isLength({ max: 100 }).withMessage("La ville ne peut pas dépasser 100 caractères."),
+        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis.")
+            .isLength({ max: 20 }).withMessage("Le code postal ne peut pas dépasser 20 caractères."),
+        body("country").trim().notEmpty().withMessage("Le pays est requis.")
+            .isLength({ max: 100 }).withMessage("Le pays ne peut pas dépasser 100 caractères."),
+        body("company").optional({ checkFalsy: true }).trim()
+            .isLength({ max: 255 }).withMessage("La société ne peut pas dépasser 255 caractères."),
+        body("vat_number").optional({ checkFalsy: true }).trim()
+            .isLength({ max: 50 }).withMessage("Le numéro de TVA ne peut pas dépasser 50 caractères."),
     ],
     async (req, res, next) => {
         // Réponse JSON pour les appels AJAX depuis l'onglet Profil du dashboard
@@ -1983,6 +1994,18 @@ router.post("/servers/:id/schedules", scheduleLimiter, async (req, res, next) =>
     const context = await loadServerContext(req, res, { redirectTo: `/servers/${encodeURIComponent(req.params.id)}#taches` });
     if (!context) return;
     try {
+        // Action validée AVANT de créer le schedule. Sinon, une action refusée
+        // (« backup » : les sauvegardes planifiées sont volontairement
+        // interdites) faisait échouer createScheduleTask APRÈS la création du
+        // schedule, laissant une tâche vide orpheline dans le panel.
+        if (req.body.action && !ptero.SCHEDULE_ACTIONS.has(req.body.action)) {
+            req.session.flash = {
+                type: "error",
+                message: "Action de tâche non autorisée. Les sauvegardes planifiées ne sont pas possibles ; utilise le bouton « Créer une sauvegarde ».",
+            };
+            return res.redirect(`/servers/${context.id}#taches`);
+        }
+
         const schedule = await ptero.createSchedule(context.server.pterodactyl_uuid, {
             name: req.body.name,
             minute: req.body.minute,

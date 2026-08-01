@@ -900,7 +900,7 @@ router.get(
         }
 
         try {
-            const [serverResult, invoicesResult, periodsResult] = await Promise.all([
+            const [serverResult, invoicesResult, periodsResult, offerChangesResult] = await Promise.all([
                 query(
                     `SELECT s.*,
                             u.name AS user_name, u.email AS user_email,
@@ -915,6 +915,22 @@ router.get(
                 ),
                 query("SELECT * FROM invoices WHERE server_id = $1 ORDER BY created_at DESC", [req.params.id]),
                 query("SELECT * FROM billing_periods WHERE active = true ORDER BY order_index, months"),
+                // Historique des changements de gamme : jusqu'ici invisible pour
+                // l'exploitant, alors que ces opérations changent le prix
+                // récurrent du serveur. Libellés d'offre joints pour l'affichage.
+                query(
+                    `SELECT c.*,
+                            fo.name AS from_offer_name,
+                            to_.name AS to_offer_name,
+                            i.invoice_number, i.status AS invoice_status
+                     FROM server_offer_changes c
+                     LEFT JOIN offers fo ON fo.slug = c.from_offer_slug
+                     LEFT JOIN offers to_ ON to_.slug = c.to_offer_slug
+                     LEFT JOIN invoices i ON i.id = c.invoice_id
+                     WHERE c.server_id = $1
+                     ORDER BY c.created_at DESC`,
+                    [req.params.id]
+                ),
             ]);
 
             if (serverResult.rows.length === 0) {
@@ -928,6 +944,7 @@ router.get(
                 active: "servers",
                 server: withExpiry(await withMonthlyTotals(serverResult.rows[0])),
                 invoices: invoicesResult.rows,
+                offerChanges: offerChangesResult.rows,
                 billingPeriods: periodsResult.rows,
                 panelUrl: serverResult.rows[0].pterodactyl_uuid
                     ? ptero.getPanelUrl(serverResult.rows[0].pterodactyl_uuid)
@@ -1214,13 +1231,27 @@ router.post(
     "/users/:id",
     [
         param("id").isInt().withMessage("ID invalide."),
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
-        body("email").isEmail().normalizeEmail().withMessage("Email invalide."),
-        body("phone").trim().notEmpty().withMessage("Le téléphone est requis."),
-        body("address").trim().notEmpty().withMessage("L'adresse est requise."),
-        body("city").trim().notEmpty().withMessage("La ville est requise."),
-        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis."),
-        body("country").trim().notEmpty().withMessage("Le pays est requis."),
+        // Mêmes bornes de longueur qu'à la création : sans elles, une valeur
+        // plus longue que la colonne varchar partait telle quelle en base et
+        // renvoyait un 500 opaque, en perdant toute la saisie de l'admin.
+        body("name").trim().notEmpty().withMessage("Le nom est requis.")
+            .isLength({ max: MAXLEN.users.name }).withMessage(tooLong("Le nom", MAXLEN.users.name)),
+        body("email").isEmail().normalizeEmail().withMessage("Email invalide.")
+            .isLength({ max: MAXLEN.users.email }).withMessage(tooLong("L'email", MAXLEN.users.email)),
+        body("phone").trim().notEmpty().withMessage("Le téléphone est requis.")
+            .isLength({ max: MAXLEN.users.phone }).withMessage(tooLong("Le téléphone", MAXLEN.users.phone)),
+        body("address").trim().notEmpty().withMessage("L'adresse est requise.")
+            .isLength({ max: MAXLEN.users.address }).withMessage(tooLong("L'adresse", MAXLEN.users.address)),
+        body("city").trim().notEmpty().withMessage("La ville est requise.")
+            .isLength({ max: MAXLEN.users.city }).withMessage(tooLong("La ville", MAXLEN.users.city)),
+        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis.")
+            .isLength({ max: MAXLEN.users.postal_code }).withMessage(tooLong("Le code postal", MAXLEN.users.postal_code)),
+        body("country").trim().notEmpty().withMessage("Le pays est requis.")
+            .isLength({ max: MAXLEN.users.country }).withMessage(tooLong("Le pays", MAXLEN.users.country)),
+        body("company").optional({ checkFalsy: true }).trim()
+            .isLength({ max: MAXLEN.users.company }).withMessage(tooLong("La société", MAXLEN.users.company)),
+        body("vat_number").optional({ checkFalsy: true }).trim()
+            .isLength({ max: MAXLEN.users.vat_number }).withMessage(tooLong("Le numéro de TVA", MAXLEN.users.vat_number)),
         body("role").isIn(["client", "admin", "staff"]).withMessage("Rôle invalide."),
     ],
     async (req, res, next) => {
@@ -2083,7 +2114,16 @@ const optionCommonValidators = [
     body("price_per_unit").isFloat({ min: 0, max: 1000000 }).withMessage("Prix par unité invalide."),
     body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
     body("min_value").isInt({ min: 0, max: 1000000 }).withMessage("Valeur minimale invalide."),
-    body("max_value").isInt({ min: 0, max: 1000000 }).withMessage("Valeur maximale invalide."),
+    body("max_value").isInt({ min: 0, max: 1000000 }).withMessage("Valeur maximale invalide.")
+        // Sans ce contrôle, parseOptionBody remontait silencieusement le max au
+        // niveau du min : l'admin croyait borner à [8 ; 2] et obtenait [8 ; 8],
+        // sans le moindre avertissement.
+        .custom((value, { req }) => {
+            if (parseInt(value, 10) < parseInt(req.body.min_value, 10)) {
+                throw new Error("La valeur maximale doit être supérieure ou égale à la valeur minimale.");
+            }
+            return true;
+        }),
     body("step_value").isInt({ min: 1, max: 1000000 }).withMessage("Pas invalide."),
     body("order_index").optional({ checkFalsy: true }).isInt({ min: 0, max: 100000 })
         .withMessage("L'ordre d'affichage doit être un entier positif."),

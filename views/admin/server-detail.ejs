@@ -194,5 +194,39 @@
                 <% }) %>
             </div>
         <% } %>
+
+        <%# Changements de gamme : historique et demande en attente. %>
+        <% if (typeof offerChanges !== 'undefined' && offerChanges.length > 0) { %>
+            <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-6 border-b-border-width-thin border-on-surface pb-4">Changements de gamme</h3>
+            <div class="space-y-4 font-body-md text-body-md">
+                <% offerChanges.forEach(ch => { %>
+                    <div class="border-border-width-thin border-on-surface p-3 bg-surface-container-lowest">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="font-bold">
+                                <%= ch.from_offer_name || ch.from_offer_slug %> → <%= ch.to_offer_name || ch.to_offer_slug %>
+                            </span>
+                            <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase whitespace-nowrap
+                                <%= ch.status === 'applied' ? 'bg-secondary-container text-on-secondary-container' : ch.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-tertiary-container text-on-tertiary-container' %>">
+                                <%= ch.status === 'applied' ? 'Appliqué' : ch.status === 'cancelled' ? 'Annulé' : 'En attente' %>
+                            </span>
+                        </div>
+                        <div class="mt-2 text-on-surface-variant">
+                            <%= ch.kind === 'upgrade' ? 'Montée' : 'Descente' %> —
+                            <% if (parseFloat(ch.amount) > 0) { %>
+                                <%= parseFloat(ch.amount).toFixed(2) %> <%= ch.currency %>
+                                <% if (ch.invoice_number) { %>
+                                    (<a href="/admin/invoices/<%= ch.invoice_id %>" class="text-primary hover:underline"><%= ch.invoice_number %></a>,
+                                    <%= ch.invoice_status === 'paid' ? 'payée' : ch.invoice_status === 'cancelled' ? 'annulée' : 'impayée' %>)
+                                <% } %>
+                            <% } else { %>
+                                gratuit
+                            <% } %>
+                            — <%= new Date(ch.created_at).toLocaleDateString('fr-CH') %>
+                            <% if (ch.applied_at) { %>, appliqué le <%= new Date(ch.applied_at).toLocaleDateString('fr-CH') %><% } %>
+                        </div>
+                    </div>
+                <% }) %>
+            </div>
+        <% } %>
     </div>
 </div>

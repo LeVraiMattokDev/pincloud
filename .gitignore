@@ -9,3 +9,4 @@ logs/
 
 # Sauvegardes produites par scripts/backup-db.sh
 backups/
+scratchpad/
