@@ -178,9 +178,27 @@
             %>
             <div class="md:col-span-1 bg-surface brutal-border brutal-shadow p-6">
                 <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">État</h2>
+                <%#
+                    L'adresse est la première chose qu'un client vient chercher.
+                    Elle n'était affichée que si elle existait : quand le panel
+                    ne l'avait pas encore attribuée, la carte n'en disait rien
+                    et le client ne savait pas si elle allait venir.
+                %>
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse de connexion</div>
                 <% if (server.ip_address) { %>
-                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse</div>
-                    <div class="font-headline-md text-headline-md font-mono mb-4"><%= server.ip_address %></div>
+                    <div class="mb-4 flex items-stretch gap-2">
+                        <code class="flex-1 min-w-0 border-2 border-on-surface bg-surface-container-lowest px-3 py-2 font-mono text-body-lg break-all select-all"><%= server.ip_address %></code>
+                        <button type="button" data-copy="<%= server.ip_address %>"
+                                title="Copier l'adresse" aria-label="Copier l'adresse de connexion"
+                                class="shrink-0 px-3 border-2 border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-colors flex items-center">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
+                        </button>
+                    </div>
+                <% } else { %>
+                    <div class="mb-4 p-3 border-2 border-dashed border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface-variant">
+                        En cours d'attribution. Elle apparaîtra ici dans les minutes qui viennent,
+                        et tu recevras un e-mail dès qu'elle sera prête.
+                    </div>
                 <% } %>
                 <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Localisation</div>
                 <div class="font-headline-md text-headline-md mb-2"><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></div>

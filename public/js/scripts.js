@@ -665,3 +665,54 @@
 
     rafraichirBoutons();
 })();
+
+// ---------------------------------------------------------------------------
+// Copie en un clic (adresse de connexion, identifiants)
+// ---------------------------------------------------------------------------
+//
+// Délégué : les boutons portent data-copy avec la valeur à copier. Aucun
+// gestionnaire inline, scriptSrcAttr reste à 'none'.
+(function () {
+    "use strict";
+
+    async function copier(texte) {
+        // navigator.clipboard exige un contexte sécurisé (https ou localhost).
+        // En http, on retombe sur la vieille méthode plutôt que d'échouer en
+        // silence — un hébergeur peut être consulté depuis un réseau interne.
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(texte);
+            return true;
+        }
+        const zone = document.createElement("textarea");
+        zone.value = texte;
+        zone.setAttribute("readonly", "");
+        zone.style.position = "fixed";
+        zone.style.opacity = "0";
+        document.body.appendChild(zone);
+        zone.select();
+        let ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        document.body.removeChild(zone);
+        return ok;
+    }
+
+    document.addEventListener("click", async function (e) {
+        const bouton = e.target.closest("[data-copy]");
+        if (!bouton) return;
+        e.preventDefault();
+
+        const valeur = bouton.getAttribute("data-copy") || "";
+        if (!valeur) return;
+
+        const icone = bouton.querySelector(".material-symbols-outlined");
+        const ancienne = icone ? icone.textContent : null;
+        const reussi = await copier(valeur);
+
+        // Retour visuel bref : sans lui, rien ne dit que le clic a fait
+        // quelque chose, et l'utilisateur reclique.
+        if (icone) {
+            icone.textContent = reussi ? "check" : "close";
+            setTimeout(function () { icone.textContent = ancienne; }, 1500);
+        }
+    });
+})();

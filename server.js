@@ -25,6 +25,7 @@ const { runMigrations } = require("./lib/migrate");
 const { ensureTemplates } = require("./lib/mailer");
 const monitoring = require("./lib/monitoring");
 const { runAutoRenewals } = require("./lib/autorenew");
+const { refreshPendingAddresses } = require("./lib/deploy");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -383,6 +384,19 @@ app.listen(PORT, async () => {
     // page de statut qui date de six heures ne renseigne sur rien. Cinq
     // minutes donnent 288 relevés par jour et par composant, ce que la purge
     // à 30 jours garde à une taille négligeable.
+    // Adresses de connexion et notifications de déploiement différées.
+    // Rythme court : un client qui vient de payer attend son adresse, et
+    // l'e-mail « ton serveur est en ligne » ne part qu'une fois qu'elle est
+    // connue. Deux minutes est le compromis entre réactivité et sollicitation
+    // du panel — la requête ne remonte que les serveurs réellement en attente.
+    const TWO_MINUTES = 2 * 60 * 1000;
+    const runAddresses = () => {
+        refreshPendingAddresses().catch((err) =>
+            console.error("[Déploiement] Erreur de rattrapage d'adresse :", err.message));
+    };
+    runAddresses();
+    setInterval(runAddresses, TWO_MINUTES);
+
     const FIVE_MINUTES = 5 * 60 * 1000;
     const runProbes = () => {
         monitoring.runHealthChecks().catch((err) => console.error("[Supervision] Erreur de sonde :", err.message));
