@@ -13,13 +13,14 @@ const verification = require("../lib/verification");
 const { generateToken: generateCsrfToken } = require("../middleware/csrf");
 const { generateInvoicePdf } = require("../lib/pdf");
 const { formatPrice, getCurrency } = require("../lib/currency");
+const { getSetting } = require("../lib/settings");
 const {
     getBalance: getCreditBalance,
     listTransactions: listCreditTransactions,
     listOwnedCodes: listReferralCodes,
     applyCreditToInvoice,
 } = require("../lib/credits");
-const { savePaymentMethod, removePaymentMethod, getPaymentMethodOf } = require("../lib/autorenew");
+const { savePaymentMethod, removePaymentMethod, getPaymentMethodOf, getLeadDays } = require("../lib/autorenew");
 const twofactor = require("../lib/twofactor");
 const ticketsLib = require("../lib/tickets");
 const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
@@ -1541,6 +1542,7 @@ router.get(
                 offerChoices,
                 pendingOfferChange,
                 creditBalance,
+                autoRenewLeadDays: await getLeadDays(),
                 pteroStatus,
                 pteroError,
                 eggs,
@@ -1806,6 +1808,89 @@ router.post(
             return res.redirect(`/servers/${context.server.id}#offre`);
         } catch (err) {
             next(err);
+        }
+    }
+);
+
+// POST /servers/:id/cancel : résiliation immédiate par le propriétaire.
+//
+// Action irréversible : le serveur, ses fichiers et ses sauvegardes sont
+// détruits tout de suite. Réservée au propriétaire (elle engage le contrat) et
+// protégée par une confirmation : le client doit ressaisir le nom exact du
+// serveur. Sans cette route, se débarrasser d'un serveur imposait de couper le
+// renouvellement auto et d'attendre l'expiration, ou d'ouvrir un ticket.
+//
+// Pas de remboursement de la période déjà réglée : c'est le client qui décide
+// de partir avant l'échéance, et l'interface l'annonce clairement — même
+// principe que la descente de gamme.
+router.post(
+    "/servers/:id/cancel",
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("confirm_name").trim().notEmpty().withMessage("Confirmation requise."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/servers/${req.params.id}#resiliation`);
+        }
+
+        try {
+            const context = await loadServerContext(req, res, { ownerOnly: true, requireUuid: false });
+            if (!context) return;
+            const server = context.server;
+
+            // Confirmation forte : le nom ressaisi doit correspondre exactement.
+            // Barrière volontaire contre le clic accidentel sur une action
+            // irréversible.
+            if (req.body.confirm_name.trim() !== server.name) {
+                req.session.flash = {
+                    type: "error",
+                    message: "Le nom saisi ne correspond pas. Le serveur n'a pas été résilié.",
+                };
+                return res.redirect(`/servers/${server.id}#resiliation`);
+            }
+
+            // Factures impayées relevées AVANT la suppression : invoices.server_id
+            // est ON DELETE SET NULL, une fois le serveur parti plus rien ne les
+            // relie à lui.
+            const pendingInvoices = await query(
+                "SELECT id FROM invoices WHERE server_id = $1 AND status = 'unpaid'",
+                [server.id]
+            );
+
+            // Une demande de changement de gamme en attente n'a plus d'objet.
+            await cancelPendingChange(server.id);
+
+            await query("DELETE FROM servers WHERE id = $1", [server.id]);
+
+            // Pterodactyl après la base : irréversible, on ne le déclenche
+            // qu'une fois la suppression validée en base.
+            if (server.pterodactyl_server_id && ptero.isConfigured()) {
+                try {
+                    await ptero.deleteServer(server.pterodactyl_server_id);
+                } catch (e) {
+                    console.error("Pterodactyl delete error (résiliation client)", e);
+                }
+            }
+
+            // Factures impayées annulées : le serveur n'existe plus, rien n'est
+            // dû. cancelInvoice restitue le crédit de parrainage qui y avait été
+            // déduit (un UPDATE direct le ferait disparaître de la comptabilité).
+            for (const inv of pendingInvoices.rows) {
+                await cancelInvoice(inv.id);
+            }
+
+            req.session.flash = {
+                type: "success",
+                message: `Le serveur « ${server.name} » a été résilié et supprimé. Toute facture impayée le concernant a été annulée.`,
+            };
+            return res.redirect("/dashboard");
+        } catch (err) {
+            console.error("Server cancel error", err);
+            req.session.flash = { type: "error", message: "La résiliation a échoué. Réessaie ou contacte le support." };
+            return res.redirect(`/servers/${req.params.id}#resiliation`);
         }
     }
 );
@@ -2848,10 +2933,16 @@ router.get(
                     user: res.locals.user,
                 });
             }
+            // Coordonnées de virement : proposées uniquement sur une facture
+            // impayable en ligne, et seulement si l'admin les a renseignées.
+            const bankDetails = invoice.status === "unpaid"
+                ? (await getSetting("BANK_TRANSFER_DETAILS", "")).trim()
+                : "";
             res.render("invoice", {
                 title: `Facture ${invoice.invoice_number}`,
                 invoice,
                 creditBalance: await getCreditBalance(req.session.userId),
+                bankDetails,
             });
         } catch (err) {
             next(err);

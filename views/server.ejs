@@ -1040,7 +1040,7 @@
                                                     <p class="font-body-md text-body-md">
                                                         Activé. Ta carte
                                                         <% if (paymentMethod) { %><strong><%= paymentMethod.brand %> •••• <%= paymentMethod.last4 %></strong><% } %>
-                                                        sera débitée quelques jours avant le <strong><%= expiry.dateLabel %></strong>.
+                                                        sera débitée <strong><%= (typeof autoRenewLeadDays !== 'undefined' && autoRenewLeadDays > 0) ? autoRenewLeadDays + ' jour' + (autoRenewLeadDays > 1 ? 's' : '') : 'quelques jours' %></strong> avant le <strong><%= expiry.dateLabel %></strong>.
                                                     </p>
                                                 <% } else if (paymentMethod) { %>
                                                     <p class="font-body-md text-body-md text-on-surface-variant">
@@ -1214,6 +1214,41 @@
                                     </p>
                                 </section>
                             <% } %>
+
+                            <%#
+                                Zone de résiliation. Réservée au propriétaire (le
+                                panneau Abonnement l'est déjà). Action irréversible,
+                                donc friction volontaire : ressaisie du nom exact.
+                            %>
+                            <section id="resiliation" class="bg-surface brutal-border border-error brutal-shadow p-6 mt-gutter">
+                                <h3 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-error pb-2 text-error">Résilier ce serveur</h3>
+                                <p class="font-body-md text-body-md text-on-surface-variant mb-2">
+                                    La résiliation <strong>supprime immédiatement et définitivement</strong> ce serveur, ses fichiers, ses bases de données et ses sauvegardes. Rien ne peut être restauré ensuite.
+                                </p>
+                                <p class="font-body-md text-body-md text-on-surface-variant mb-4">
+                                    <% if (expiry.hasExpiry && !expiry.expired) { %>
+                                        Ton abonnement est payé jusqu'au <strong><%= expiry.dateLabel %></strong> : cette période ne sera pas remboursée.
+                                    <% } %>
+                                    Toute facture impayée liée à ce serveur sera annulée<% if (typeof creditBalance !== 'undefined' && parseFloat(creditBalance) >= 0) { %> et le crédit éventuellement déduit te sera rendu<% } %>.
+                                </p>
+                                <details class="group">
+                                    <summary class="cursor-pointer inline-block font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thin border-error text-error bg-surface-container-lowest hover:bg-error-container hover:text-on-error-container transition-all">
+                                        Je veux résilier ce serveur
+                                    </summary>
+                                    <form action="/servers/<%= server.id %>/cancel" method="POST" class="mt-4 flex flex-col gap-3 max-w-md">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <label for="confirm_name" class="font-label-sm text-label-sm uppercase text-on-surface-variant">
+                                            Pour confirmer, ressaisis le nom du serveur : <strong class="text-on-surface"><%= server.name %></strong>
+                                        </label>
+                                        <input type="text" id="confirm_name" name="confirm_name" required autocomplete="off"
+                                               placeholder="<%= server.name %>"
+                                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-error">
+                                        <button type="submit" class="self-start bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all">
+                                            Résilier et supprimer définitivement
+                                        </button>
+                                    </form>
+                                </details>
+                            </section>
                         </div>
                     <% } %>
 

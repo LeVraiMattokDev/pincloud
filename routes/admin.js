@@ -3393,6 +3393,11 @@ const SETTINGS_KEYS = [
     "SMTP_PASSWORD",
     "MAIL_FROM_NAME",
     "MAIL_FROM_EMAIL",
+    // Coordonnées de virement (texte libre : titulaire, IBAN, BIC, référence).
+    // Affichées sur les factures impayées quand elles sont renseignées ; sans
+    // elles, le site ne promet plus le paiement par virement. Ça évite d'avoir
+    // annoncé « payable par virement » sans jamais donner d'IBAN.
+    "BANK_TRANSFER_DETAILS",
 ];
 
 // Clés dont la valeur ne doit jamais repartir dans le HTML : le formulaire les
@@ -3496,6 +3501,11 @@ function validateSettings(body) {
     const baseUrl = value("APP_BASE_URL");
     if (baseUrl !== "" && !/^https?:\/\/\S+$/i.test(baseUrl)) {
         return "L'URL publique doit commencer par http:// ou https://.";
+    }
+
+    // Borne de longueur : un texte libre pourrait sinon gonfler sans limite.
+    if (value("BANK_TRANSFER_DETAILS").length > 1000) {
+        return "Les coordonnées de virement ne peuvent pas dépasser 1000 caractères.";
     }
 
     const from = value("MAIL_FROM_EMAIL");

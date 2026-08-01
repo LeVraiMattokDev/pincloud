@@ -141,8 +141,27 @@
                         </button>
                     </form>
                     <div class="mt-4 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest text-center font-label-sm text-label-sm uppercase text-on-surface-variant">
-                        Paiement sécurisé via Stripe, virement ou bulletin
+                        Paiement sécurisé par carte via Stripe
                     </div>
+
+                    <%#
+                        Virement : proposé uniquement si l'admin a renseigné les
+                        coordonnées (réglage BANK_TRANSFER_DETAILS). Sans elles,
+                        aucune promesse de virement — on ne montre pas un moyen de
+                        paiement sans dire comment l'utiliser.
+                    %>
+                    <% if (typeof bankDetails !== 'undefined' && bankDetails) { %>
+                        <details class="mt-4 border-border-width-thin border-on-surface bg-surface-container-lowest">
+                            <summary class="cursor-pointer p-4 font-label-sm text-label-sm uppercase text-on-surface hover:bg-surface-variant transition-colors">
+                                Payer par virement bancaire
+                            </summary>
+                            <div class="p-4 pt-0 font-body-md text-body-md text-on-surface-variant">
+                                <p class="mb-3">Indique le numéro de facture <strong class="text-on-surface"><%= invoice.invoice_number %></strong> en référence, pour un rapprochement rapide.</p>
+                                <pre class="whitespace-pre-wrap break-words font-body-md text-body-md text-on-surface bg-surface p-3 border-border-width-thin border-on-surface"><%= bankDetails %></pre>
+                                <p class="mt-3 font-label-sm text-label-sm uppercase">Le règlement peut prendre 1 à 3 jours ouvrés à nous parvenir. Le serveur reste actif jusqu'à l'échéance de la facture.</p>
+                            </div>
+                        </details>
+                    <% } %>
                 <% } %>
             </div>
         </div>

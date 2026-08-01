@@ -425,7 +425,7 @@ async function seed() {
             ["home.features.3.description", "Pas de surprise en fin de mois. Trafic non mesuré.", "Description feature 3", "textarea"],
             ["home.features.3.icon", "speed", "Icône feature 3", "text"],
             ["home.features.4.title", "Support humain", "Titre feature 4", "text"],
-            ["home.features.4.description", "Une équipe basée en Suisse, disponible 7j/7.", "Description feature 4", "textarea"],
+            ["home.features.4.description", "Un support humain en français, basé en Suisse — pas de robot, pas de sous-traitance.", "Description feature 4", "textarea"],
             ["home.features.4.icon", "support_agent", "Icône feature 4", "text"],
             // Section souveraineté : formulations volontairement factuelles.
             // À faire relire avant toute promesse plus forte (conformité, audits).
@@ -444,7 +444,7 @@ async function seed() {
             ["home.pricing.title", "Puissance brute. Prix juste.", "Titre section pricing", "text"],
             ["home.pricing.description", "Choisis l'offre qui correspond à ta communauté. Tous les serveurs incluent la protection DDoS et le déploiement instantané.", "Description section pricing", "textarea"],
             ["home.cta.title", "Prêt à déployer ?", "Titre section CTA", "text"],
-            ["home.cta.description", "Rejoins des centaines de communautés suisses qui font confiance à PinCloud pour leur hébergement.", "Description section CTA", "textarea"],
+            ["home.cta.description", "Rejoins les communautés suisses qui hébergent leurs serveurs chez PinCloud.", "Description section CTA", "textarea"],
             ["home.cta.button", "Configurer mon serveur", "Bouton section CTA", "text"],
             ["configurer.header.title", "Configurer mon serveur", "Titre page configurer", "text"],
             ["configurer.header.subtitle", "Déploie une infrastructure haute performance en quelques secondes. Sélectionne ta configuration ci-dessous.", "Sous-titre page configurer", "textarea"],
