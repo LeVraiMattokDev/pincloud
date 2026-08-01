@@ -1,7 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const { body, param, validationResult } = require("express-validator");
-const { query } = require("../config/database");
+const { pool, query } = require("../config/database");
 const { requireAdmin, requireStaffOrAdmin } = require("../middleware/auth");
 const { getContentBlocks } = require("../lib/content");
 const { getAllInvoices, getInvoiceById, getInvoiceByServerId, markInvoicePaid, cancelInvoice, createInvoice, fireAndForget } = require("../lib/billing");
@@ -105,18 +105,86 @@ function handleValidationErrors(view, title, extraData = {}) {
     };
 }
 
+// Garde commune sur les identifiants d'URL. Sans elle, « /admin/offers/abc/edit »
+// envoyait « abc » tel quel à PostgreSQL, qui répondait « invalid input syntax
+// for type integer » : l'admin voyait une page 500 au lieu d'un message. Les
+// routes serveurs/factures/tickets faisaient déjà ce contrôle à la main ; ce
+// helper l'applique partout de la même façon.
+//
+// Renvoie un tableau de middlewares à étaler dans la déclaration de route :
+//     router.get("/offers/:id/edit", ...validateId("/admin/offers"), handler)
+function validateId(redirectTo, message = "Identifiant invalide.") {
+    return [
+        param("id").isInt({ min: 1 }).withMessage(message),
+        (req, res, next) => {
+            const errors = validationResult(req);
+            if (!errors.isEmpty()) {
+                req.session.flash = { type: "error", message: errors.array()[0].msg };
+                return res.redirect(redirectTo);
+            }
+            next();
+        },
+    ];
+}
+
+// Longueurs réelles des colonnes varchar concernées, relevées dans
+// information_schema.columns. Elles ne valent pas toutes 255 : sans ces bornes,
+// une saisie trop longue partait en base et remontait en 500
+// (« value too long for type character varying(N) »).
+const MAXLEN = {
+    users: { name: 255, email: 255, phone: 50, address: 255, city: 100, postal_code: 20, country: 100, company: 255, vat_number: 50 },
+    offers: { slug: 50, name: 100, bandwidth: 100 },
+    offer_options: { name: 100 },
+    locations: { code: 20, name: 100, description: 255, flag: 10 },
+    categories: { slug: 50, name: 100, icon: 50 },
+    promo_codes: { code: 50, applicable_offer_slug: 50 },
+};
+
+// Message uniforme pour les dépassements de longueur.
+function tooLong(label, max) {
+    return `${label} ne peut pas dépasser ${max} caractères.`;
+}
+
+// Traduit un rowCount à 0 en « introuvable » plutôt qu'en faux succès : une
+// suppression sur un identifiant inexistant annonçait « supprimée » alors que
+// rien n'avait été touché.
+function deletionFlash(rowCount, successMessage, notFoundMessage) {
+    return rowCount > 0
+        ? { type: "success", message: successMessage }
+        : { type: "error", message: notFoundMessage };
+}
+
+// Statuts de serveur qui alimentent le MRR : uniquement le service en cours.
+// Voir le commentaire du tableau de bord pour le raisonnement.
+const MRR_BILLABLE_STATUSES = ["running"];
+
 // GET /admin
 router.get("/", async (req, res, next) => {
     try {
         const [users, servers, offers, billable] = await Promise.all([
-            query("SELECT COUNT(DISTINCT user_id) AS count FROM servers"),
+            // « Clients actifs » comptait COUNT(DISTINCT user_id) FROM servers,
+            // ce qui ne mesurait pas ce que la tuile annonce : les clients actifs
+            // sans serveur étaient exclus, et les comptes désactivés qui gardent
+            // un serveur restaient comptés (désactiver un compte ne bougeait pas
+            // le compteur). On compte donc les comptes clients actifs, ce qui
+            // correspond au libellé ; le nombre de serveurs a déjà sa propre tuile.
+            query("SELECT COUNT(*) AS count FROM users WHERE role = 'client' AND active = true"),
             query("SELECT COUNT(*) AS count FROM servers"),
             query("SELECT COUNT(*) AS count FROM offers WHERE active = true"),
             // Le MRR ne sommait que le prix des offres : les options souscrites
             // (RAM, stockage, sauvegardes…) n'étaient jamais comptées.
+            //
+            // Périmètre : seuls les serveurs en service produisent du revenu
+            // récurrent. Étaient comptés à tort :
+            //  - « suspended » : service coupé pour impayé ou expiration, plus
+            //    rien n'est encaissé tant qu'il n'est pas réactivé ;
+            //  - « pending » : jamais provisionné (mode dégradé sans Pterodactyl),
+            //    donc pas encore facturable.
+            // Suspendre un serveur à 30 €/mois ne changeait pas le MRR affiché.
             query(`SELECT s.id, o.price AS offer_price
                    FROM servers s
-                   LEFT JOIN offers o ON o.slug = s.offer_slug`),
+                   LEFT JOIN offers o ON o.slug = s.offer_slug
+                   WHERE s.status = ANY($1)`, [MRR_BILLABLE_STATUSES]),
         ]);
 
         const withTotals = await withMonthlyTotals(billable.rows);
@@ -366,7 +434,12 @@ router.post(
     "/tickets/:id/messages",
     [
         param("id").isInt().withMessage("ID invalide."),
-        body("message").trim().notEmpty().withMessage("Le message est requis."),
+        // Même borne que côté client (routes/support.js) : ticket_messages.message
+        // est en TEXT, donc rien ne casse en base, mais un message démesuré part
+        // en notification Discord et par e-mail. La réponse de l'équipe emprunte
+        // exactement les mêmes canaux que celle du client.
+        body("message").trim().notEmpty().withMessage("Le message est requis.")
+            .isLength({ max: 10000 }).withMessage("Le message ne peut pas dépasser 10000 caractères."),
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -551,13 +624,24 @@ router.get("/users/new", (req, res) => {
 router.post(
     "/users",
     [
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
-        body("email").isEmail().normalizeEmail().withMessage("Email invalide."),
-        body("phone").trim().notEmpty().withMessage("Le téléphone est requis."),
-        body("address").trim().notEmpty().withMessage("L'adresse est requise."),
-        body("city").trim().notEmpty().withMessage("La ville est requise."),
-        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis."),
-        body("country").trim().notEmpty().withMessage("Le pays est requis."),
+        body("name").trim().notEmpty().withMessage("Le nom est requis.")
+            .isLength({ max: MAXLEN.users.name }).withMessage(tooLong("Le nom", MAXLEN.users.name)),
+        body("email").isEmail().normalizeEmail().withMessage("Email invalide.")
+            .isLength({ max: MAXLEN.users.email }).withMessage(tooLong("L'email", MAXLEN.users.email)),
+        body("phone").trim().notEmpty().withMessage("Le téléphone est requis.")
+            .isLength({ max: MAXLEN.users.phone }).withMessage(tooLong("Le téléphone", MAXLEN.users.phone)),
+        body("address").trim().notEmpty().withMessage("L'adresse est requise.")
+            .isLength({ max: MAXLEN.users.address }).withMessage(tooLong("L'adresse", MAXLEN.users.address)),
+        body("city").trim().notEmpty().withMessage("La ville est requise.")
+            .isLength({ max: MAXLEN.users.city }).withMessage(tooLong("La ville", MAXLEN.users.city)),
+        body("postal_code").trim().notEmpty().withMessage("Le code postal est requis.")
+            .isLength({ max: MAXLEN.users.postal_code }).withMessage(tooLong("Le code postal", MAXLEN.users.postal_code)),
+        body("country").trim().notEmpty().withMessage("Le pays est requis.")
+            .isLength({ max: MAXLEN.users.country }).withMessage(tooLong("Le pays", MAXLEN.users.country)),
+        body("company").optional({ checkFalsy: true }).trim()
+            .isLength({ max: MAXLEN.users.company }).withMessage(tooLong("La société", MAXLEN.users.company)),
+        body("vat_number").optional({ checkFalsy: true }).trim()
+            .isLength({ max: MAXLEN.users.vat_number }).withMessage(tooLong("Le numéro de TVA", MAXLEN.users.vat_number)),
         body("password").isLength({ min: 8 }).withMessage("Mot de passe trop court."),
         body("role").isIn(["client", "admin", "staff"]).withMessage("Rôle invalide."),
     ],
@@ -611,7 +695,7 @@ router.post(
 );
 
 // GET /admin/users/:id/edit
-router.get("/users/:id/edit", async (req, res, next) => {
+router.get("/users/:id/edit", ...validateId("/admin/users", "Utilisateur introuvable."), async (req, res, next) => {
     try {
         const id = parseInt(req.params.id, 10);
         const [userResult, serversResult, invoicesResult, offersResult, locationsResult, creditTransactions] = await Promise.all([
@@ -1433,16 +1517,20 @@ function consumeFetchedEggs(req, offerId) {
 }
 
 // GET /admin/offers/:id/edit
-router.get("/offers/:id/edit", async (req, res, next) => {
+router.get("/offers/:id/edit", ...validateId("/admin/offers", "Offre introuvable."), async (req, res, next) => {
     try {
+        const id = parseInt(req.params.id, 10);
         const [offerResult, categories, locations, selectedLocations, eggsResult] = await Promise.all([
-            query("SELECT * FROM offers WHERE id = $1", [req.params.id]),
+            query("SELECT * FROM offers WHERE id = $1", [id]),
             query("SELECT * FROM categories WHERE active = true ORDER BY order_index, name"),
             query("SELECT * FROM locations WHERE active = true ORDER BY order_index, name"),
-            query("SELECT location_id FROM offer_locations WHERE offer_id = $1", [req.params.id]),
-            query("SELECT * FROM offer_eggs WHERE offer_id = $1 ORDER BY order_index, id", [req.params.id]),
+            query("SELECT location_id FROM offer_locations WHERE offer_id = $1", [id]),
+            query("SELECT * FROM offer_eggs WHERE offer_id = $1 ORDER BY order_index, id", [id]),
         ]);
-        if (offerResult.rows.length === 0) return res.redirect("/admin/offers");
+        if (offerResult.rows.length === 0) {
+            req.session.flash = { type: "error", message: "Offre introuvable." };
+            return res.redirect("/admin/offers");
+        }
         const offer = offerResult.rows[0];
         await ptero.ensureConfig();
         res.render("admin/offer-form", {
@@ -1521,11 +1609,14 @@ function validateOfferEggs(eggs) {
     return null;
 }
 
-async function saveOfferEggs(offerId, eggs) {
-    await query("DELETE FROM offer_eggs WHERE offer_id = $1", [offerId]);
+// `db` est soit le pool (via `query`), soit un client de transaction : la
+// création et la modification d'une offre passent désormais par une transaction,
+// les eggs doivent être écrits sur la même connexion pour être annulés avec elle.
+async function saveOfferEggs(db, offerId, eggs) {
+    await db.query("DELETE FROM offer_eggs WHERE offer_id = $1", [offerId]);
     for (let i = 0; i < eggs.length; i++) {
         const egg = eggs[i];
-        await query(
+        await db.query(
             `INSERT INTO offer_eggs (offer_id, pterodactyl_egg_id, name, docker_image, startup, environment, order_index)
              VALUES ($1, $2, $3, $4, $5, $6, $7)`,
             [
@@ -1539,6 +1630,65 @@ async function saveOfferEggs(offerId, eggs) {
             ]
         );
     }
+}
+
+// Bornes des ressources d'une offre. Seul `price` était validé : une offre
+// pouvait être enregistrée avec vcpu=-4, memory_mb=-2048, io=-10… et ces valeurs
+// partaient telles quelles dans l'appel de création Pterodactyl.
+//
+// Les champs sont facultatifs (le formulaire peut les laisser vides,
+// parseOfferBody applique alors un défaut) mais bornés dès qu'ils sont remplis.
+// Deux exceptions volontaires aux minimums à zéro, imposées par Pterodactyl :
+//  - swap_mb accepte -1, qui signifie « swap illimité » ;
+//  - io est un poids de 10 à 1000 (500 = normal), pas une quantité.
+const OFFER_RESOURCE_LIMITS = {
+    vcpu: { min: 0, max: 1024, label: "Le nombre de vCPU" },
+    ram_gb: { min: 0, max: 4096, label: "La RAM (Go)" },
+    storage_gb: { min: 0, max: 1048576, label: "Le stockage (Go)" },
+    memory_mb: { min: 0, max: 4194304, label: "La mémoire (Mo)" },
+    cpu_limit: { min: 0, max: 102400, label: "La limite CPU (%)" },
+    disk_mb: { min: 0, max: 1073741824, label: "Le disque (Mo)" },
+    swap_mb: { min: -1, max: 4194304, label: "Le swap (Mo)" },
+    io: { min: 10, max: 1000, label: "Le poids I/O" },
+    databases: { min: 0, max: 1000, label: "Le nombre de bases de données" },
+    backups: { min: 0, max: 1000, label: "Le nombre de sauvegardes" },
+    allocations: { min: 0, max: 1000, label: "Le nombre d'allocations" },
+};
+
+const offerResourceValidators = Object.entries(OFFER_RESOURCE_LIMITS).map(([field, { min, max, label }]) =>
+    body(field).optional({ checkFalsy: true }).isInt({ min, max })
+        .withMessage(`${label} doit être un entier entre ${min} et ${max}.`)
+);
+
+// Validateurs communs à la création et à la modification d'une offre.
+const offerCommonValidators = [
+    body("name").trim().notEmpty().withMessage("Le nom est requis.")
+        .isLength({ max: MAXLEN.offers.name }).withMessage(tooLong("Le nom", MAXLEN.offers.name)),
+    body("category_id").isInt({ min: 1 }).withMessage("La catégorie est requise."),
+    body("price").isFloat({ min: 0, max: 1000000 }).withMessage("Prix invalide."),
+    body("bandwidth").optional({ checkFalsy: true }).trim()
+        .isLength({ max: MAXLEN.offers.bandwidth }).withMessage(tooLong("La bande passante", MAXLEN.offers.bandwidth)),
+    body("order_index").optional({ checkFalsy: true }).isInt({ min: 0, max: 100000 })
+        .withMessage("L'ordre d'affichage doit être un entier positif."),
+    ...offerResourceValidators,
+];
+
+// Vérifie que les références saisies existent réellement. Sans ce contrôle, une
+// catégorie ou une localisation inexistante déclenchait une violation de clé
+// étrangère, donc une 500, au lieu d'un message dans le formulaire.
+async function validateOfferReferences(data) {
+    const category = await query("SELECT id FROM categories WHERE id = $1", [data.category_id]);
+    if (category.rows.length === 0) return "La catégorie sélectionnée n'existe pas.";
+
+    if (data.locationIds.length > 0) {
+        const found = await query("SELECT id FROM locations WHERE id = ANY($1)", [data.locationIds]);
+        const known = new Set(found.rows.map((row) => row.id));
+        const missing = data.locationIds.filter((id) => !known.has(id));
+        if (missing.length > 0) {
+            return `Localisation${missing.length > 1 ? "s" : ""} introuvable${missing.length > 1 ? "s" : ""} : ${missing.join(", ")}.`;
+        }
+    }
+    return null;
 }
 
 function parseOfferBody(body, existingSlug = null) {
@@ -1598,10 +1748,9 @@ function parseOfferBody(body, existingSlug = null) {
 router.post(
     "/offers",
     [
-        body("slug").trim().notEmpty().withMessage("Le slug est requis."),
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
-        body("category_id").isInt().withMessage("La catégorie est requise."),
-        body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+        body("slug").trim().notEmpty().withMessage("Le slug est requis.")
+            .isLength({ max: MAXLEN.offers.slug }).withMessage(tooLong("Le slug", MAXLEN.offers.slug)),
+        ...offerCommonValidators,
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -1629,23 +1778,39 @@ router.post(
 
         const data = parseOfferBody(req.body);
 
-        const eggsError = validateOfferEggs(data.eggs);
-        if (eggsError) {
+        // Rendu du formulaire en erreur, factorisé : plusieurs contrôles y mènent.
+        const fail = async (message) => {
             const formData = await loadFormData();
             return res.status(400).render("admin/offer-form", {
                 title: "Nouvelle offre - Admin",
                 active: "offers",
                 offer: null,
-                error: eggsError,
+                error: message,
                 values: req.body,
-                selected_location_ids: [],
+                selected_location_ids: data.locationIds,
                 eggs: data.eggs,
                 ...formData,
             });
-        }
+        };
 
+        const eggsError = validateOfferEggs(data.eggs);
+        if (eggsError) return fail(eggsError);
+
+        // Les références sont contrôlées AVANT l'INSERT, comme les eggs juste
+        // au-dessus : une catégorie ou une localisation inexistante doit produire
+        // un message, pas une violation de clé étrangère en cours d'écriture.
+        const referenceError = await validateOfferReferences(data);
+        if (referenceError) return fail(referenceError);
+
+        // L'offre, ses localisations et ses eggs formaient trois écritures
+        // indépendantes : si l'une des deux dernières échouait, l'offre restait
+        // en base, à moitié configurée et visible dans la liste, alors que
+        // l'admin n'avait vu qu'une 500. Tout est désormais atomique.
+        const client = await pool.connect();
         try {
-            const offerResult = await query(
+            await client.query("BEGIN");
+
+            const offerResult = await client.query(
                 `INSERT INTO offers (
                     slug, name, category_id, price, vcpu, ram_gb, storage_gb, bandwidth, features, featured, active, order_index,
                     pterodactyl_nest_id, pterodactyl_egg_id, pterodactyl_location_id,
@@ -1663,29 +1828,23 @@ router.post(
 
             const offerId = offerResult.rows[0].id;
             for (const locationId of data.locationIds) {
-                await query(
+                await client.query(
                     "INSERT INTO offer_locations (offer_id, location_id) VALUES ($1, $2)",
                     [offerId, locationId]
                 );
             }
-            await saveOfferEggs(offerId, data.eggs);
+            await saveOfferEggs(client, offerId, data.eggs);
 
+            await client.query("COMMIT");
             req.session.flash = { type: "success", message: "Offre créée." };
             res.redirect("/admin/offers");
         } catch (err) {
-            if (err.code === "23505") {
-                const formData = await loadFormData();
-                return res.status(400).render("admin/offer-form", {
-                    title: "Nouvelle offre - Admin",
-                    offer: null,
-                    error: "Ce slug est déjà utilisé.",
-                    values: req.body,
-                    selected_location_ids: [],
-                    eggs: data.eggs,
-                    ...formData,
-                });
-            }
+            await client.query("ROLLBACK").catch(() => {});
+            if (err.code === "23505") return fail("Ce slug est déjà utilisé.");
+            if (err.code === "23503") return fail("Une référence sélectionnée (catégorie ou localisation) n'existe plus.");
             next(err);
+        } finally {
+            client.release();
         }
     }
 );
@@ -1694,13 +1853,21 @@ router.post(
 router.post(
     "/offers/:id",
     [
-        param("id").isInt().withMessage("ID invalide."),
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
-        body("category_id").isInt().withMessage("La catégorie est requise."),
-        body("price").isFloat({ min: 0 }).withMessage("Prix invalide."),
+        param("id").isInt({ min: 1 }).withMessage("Identifiant invalide."),
+        ...offerCommonValidators,
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
+
+        // Un identifiant non numérique doit sortir avant tout accès à la base :
+        // loadFormData interroge offer_locations avec cet identifiant et
+        // reproduirait la 500 qu'on cherche à supprimer.
+        const idError = errors.array().find((e) => e.path === "id" || e.param === "id");
+        if (idError) {
+            req.session.flash = { type: "error", message: idError.msg };
+            return res.redirect("/admin/offers");
+        }
+
         const id = parseInt(req.params.id, 10);
         const loadFormData = async () => {
             const [categories, locations, selectedLocations] = await Promise.all([
@@ -1715,18 +1882,20 @@ router.post(
             };
         };
 
-        if (!errors.isEmpty()) {
+        const fail = async (message, eggs) => {
             const formData = await loadFormData();
             return res.status(400).render("admin/offer-form", {
                 title: "Modifier offre - Admin",
                 active: "offers",
                 offer: { id },
-                error: errors.array()[0].msg,
+                error: message,
                 values: req.body,
-                eggs: parseOfferEggs(req.body),
+                eggs: eggs || parseOfferEggs(req.body),
                 ...formData,
             });
-        }
+        };
+
+        if (!errors.isEmpty()) return fail(errors.array()[0].msg);
 
         try {
             const existing = await query("SELECT slug FROM offers WHERE id = $1", [id]);
@@ -1738,43 +1907,51 @@ router.post(
             const data = parseOfferBody(req.body, existing.rows[0].slug);
 
             const eggsError = validateOfferEggs(data.eggs);
-            if (eggsError) {
-                const formData = await loadFormData();
-                return res.status(400).render("admin/offer-form", {
-                    title: "Modifier offre - Admin",
-                    active: "offers",
-                    offer: { id },
-                    error: eggsError,
-                    values: req.body,
-                    eggs: data.eggs,
-                    ...formData,
-                });
-            }
+            if (eggsError) return fail(eggsError, data.eggs);
 
-            await query(
-                `UPDATE offers SET name=$1, category_id=$2, price=$3, vcpu=$4, ram_gb=$5, storage_gb=$6,
-                 bandwidth=$7, features=$8, featured=$9, active=$10, order_index=$11,
-                 pterodactyl_nest_id=$12, pterodactyl_egg_id=$13, pterodactyl_location_id=$14,
-                 memory_mb=$15, cpu_limit=$16, disk_mb=$17, swap_mb=$18, io=$19, databases=$20, backups=$21, allocations=$22
-                 WHERE id=$23`,
-                [
-                    data.name, data.category_id, data.price,
-                    data.vcpu, data.ram_gb, data.storage_gb, data.bandwidth,
-                    data.features, data.featured, data.active, data.order_index,
-                    data.pterodactyl_nest_id, data.pterodactyl_egg_id, data.pterodactyl_location_id,
-                    data.memory_mb, data.cpu_limit, data.disk_mb, data.swap_mb, data.io, data.databases, data.backups, data.allocations,
-                    id,
-                ]
-            );
+            const referenceError = await validateOfferReferences(data);
+            if (referenceError) return fail(referenceError, data.eggs);
 
-            await query("DELETE FROM offer_locations WHERE offer_id = $1", [id]);
-            for (const locationId of data.locationIds) {
-                await query(
-                    "INSERT INTO offer_locations (offer_id, location_id) VALUES ($1, $2)",
-                    [id, locationId]
+            // Même défaut qu'à la création, en pire : le DELETE des
+            // offer_locations était déjà validé quand l'INSERT suivant échouait,
+            // l'offre se retrouvait donc sans aucune localisation. Transaction.
+            const client = await pool.connect();
+            try {
+                await client.query("BEGIN");
+
+                await client.query(
+                    `UPDATE offers SET name=$1, category_id=$2, price=$3, vcpu=$4, ram_gb=$5, storage_gb=$6,
+                     bandwidth=$7, features=$8, featured=$9, active=$10, order_index=$11,
+                     pterodactyl_nest_id=$12, pterodactyl_egg_id=$13, pterodactyl_location_id=$14,
+                     memory_mb=$15, cpu_limit=$16, disk_mb=$17, swap_mb=$18, io=$19, databases=$20, backups=$21, allocations=$22
+                     WHERE id=$23`,
+                    [
+                        data.name, data.category_id, data.price,
+                        data.vcpu, data.ram_gb, data.storage_gb, data.bandwidth,
+                        data.features, data.featured, data.active, data.order_index,
+                        data.pterodactyl_nest_id, data.pterodactyl_egg_id, data.pterodactyl_location_id,
+                        data.memory_mb, data.cpu_limit, data.disk_mb, data.swap_mb, data.io, data.databases, data.backups, data.allocations,
+                        id,
+                    ]
                 );
+
+                await client.query("DELETE FROM offer_locations WHERE offer_id = $1", [id]);
+                for (const locationId of data.locationIds) {
+                    await client.query(
+                        "INSERT INTO offer_locations (offer_id, location_id) VALUES ($1, $2)",
+                        [id, locationId]
+                    );
+                }
+                await saveOfferEggs(client, id, data.eggs);
+
+                await client.query("COMMIT");
+            } catch (err) {
+                await client.query("ROLLBACK").catch(() => {});
+                if (err.code === "23503") return fail("Une référence sélectionnée (catégorie ou localisation) n'existe plus.", data.eggs);
+                throw err;
+            } finally {
+                client.release();
             }
-            await saveOfferEggs(id, data.eggs);
 
             req.session.flash = { type: "success", message: "Offre mise à jour." };
             res.redirect("/admin/offers");
@@ -1785,10 +1962,35 @@ router.post(
 );
 
 // POST /admin/offers/:id/delete
-router.post("/offers/:id/delete", async (req, res, next) => {
+router.post("/offers/:id/delete", ...validateId("/admin/offers", "Offre introuvable."), async (req, res, next) => {
     try {
-        await query("DELETE FROM offers WHERE id = $1", [req.params.id]);
-        req.session.flash = { type: "success", message: "Offre supprimée." };
+        const id = parseInt(req.params.id, 10);
+        const existing = await query("SELECT slug FROM offers WHERE id = $1", [id]);
+        if (existing.rows.length === 0) {
+            req.session.flash = { type: "error", message: "Offre introuvable." };
+            return res.redirect("/admin/offers");
+        }
+
+        // servers.offer_slug est un varchar sans clé étrangère : rien n'empêchait
+        // de supprimer une offre encore utilisée. La suppression réussissait en
+        // silence, les serveurs concernés perdaient leur prix (jointure à vide)
+        // et le MRR du tableau de bord baissait sans explication.
+        const used = await query(
+            "SELECT COUNT(*)::int AS count FROM servers WHERE offer_slug = $1",
+            [existing.rows[0].slug]
+        );
+        if (used.rows[0].count > 0) {
+            const n = used.rows[0].count;
+            req.session.flash = {
+                type: "error",
+                message: `Impossible de supprimer cette offre : elle est utilisée par ${n} serveur${n > 1 ? "s" : ""}. `
+                    + "Migre ou supprime ces serveurs d'abord, ou désactive simplement l'offre pour la retirer de la boutique.",
+            };
+            return res.redirect("/admin/offers");
+        }
+
+        const result = await query("DELETE FROM offers WHERE id = $1", [id]);
+        req.session.flash = deletionFlash(result.rowCount, "Offre supprimée.", "Offre introuvable.");
         res.redirect("/admin/offers");
     } catch (err) {
         next(err);
@@ -1836,10 +2038,10 @@ router.get("/options/new", async (req, res, next) => {
 });
 
 // GET /admin/options/:id/edit
-router.get("/options/:id/edit", async (req, res, next) => {
+router.get("/options/:id/edit", ...validateId("/admin/options", "Option introuvable."), async (req, res, next) => {
     try {
         const [optionResult, categories] = await Promise.all([
-            query("SELECT * FROM offer_options WHERE id = $1", [req.params.id]),
+            query("SELECT * FROM offer_options WHERE id = $1", [parseInt(req.params.id, 10)]),
             query("SELECT id, name, slug FROM categories ORDER BY order_index, name"),
         ]);
         if (optionResult.rows.length === 0) {
@@ -1860,6 +2062,27 @@ router.get("/options/:id/edit", async (req, res, next) => {
 });
 
 const OPTION_RESOURCE_TYPES = ["ram", "storage", "cpu", "backup", "database"];
+
+// Validateurs communs à la création et à la modification d'une option.
+const optionCommonValidators = [
+    body("category_id").isInt({ min: 1 }).withMessage("Une catégorie est requise."),
+    body("name").trim().notEmpty().withMessage("Le nom est requis.")
+        .isLength({ max: MAXLEN.offer_options.name }).withMessage(tooLong("Le nom", MAXLEN.offer_options.name)),
+    body("price_per_unit").isFloat({ min: 0, max: 1000000 }).withMessage("Prix par unité invalide."),
+    body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
+    body("min_value").isInt({ min: 0, max: 1000000 }).withMessage("Valeur minimale invalide."),
+    body("max_value").isInt({ min: 0, max: 1000000 }).withMessage("Valeur maximale invalide."),
+    body("step_value").isInt({ min: 1, max: 1000000 }).withMessage("Pas invalide."),
+    body("order_index").optional({ checkFalsy: true }).isInt({ min: 0, max: 100000 })
+        .withMessage("L'ordre d'affichage doit être un entier positif."),
+];
+
+// La catégorie n'était vérifiée que par isInt() : un identifiant inexistant
+// passait la validation et se heurtait à la clé étrangère, donc une 500.
+async function categoryExists(categoryId) {
+    const result = await query("SELECT id FROM categories WHERE id = $1", [categoryId]);
+    return result.rows.length > 0;
+}
 
 function parseOptionBody(body) {
     const resourceType = OPTION_RESOURCE_TYPES.includes(body.resource_type) ? body.resource_type : "ram";
@@ -1882,32 +2105,26 @@ function parseOptionBody(body) {
 // POST /admin/options
 router.post(
     "/options",
-    [
-        body("category_id").isInt().withMessage("Une catégorie est requise."),
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
-        body("price_per_unit").isFloat({ min: 0 }).withMessage("Prix par unité invalide."),
-        body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
-        body("min_value").isInt({ min: 0 }).withMessage("Valeur minimale invalide."),
-        body("max_value").isInt({ min: 0 }).withMessage("Valeur maximale invalide."),
-        body("step_value").isInt({ min: 1 }).withMessage("Pas invalide."),
-    ],
+    optionCommonValidators,
     async (req, res, next) => {
         const errors = validationResult(req);
         const loadCategories = async () => (await query("SELECT id, name, slug FROM categories ORDER BY order_index, name")).rows;
+        const fail = async (message) => res.status(400).render("admin/option-form", {
+            title: "Nouvelle option - Admin",
+            active: "options",
+            option: null,
+            error: message,
+            values: req.body,
+            categories: await loadCategories(),
+        });
 
-        if (!errors.isEmpty()) {
-            return res.status(400).render("admin/option-form", {
-                title: "Nouvelle option - Admin",
-                active: "options",
-                option: null,
-                error: errors.array()[0].msg,
-                values: req.body,
-                categories: await loadCategories(),
-            });
-        }
+        if (!errors.isEmpty()) return fail(errors.array()[0].msg);
 
         const data = parseOptionBody(req.body);
         try {
+            if (!(await categoryExists(data.category_id))) {
+                return fail("La catégorie sélectionnée n'existe pas.");
+            }
             await query(
                 `INSERT INTO offer_options (category_id, name, description, resource_type, min_value, max_value, step_value, price_per_unit, active, order_index)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
@@ -1925,38 +2142,44 @@ router.post(
 router.post(
     "/options/:id",
     [
-        param("id").isInt().withMessage("ID invalide."),
-        body("category_id").isInt().withMessage("Une catégorie est requise."),
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
-        body("price_per_unit").isFloat({ min: 0 }).withMessage("Prix par unité invalide."),
-        body("resource_type").isIn(OPTION_RESOURCE_TYPES).withMessage("Type de ressource invalide."),
-        body("min_value").isInt({ min: 0 }).withMessage("Valeur minimale invalide."),
-        body("max_value").isInt({ min: 0 }).withMessage("Valeur maximale invalide."),
-        body("step_value").isInt({ min: 1 }).withMessage("Pas invalide."),
+        param("id").isInt({ min: 1 }).withMessage("Identifiant invalide."),
+        ...optionCommonValidators,
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
+        const idError = errors.array().find((e) => e.path === "id" || e.param === "id");
+        if (idError) {
+            req.session.flash = { type: "error", message: idError.msg };
+            return res.redirect("/admin/options");
+        }
+
         const id = parseInt(req.params.id, 10);
         const loadCategories = async () => (await query("SELECT id, name, slug FROM categories ORDER BY order_index, name")).rows;
+        const fail = async (message) => res.status(400).render("admin/option-form", {
+            title: "Modifier option - Admin",
+            active: "options",
+            option: { id },
+            error: message,
+            values: req.body,
+            categories: await loadCategories(),
+        });
 
-        if (!errors.isEmpty()) {
-            return res.status(400).render("admin/option-form", {
-                title: "Modifier option - Admin",
-                active: "options",
-                option: { id },
-                error: errors.array()[0].msg,
-                values: req.body,
-                categories: await loadCategories(),
-            });
-        }
+        if (!errors.isEmpty()) return fail(errors.array()[0].msg);
 
         const data = parseOptionBody(req.body);
         try {
-            await query(
+            if (!(await categoryExists(data.category_id))) {
+                return fail("La catégorie sélectionnée n'existe pas.");
+            }
+            const result = await query(
                 `UPDATE offer_options SET category_id=$1, name=$2, description=$3, resource_type=$4, min_value=$5, max_value=$6, step_value=$7, price_per_unit=$8, active=$9, order_index=$10
                  WHERE id=$11`,
                 [data.category_id, data.name, data.description, data.resource_type, data.min_value, data.max_value, data.step_value, data.price_per_unit, data.active, data.order_index, id]
             );
+            if (result.rowCount === 0) {
+                req.session.flash = { type: "error", message: "Option introuvable." };
+                return res.redirect("/admin/options");
+            }
             req.session.flash = { type: "success", message: "Option mise à jour." };
             res.redirect("/admin/options");
         } catch (err) {
@@ -1966,10 +2189,10 @@ router.post(
 );
 
 // POST /admin/options/:id/delete
-router.post("/options/:id/delete", async (req, res, next) => {
+router.post("/options/:id/delete", ...validateId("/admin/options", "Option introuvable."), async (req, res, next) => {
     try {
-        await query("DELETE FROM offer_options WHERE id = $1", [req.params.id]);
-        req.session.flash = { type: "success", message: "Option supprimée." };
+        const result = await query("DELETE FROM offer_options WHERE id = $1", [parseInt(req.params.id, 10)]);
+        req.session.flash = deletionFlash(result.rowCount, "Option supprimée.", "Option introuvable.");
         res.redirect("/admin/options");
     } catch (err) {
         next(err);
@@ -2006,10 +2229,13 @@ router.get("/locations/new", (req, res) => {
 });
 
 // GET /admin/locations/:id/edit
-router.get("/locations/:id/edit", async (req, res, next) => {
+router.get("/locations/:id/edit", ...validateId("/admin/locations", "Localisation introuvable."), async (req, res, next) => {
     try {
-        const result = await query("SELECT * FROM locations WHERE id = $1", [req.params.id]);
-        if (result.rows.length === 0) return res.redirect("/admin/locations");
+        const result = await query("SELECT * FROM locations WHERE id = $1", [parseInt(req.params.id, 10)]);
+        if (result.rows.length === 0) {
+            req.session.flash = { type: "error", message: "Localisation introuvable." };
+            return res.redirect("/admin/locations");
+        }
         const location = result.rows[0];
         res.render("admin/location-form", {
             title: "Modifier localisation - Admin",
@@ -2023,10 +2249,29 @@ router.get("/locations/:id/edit", async (req, res, next) => {
     }
 });
 
+// Champs texte communs aux deux formulaires de localisation.
+const locationTextValidators = [
+    body("name").trim().notEmpty().withMessage("Le nom est requis.")
+        .isLength({ max: MAXLEN.locations.name }).withMessage(tooLong("Le nom", MAXLEN.locations.name)),
+    body("description").optional({ checkFalsy: true }).trim()
+        .isLength({ max: MAXLEN.locations.description }).withMessage(tooLong("La description", MAXLEN.locations.description)),
+    body("flag").optional({ checkFalsy: true }).trim()
+        .isLength({ max: MAXLEN.locations.flag }).withMessage(tooLong("Le drapeau", MAXLEN.locations.flag)),
+    body("pterodactyl_location_id").optional({ checkFalsy: true }).isInt({ min: 0 })
+        .withMessage("L'identifiant Pterodactyl doit être un entier positif."),
+    body("order_index").optional({ checkFalsy: true }).isInt({ min: 0, max: 100000 })
+        .withMessage("L'ordre d'affichage doit être un entier positif."),
+];
+
 function parseLocationBody(body) {
     return {
-        code: body.code.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-"),
-        name: body.name.trim(),
+        // `code` n'est saisissable qu'à la création : le formulaire de
+        // modification le renvoie en lecture seule et l'UPDATE ne le touche pas.
+        // L'accès direct `body.code.trim()` levait donc un TypeError non
+        // rattrapé — hors du try/catch de la route — dès qu'un POST arrivait
+        // sans ce champ, ce qui terminait le processus Node entier.
+        code: body.code ? body.code.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-") : "",
+        name: body.name ? body.name.trim() : "",
         description: body.description ? body.description.trim() : "",
         flag: body.flag ? body.flag.trim() : "",
         pterodactyl_location_id: parseInt(body.pterodactyl_location_id, 10) || null,
@@ -2039,8 +2284,9 @@ function parseLocationBody(body) {
 router.post(
     "/locations",
     [
-        body("code").trim().notEmpty().withMessage("Le code est requis."),
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        body("code").trim().notEmpty().withMessage("Le code est requis.")
+            .isLength({ max: MAXLEN.locations.code }).withMessage(tooLong("Le code", MAXLEN.locations.code)),
+        ...locationTextValidators,
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -2082,28 +2328,38 @@ router.post(
 router.post(
     "/locations/:id",
     [
-        param("id").isInt().withMessage("ID invalide."),
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        param("id").isInt({ min: 1 }).withMessage("Identifiant invalide."),
+        ...locationTextValidators,
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
+        const idError = errors.array().find((e) => e.path === "id" || e.param === "id");
+        if (idError) {
+            req.session.flash = { type: "error", message: idError.msg };
+            return res.redirect("/admin/locations");
+        }
+
+        const id = parseInt(req.params.id, 10);
         if (!errors.isEmpty()) {
             return res.status(400).render("admin/location-form", {
                 title: "Modifier localisation - Admin",
                 active: "locations",
-                location: { id: req.params.id },
+                location: { id },
                 error: errors.array()[0].msg,
                 values: req.body,
             });
         }
 
-        const id = parseInt(req.params.id, 10);
         const data = parseLocationBody(req.body);
         try {
-            await query(
+            const result = await query(
                 `UPDATE locations SET name=$1, description=$2, flag=$3, pterodactyl_location_id=$4, active=$5, order_index=$6 WHERE id=$7`,
                 [data.name, data.description, data.flag, data.pterodactyl_location_id, data.active, data.order_index, id]
             );
+            if (result.rowCount === 0) {
+                req.session.flash = { type: "error", message: "Localisation introuvable." };
+                return res.redirect("/admin/locations");
+            }
             req.session.flash = { type: "success", message: "Localisation mise à jour." };
             res.redirect("/admin/locations");
         } catch (err) {
@@ -2113,10 +2369,26 @@ router.post(
 );
 
 // POST /admin/locations/:id/delete
-router.post("/locations/:id/delete", async (req, res, next) => {
+router.post("/locations/:id/delete", ...validateId("/admin/locations", "Localisation introuvable."), async (req, res, next) => {
     try {
-        await query("DELETE FROM locations WHERE id = $1", [req.params.id]);
-        req.session.flash = { type: "success", message: "Localisation supprimée." };
+        const id = parseInt(req.params.id, 10);
+
+        // servers.location_id référence locations(id) sans ON DELETE : la base
+        // refusait la suppression par une violation de contrainte, que
+        // l'application laissait remonter en 500. On teste avant pour répondre.
+        const used = await query("SELECT COUNT(*)::int AS count FROM servers WHERE location_id = $1", [id]);
+        if (used.rows[0].count > 0) {
+            const n = used.rows[0].count;
+            req.session.flash = {
+                type: "error",
+                message: `Impossible de supprimer cette localisation : elle est utilisée par ${n} serveur${n > 1 ? "s" : ""}. `
+                    + "Déplace ou supprime ces serveurs d'abord, ou désactive simplement la localisation.",
+            };
+            return res.redirect("/admin/locations");
+        }
+
+        const result = await query("DELETE FROM locations WHERE id = $1", [id]);
+        req.session.flash = deletionFlash(result.rowCount, "Localisation supprimée.", "Localisation introuvable.");
         res.redirect("/admin/locations");
     } catch (err) {
         next(err);
@@ -2153,10 +2425,13 @@ router.get("/categories/new", (req, res) => {
 });
 
 // GET /admin/categories/:id/edit
-router.get("/categories/:id/edit", async (req, res, next) => {
+router.get("/categories/:id/edit", ...validateId("/admin/categories", "Catégorie introuvable."), async (req, res, next) => {
     try {
-        const result = await query("SELECT * FROM categories WHERE id = $1", [req.params.id]);
-        if (result.rows.length === 0) return res.redirect("/admin/categories");
+        const result = await query("SELECT * FROM categories WHERE id = $1", [parseInt(req.params.id, 10)]);
+        if (result.rows.length === 0) {
+            req.session.flash = { type: "error", message: "Catégorie introuvable." };
+            return res.redirect("/admin/categories");
+        }
         const category = result.rows[0];
         res.render("admin/category-form", {
             title: "Modifier catégorie - Admin",
@@ -2169,6 +2444,16 @@ router.get("/categories/:id/edit", async (req, res, next) => {
         next(err);
     }
 });
+
+// Champs texte communs aux deux formulaires de catégorie.
+const categoryTextValidators = [
+    body("name").trim().notEmpty().withMessage("Le nom est requis.")
+        .isLength({ max: MAXLEN.categories.name }).withMessage(tooLong("Le nom", MAXLEN.categories.name)),
+    body("icon").optional({ checkFalsy: true }).trim()
+        .isLength({ max: MAXLEN.categories.icon }).withMessage(tooLong("L'icône", MAXLEN.categories.icon)),
+    body("order_index").optional({ checkFalsy: true }).isInt({ min: 0, max: 100000 })
+        .withMessage("L'ordre d'affichage doit être un entier positif."),
+];
 
 function parseCategoryBody(body, existingSlug = null) {
     return {
@@ -2185,8 +2470,9 @@ function parseCategoryBody(body, existingSlug = null) {
 router.post(
     "/categories",
     [
-        body("slug").trim().notEmpty().withMessage("Le slug est requis."),
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        body("slug").trim().notEmpty().withMessage("Le slug est requis.")
+            .isLength({ max: MAXLEN.categories.slug }).withMessage(tooLong("Le slug", MAXLEN.categories.slug)),
+        ...categoryTextValidators,
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -2228,22 +2514,28 @@ router.post(
 router.post(
     "/categories/:id",
     [
-        param("id").isInt().withMessage("ID invalide."),
-        body("name").trim().notEmpty().withMessage("Le nom est requis."),
+        param("id").isInt({ min: 1 }).withMessage("Identifiant invalide."),
+        ...categoryTextValidators,
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
+        const idError = errors.array().find((e) => e.path === "id" || e.param === "id");
+        if (idError) {
+            req.session.flash = { type: "error", message: idError.msg };
+            return res.redirect("/admin/categories");
+        }
+
+        const id = parseInt(req.params.id, 10);
         if (!errors.isEmpty()) {
             return res.status(400).render("admin/category-form", {
                 title: "Modifier catégorie - Admin",
                 active: "categories",
-                category: { id: req.params.id },
+                category: { id },
                 error: errors.array()[0].msg,
                 values: req.body,
             });
         }
 
-        const id = parseInt(req.params.id, 10);
         try {
             const existing = await query("SELECT slug FROM categories WHERE id = $1", [id]);
             if (existing.rows.length === 0) {
@@ -2265,10 +2557,35 @@ router.post(
 );
 
 // POST /admin/categories/:id/delete
-router.post("/categories/:id/delete", async (req, res, next) => {
+router.post("/categories/:id/delete", ...validateId("/admin/categories", "Catégorie introuvable."), async (req, res, next) => {
     try {
-        await query("DELETE FROM categories WHERE id = $1", [req.params.id]);
-        req.session.flash = { type: "success", message: "Catégorie supprimée." };
+        const id = parseInt(req.params.id, 10);
+
+        // Deux dépendances, deux comportements de base différents, un seul
+        // message clair attendu côté admin :
+        //  - offers.category_id est ON DELETE RESTRICT : la base refusait par une
+        //    violation de contrainte, remontée telle quelle en 500 ;
+        //  - offer_options.category_id est ON DELETE CASCADE : la suppression
+        //    passait, mais emportait silencieusement toutes les options tarifaires
+        //    de la catégorie. On la refuse aussi, cette perte est invisible.
+        const [offers, options] = await Promise.all([
+            query("SELECT COUNT(*)::int AS count FROM offers WHERE category_id = $1", [id]),
+            query("SELECT COUNT(*)::int AS count FROM offer_options WHERE category_id = $1", [id]),
+        ]);
+        const usedBy = [];
+        if (offers.rows[0].count > 0) usedBy.push(`${offers.rows[0].count} offre${offers.rows[0].count > 1 ? "s" : ""}`);
+        if (options.rows[0].count > 0) usedBy.push(`${options.rows[0].count} option${options.rows[0].count > 1 ? "s" : ""}`);
+        if (usedBy.length > 0) {
+            req.session.flash = {
+                type: "error",
+                message: `Impossible de supprimer cette catégorie : elle est utilisée par ${usedBy.join(" et ")}. `
+                    + "Déplace ou supprime ces éléments d'abord, ou désactive simplement la catégorie.",
+            };
+            return res.redirect("/admin/categories");
+        }
+
+        const result = await query("DELETE FROM categories WHERE id = $1", [id]);
+        req.session.flash = deletionFlash(result.rowCount, "Catégorie supprimée.", "Catégorie introuvable.");
         res.redirect("/admin/categories");
     } catch (err) {
         next(err);
@@ -2343,14 +2660,38 @@ router.get("/invoices/new", async (req, res, next) => {
             error: null,
             values: {
                 user_id: req.query.user_id || "",
-                currency: "CHF",
-                due_date: dueDate.toISOString().slice(0, 10),
+                // « CHF » était codé en dur alors que la plateforme peut tourner
+                // en EUR : l'admin qui validait le formulaire tel quel émettait
+                // une facture en CHF au milieu de factures EUR, PDF compris.
+                currency: await getCurrency(),
+                // toISOString() convertit en UTC : passé 22 h en heure d'été
+                // suisse, l'échéance pré-remplie reculait d'un jour. Même
+                // classe de bug que la dérive des dates de code promo. On
+                // décale du fuseau local avant de tronquer.
+                due_date: new Date(dueDate.getTime() - dueDate.getTimezoneOffset() * 60000)
+                    .toISOString()
+                    .slice(0, 10),
             },
         });
     } catch (err) {
         next(err);
     }
 });
+
+// Devises acceptées sur une facture manuelle : la paire gérée par la
+// plateforme, plus la devise configurée si elle en sort.
+const BASE_INVOICE_CURRENCIES = ["EUR", "CHF"];
+async function allowedInvoiceCurrencies() {
+    let configured = "";
+    try {
+        configured = (await getCurrency() || "").toUpperCase();
+    } catch (err) {
+        configured = "";
+    }
+    return /^[A-Z]{3}$/.test(configured) && !BASE_INVOICE_CURRENCIES.includes(configured)
+        ? [...BASE_INVOICE_CURRENCIES, configured]
+        : BASE_INVOICE_CURRENCIES;
+}
 
 function parseInvoiceItems(text, currency) {
     if (!text) return [];
@@ -2378,10 +2719,25 @@ function parseInvoiceItems(text, currency) {
 router.post(
     "/invoices",
     [
-        body("user_id").isInt().withMessage("Un client est requis."),
+        body("user_id").isInt({ min: 1 }).withMessage("Un client est requis."),
         body("description").trim().notEmpty().withMessage("La description est requise."),
         body("amount").isFloat({ min: 0.01 }).withMessage("Le montant doit être supérieur à 0."),
-        body("currency").trim().isLength({ min: 3, max: 3 }).withMessage("Devise invalide (3 lettres)."),
+        // isLength({min:3,max:3}) acceptait « 123 » ou « zz9 ». Le PDF filtre les
+        // caractères non alphabétiques et affichait alors « 10.00 ZZ » : la devise
+        // imprimée ne correspondait plus à celle enregistrée.
+        body("currency").trim().toUpperCase()
+            .matches(/^[A-Z]{3}$/).withMessage("Devise invalide : trois lettres attendues (ex. EUR).")
+            .bail()
+            // Liste blanche courte, élargie à la devise configurée de la
+            // plateforme pour ne pas refuser le formulaire pré-rempli si elle
+            // sort de la paire EUR/CHF.
+            .custom(async (value) => {
+                const allowed = await allowedInvoiceCurrencies();
+                if (!allowed.includes(value)) {
+                    throw new Error(`Devise non gérée. Devises acceptées : ${allowed.join(", ")}.`);
+                }
+                return true;
+            }),
         body("due_date").optional({ checkFalsy: true }).isISO8601().withMessage("Date d'échéance invalide."),
     ],
     async (req, res, next) => {
@@ -2610,10 +2966,10 @@ router.get("/promo-codes/new", async (req, res, next) => {
 });
 
 // GET /admin/promo-codes/:id/edit
-router.get("/promo-codes/:id/edit", async (req, res, next) => {
+router.get("/promo-codes/:id/edit", ...validateId("/admin/promo-codes", "Code promo introuvable."), async (req, res, next) => {
     try {
         const [codeResult, offers, sponsors] = await Promise.all([
-            query("SELECT * FROM promo_codes WHERE id = $1", [req.params.id]),
+            query("SELECT * FROM promo_codes WHERE id = $1", [parseInt(req.params.id, 10)]),
             query("SELECT slug, name FROM offers ORDER BY order_index, name"),
             loadSponsors(),
         ]);
@@ -2634,6 +2990,23 @@ router.get("/promo-codes/:id/edit", async (req, res, next) => {
         next(err);
     }
 });
+
+// Validateurs communs aux deux formulaires de code promo. `code` n'y figure pas :
+// il n'est saisissable qu'à la création (la modification reprend l'existant).
+const promoCodeCommonValidators = [
+    body("discount_type").isIn(["percent", "fixed"]).withMessage("Type de réduction invalide."),
+    body("discount_value").isFloat({ min: 0.01, max: 1000000 }).withMessage("Valeur de réduction invalide."),
+    body("max_uses").optional({ checkFalsy: true }).isInt({ min: 1, max: 1000000 })
+        .withMessage("Le nombre maximum d'utilisations doit être un entier positif."),
+    body("applicable_offer_slug").optional({ checkFalsy: true }).trim()
+        .isLength({ max: MAXLEN.promo_codes.applicable_offer_slug })
+        .withMessage(tooLong("L'offre applicable", MAXLEN.promo_codes.applicable_offer_slug)),
+    body("owner_user_id").optional({ checkFalsy: true }).isInt({ min: 1 }).withMessage("Parrain invalide."),
+    body("reward_value").optional({ checkFalsy: true }).isFloat({ min: 0, max: 1000000 })
+        .withMessage("Valeur de récompense invalide."),
+    body("valid_from").optional({ checkFalsy: true }).isISO8601().withMessage("Date de début invalide."),
+    body("valid_to").optional({ checkFalsy: true }).isISO8601().withMessage("Date de fin invalide."),
+];
 
 function parsePromoCodeBody(body, existingCode = null) {
     // Sans parrain, les paramètres de récompense n'ont pas de sens : on les
@@ -2688,9 +3061,9 @@ function formatDateInput(value) {
 router.post(
     "/promo-codes",
     [
-        body("code").trim().notEmpty().withMessage("Le code est requis."),
-        body("discount_type").isIn(["percent", "fixed"]).withMessage("Type de réduction invalide."),
-        body("discount_value").isFloat({ min: 0.01 }).withMessage("Valeur de réduction invalide."),
+        body("code").trim().notEmpty().withMessage("Le code est requis.")
+            .isLength({ max: MAXLEN.promo_codes.code }).withMessage(tooLong("Le code", MAXLEN.promo_codes.code)),
+        ...promoCodeCommonValidators,
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -2770,12 +3143,17 @@ router.post(
 router.post(
     "/promo-codes/:id",
     [
-        param("id").isInt().withMessage("ID invalide."),
-        body("discount_type").isIn(["percent", "fixed"]).withMessage("Type de réduction invalide."),
-        body("discount_value").isFloat({ min: 0.01 }).withMessage("Valeur de réduction invalide."),
+        param("id").isInt({ min: 1 }).withMessage("Identifiant invalide."),
+        ...promoCodeCommonValidators,
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
+        const idError = errors.array().find((e) => e.path === "id" || e.param === "id");
+        if (idError) {
+            req.session.flash = { type: "error", message: idError.msg };
+            return res.redirect("/admin/promo-codes");
+        }
+
         const id = parseInt(req.params.id, 10);
         const loadOffers = async () => (await query("SELECT slug, name FROM offers ORDER BY order_index, name")).rows;
 
@@ -2846,10 +3224,13 @@ router.post(
 );
 
 // POST /admin/promo-codes/:id/toggle
-router.post("/promo-codes/:id/toggle", async (req, res, next) => {
+router.post("/promo-codes/:id/toggle", ...validateId("/admin/promo-codes", "Code promo introuvable."), async (req, res, next) => {
     try {
-        await query("UPDATE promo_codes SET active = NOT active WHERE id = $1", [req.params.id]);
-        req.session.flash = { type: "success", message: "État du code promo mis à jour." };
+        const result = await query(
+            "UPDATE promo_codes SET active = NOT active WHERE id = $1",
+            [parseInt(req.params.id, 10)]
+        );
+        req.session.flash = deletionFlash(result.rowCount, "État du code promo mis à jour.", "Code promo introuvable.");
         res.redirect("/admin/promo-codes");
     } catch (err) {
         next(err);
@@ -2857,10 +3238,10 @@ router.post("/promo-codes/:id/toggle", async (req, res, next) => {
 });
 
 // POST /admin/promo-codes/:id/delete
-router.post("/promo-codes/:id/delete", async (req, res, next) => {
+router.post("/promo-codes/:id/delete", ...validateId("/admin/promo-codes", "Code promo introuvable."), async (req, res, next) => {
     try {
-        await query("DELETE FROM promo_codes WHERE id = $1", [req.params.id]);
-        req.session.flash = { type: "success", message: "Code promo supprimé." };
+        const result = await query("DELETE FROM promo_codes WHERE id = $1", [parseInt(req.params.id, 10)]);
+        req.session.flash = deletionFlash(result.rowCount, "Code promo supprimé.", "Code promo introuvable.");
         res.redirect("/admin/promo-codes");
     } catch (err) {
         next(err);
@@ -2939,9 +3320,83 @@ router.get("/settings", async (req, res, next) => {
     }
 });
 
+// Réglages dont la valeur doit être un entier dans un intervalle. Ils étaient
+// enregistrés tels quels : EXPIRY_SUSPEND_GRACE_DAYS=-99 ou SMTP_PORT=notaport
+// étaient acceptés, réaffichés comme actifs par le formulaire, puis rejetés
+// silencieusement en aval par parseDays() — l'admin croyait avoir configuré
+// quelque chose qui ne s'appliquait pas.
+const NUMERIC_SETTINGS = {
+    EXPIRY_SUSPEND_GRACE_DAYS: { min: 0, max: 3650, label: "Le délai de tolérance avant suspension (jours)" },
+    EXPIRY_DELETE_AFTER_DAYS: { min: 0, max: 3650, label: "Le délai avant suppression (jours)" },
+    AUTO_BACKUP_INTERVAL_HOURS: { min: 0, max: 8760, label: "L'intervalle de sauvegarde (heures)" },
+    AUTO_RENEW_LEAD_DAYS: { min: 0, max: 365, label: "L'avance de renouvellement automatique (jours)" },
+    SMTP_PORT: { min: 1, max: 65535, label: "Le port SMTP" },
+    PTERODACTYL_DEFAULT_NEST_ID: { min: 1, max: 2147483647, label: "Le nest Pterodactyl par défaut" },
+    PTERODACTYL_DEFAULT_EGG_ID: { min: 1, max: 2147483647, label: "L'egg Pterodactyl par défaut" },
+    PTERODACTYL_DEFAULT_LOCATION_ID: { min: 1, max: 2147483647, label: "La localisation Pterodactyl par défaut" },
+};
+
+// Réglages booléens. « maybe » était accepté et se comportait comme « false ».
+const BOOLEAN_SETTINGS = {
+    MAIL_ENABLED: "L'activation des e-mails",
+    SMTP_SECURE: "Le mode SMTP sécurisé",
+};
+const BOOLEAN_VALUES = ["true", "false", "1", "0", "yes", "no", "on", "off"];
+
+// Réglages qui doivent être un code devise à trois lettres.
+const CURRENCY_SETTINGS = { CURRENCY: "La devise", STRIPE_CURRENCY: "La devise Stripe" };
+
+// Contrôle l'ensemble du formulaire avant d'écrire quoi que ce soit : un seul
+// champ invalide doit annuler tout l'enregistrement, pas en valider la moitié.
+function validateSettings(body) {
+    const value = (key) => (body[key] !== undefined ? String(body[key]).trim() : "");
+
+    for (const [key, { min, max, label }] of Object.entries(NUMERIC_SETTINGS)) {
+        const raw = value(key);
+        if (raw === "") continue; // vide = revient au défaut, c'est légitime
+        if (!/^-?\d+$/.test(raw) || Number(raw) < min || Number(raw) > max) {
+            return `${label} doit être un entier entre ${min} et ${max} (reçu « ${raw} »).`;
+        }
+    }
+
+    for (const [key, label] of Object.entries(BOOLEAN_SETTINGS)) {
+        const raw = value(key).toLowerCase();
+        if (raw === "") continue;
+        if (!BOOLEAN_VALUES.includes(raw)) {
+            return `${label} doit valoir true ou false (reçu « ${value(key)} »).`;
+        }
+    }
+
+    for (const [key, label] of Object.entries(CURRENCY_SETTINGS)) {
+        const raw = value(key);
+        if (raw === "") continue;
+        if (!/^[A-Za-z]{3}$/.test(raw)) {
+            return `${label} doit être un code à trois lettres (reçu « ${raw} »).`;
+        }
+    }
+
+    const baseUrl = value("APP_BASE_URL");
+    if (baseUrl !== "" && !/^https?:\/\/\S+$/i.test(baseUrl)) {
+        return "L'URL publique doit commencer par http:// ou https://.";
+    }
+
+    const from = value("MAIL_FROM_EMAIL");
+    if (from !== "" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(from)) {
+        return "L'adresse d'expédition des e-mails est invalide.";
+    }
+
+    return null;
+}
+
 // POST /admin/settings
 router.post("/settings", async (req, res, next) => {
     try {
+        const settingsError = validateSettings(req.body);
+        if (settingsError) {
+            req.session.flash = { type: "error", message: settingsError };
+            return res.redirect("/admin/settings");
+        }
+
         for (const key of SETTINGS_KEYS) {
             const value = req.body[key] !== undefined ? String(req.body[key]).trim() : "";
             // Champ secret laissé vide = valeur inchangée (elle n'est plus
@@ -3138,7 +3593,9 @@ router.get("/supervision", async (req, res, next) => {
 // POST /admin/supervision/errors/:id/resolve
 router.post(
     "/supervision/errors/:id/resolve",
-    [param("id").isInt().withMessage("ID invalide.")],
+    // Le validateur était déclaré mais validationResult() n'était jamais appelé :
+    // purement décoratif. parseInt("abc") donnait NaN, qui partait en base.
+    ...validateId("/admin/supervision"),
     async (req, res, next) => {
         try {
             const ok = await monitoring.resolveError(parseInt(req.params.id, 10));
@@ -3155,7 +3612,7 @@ router.post(
 // POST /admin/supervision/errors/:id/delete
 router.post(
     "/supervision/errors/:id/delete",
-    [param("id").isInt().withMessage("ID invalide.")],
+    ...validateId("/admin/supervision"),
     async (req, res, next) => {
         try {
             await monitoring.deleteError(parseInt(req.params.id, 10));
@@ -3199,7 +3656,7 @@ router.post(
 // POST /admin/supervision/incidents/:id/resolve
 router.post(
     "/supervision/incidents/:id/resolve",
-    [param("id").isInt().withMessage("ID invalide.")],
+    ...validateId("/admin/supervision"),
     async (req, res, next) => {
         try {
             const result = await query(
@@ -3219,11 +3676,11 @@ router.post(
 // POST /admin/supervision/incidents/:id/delete
 router.post(
     "/supervision/incidents/:id/delete",
-    [param("id").isInt().withMessage("ID invalide.")],
+    ...validateId("/admin/supervision"),
     async (req, res, next) => {
         try {
-            await query("DELETE FROM status_incidents WHERE id = $1", [parseInt(req.params.id, 10)]);
-            req.session.flash = { type: "success", message: "Incident supprimé." };
+            const result = await query("DELETE FROM status_incidents WHERE id = $1", [parseInt(req.params.id, 10)]);
+            req.session.flash = deletionFlash(result.rowCount, "Incident supprimé.", "Incident introuvable.");
             res.redirect("/admin/supervision");
         } catch (err) {
             next(err);

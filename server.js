@@ -289,6 +289,40 @@ app.use((req, res) => {
     });
 });
 
+// ---------------------- Filet contre l'arrêt du processus ----------------------
+//
+// Express 4 ne rattrape PAS les rejets d'un gestionnaire `async` : si un
+// handler lève avant son propre try/catch, l'erreur ne passe jamais par le
+// gestionnaire d'erreurs ci-dessus, elle devient un rejet non rattrapé — et
+// Node 22 arrête alors le processus.
+//
+// Ce n'est pas une hypothèse : une seule requête POST /admin/locations/:id sans
+// le champ `code` faisait tomber tout le site (parseLocationBody appelait
+// body.code.trim() hors du try). La cause est corrigée, mais la classe reste :
+// n'importe quel handler async peut refaire la même chose demain.
+//
+// On journalise et on RESTE debout. La requête fautive n'obtient pas de
+// réponse et expirera côté client — c'est une requête perdue, contre un service
+// entier auparavant. Le rejet est enregistré dans le journal de supervision
+// pour qu'il soit visible dans /admin/supervision, pas seulement dans pm2.
+process.on("unhandledRejection", (reason) => {
+    const err = reason instanceof Error ? reason : new Error(String(reason));
+    console.error("[Rejet non rattrapé]", err.message, err.stack);
+    monitoring
+        .recordError(err, { method: "ASYNC", path: "/<rejet non rattrapé>" }, 500)
+        .catch(() => {});
+});
+
+// Une exception non rattrapée laisse en revanche le processus dans un état
+// indéterminé : on trace puis on sort, et le superviseur (pm2) redémarre.
+process.on("uncaughtException", (err) => {
+    console.error("[Exception non rattrapée]", err && err.message, err && err.stack);
+    monitoring
+        .recordError(err, { method: "FATAL", path: "/<exception non rattrapée>" }, 500)
+        .catch(() => {})
+        .finally(() => process.exit(1));
+});
+
 app.listen(PORT, async () => {
     console.log(`PinCloud server running on http://localhost:${PORT}`);
 
