@@ -1812,11 +1812,16 @@ router.post(
             await client.query("BEGIN");
 
             const offerResult = await client.query(
+                // `currency` est écrit explicitement. Sans lui, l'INSERT
+                // retombait sur le défaut de colonne — resté à 'CHF' sur toute
+                // base créée avant le passage à l'EUR. L'offre naissait alors
+                // dans une devise que personne n'avait choisie, et c'est elle
+                // que Stripe encaissait.
                 `INSERT INTO offers (
-                    slug, name, category_id, price, vcpu, ram_gb, storage_gb, bandwidth, features, featured, active, order_index,
+                    slug, name, category_id, price, currency, vcpu, ram_gb, storage_gb, bandwidth, features, featured, active, order_index,
                     pterodactyl_nest_id, pterodactyl_egg_id, pterodactyl_location_id,
                     memory_mb, cpu_limit, disk_mb, swap_mb, io, databases, backups, allocations
-                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+                 ) VALUES ($1, $2, $3, $4, $24, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
                  RETURNING id`,
                 [
                     data.slug, data.name, data.category_id, data.price,
@@ -1824,6 +1829,7 @@ router.post(
                     data.features, data.featured, data.active, data.order_index,
                     data.pterodactyl_nest_id, data.pterodactyl_egg_id, data.pterodactyl_location_id,
                     data.memory_mb, data.cpu_limit, data.disk_mb, data.swap_mb, data.io, data.databases, data.backups, data.allocations,
+                    await getCurrency(),
                 ]
             );
 
@@ -1921,10 +1927,14 @@ router.post(
                 await client.query("BEGIN");
 
                 await client.query(
+                    // currency réaligné sur la boutique à chaque
+                    // enregistrement : une offre importée ou créée avant la
+                    // correction se remet d'aplomb dès qu'on l'ouvre.
                     `UPDATE offers SET name=$1, category_id=$2, price=$3, vcpu=$4, ram_gb=$5, storage_gb=$6,
                      bandwidth=$7, features=$8, featured=$9, active=$10, order_index=$11,
                      pterodactyl_nest_id=$12, pterodactyl_egg_id=$13, pterodactyl_location_id=$14,
-                     memory_mb=$15, cpu_limit=$16, disk_mb=$17, swap_mb=$18, io=$19, databases=$20, backups=$21, allocations=$22
+                     memory_mb=$15, cpu_limit=$16, disk_mb=$17, swap_mb=$18, io=$19, databases=$20, backups=$21, allocations=$22,
+                     currency=$24
                      WHERE id=$23`,
                     [
                         data.name, data.category_id, data.price,
@@ -1933,6 +1943,7 @@ router.post(
                         data.pterodactyl_nest_id, data.pterodactyl_egg_id, data.pterodactyl_location_id,
                         data.memory_mb, data.cpu_limit, data.disk_mb, data.swap_mb, data.io, data.databases, data.backups, data.allocations,
                         id,
+                        await getCurrency(),
                     ]
                 );
 

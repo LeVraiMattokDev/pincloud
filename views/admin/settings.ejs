@@ -62,7 +62,7 @@
             </div>
             <div>
                 <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise</label>
-                <input type="text" name="STRIPE_CURRENCY" value="<%= values.STRIPE_CURRENCY %>" placeholder="chf"
+                <input type="text" name="STRIPE_CURRENCY" value="<%= values.STRIPE_CURRENCY %>" placeholder="<%= (displayCurrency || 'EUR').toLowerCase() %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
@@ -173,7 +173,7 @@
             <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise d'affichage</label>
             <select name="CURRENCY" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 <option value="EUR" <%= values.CURRENCY === 'EUR' ? 'selected' : '' %>>EUR (€) — par défaut</option>
-                <option value="CHF" <%= values.CURRENCY === 'CHF' ? 'selected' : '' %>>CHF (CHF)</option>
+                <option value="CHF" <%= values.CURRENCY === 'CHF' ? 'selected' : '' %>>CHF (Fr.)</option>
             </select>
             <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Devise d'affichage de la boutique. Aucune conversion n'est appliquée : les prix saisis dans les offres et les options sont déjà exprimés dans cette devise.</p>
         </div>

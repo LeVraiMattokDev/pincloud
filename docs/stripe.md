@@ -103,7 +103,7 @@ Quand tout fonctionne en mode test :
 ## 7. Tarifs Stripe
 
 Stripe prélève des frais sur chaque transaction :
-- **2,9 % + 0,30 CHF** par transaction (tarif standard).
+- **2,9 % + 0,30** par transaction (tarif standard). Les frais sont prélevés dans la devise de ton compte Stripe, qui dépend du pays de l'entreprise — pas de la devise d'affichage de la boutique.
 - Pas de frais mensuels, pas de frais d'installation.
 
 ## Dépannage
