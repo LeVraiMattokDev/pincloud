@@ -14,6 +14,7 @@ const { generateToken: generateCsrfToken } = require("../middleware/csrf");
 const { generateInvoicePdf } = require("../lib/pdf");
 const { formatPrice, getCurrency } = require("../lib/currency");
 const { getSetting } = require("../lib/settings");
+const activity = require("../lib/activity");
 const {
     getBalance: getCreditBalance,
     listTransactions: listCreditTransactions,
@@ -1517,9 +1518,11 @@ router.get(
             // Crédit du propriétaire, pour le rappeler au moment de renouveler :
             // un client oubliait qu'il avait un avoir à dépenser.
             let creditBalance = 0;
+            let serverActivity = [];
             if (isOwner) {
                 try {
                     creditBalance = await getCreditBalance(server.user_id);
+                    serverActivity = await activity.forServer(server.id, 30);
                     const changeable = await listChangeableOffers(server);
                     currentOffer = changeable.current;
                     pendingOfferChange = await getPendingChange(server.id);
@@ -1543,6 +1546,8 @@ router.get(
                 pendingOfferChange,
                 creditBalance,
                 autoRenewLeadDays: await getLeadDays(),
+                serverActivity,
+                activityLabel: activity.actionLabel,
                 pteroStatus,
                 pteroError,
                 eggs,
@@ -1606,6 +1611,7 @@ router.post(
             if (!context) return;
 
             await ptero.sendPowerAction(context.server.pterodactyl_uuid, req.body.signal);
+            await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.power", detail: req.body.signal });
             req.session.flash = { type: "success", message: `Action "${req.body.signal}" envoyée.` };
             return res.redirect(`/servers/${req.params.id}`);
         } catch (err) {
@@ -1736,6 +1742,12 @@ router.post(
                 return res.redirect(`/servers/${server.id}#offre`);
             }
 
+            await activity.log({
+                req, serverId: server.id, serverName: server.name,
+                action: "server.offer_change_requested",
+                detail: `${result.kind === "downgrade" ? "descente" : "montée"} vers ${result.quote.target.name}`,
+            });
+
             // Descente en gamme : appliquée sur-le-champ, rien à encaisser.
             if (result.kind === "downgrade") {
                 req.session.flash = {
@@ -1863,6 +1875,10 @@ router.post(
             // Une demande de changement de gamme en attente n'a plus d'objet.
             await cancelPendingChange(server.id);
 
+            // Journalisé AVANT le DELETE : ensuite server_id passe à NULL
+            // (ON DELETE SET NULL), le nom conservé dans le detail garde l'entrée
+            // lisible.
+            await activity.log({ req, serverId: server.id, serverName: server.name, action: "server.cancelled", detail: "résiliation par le client" });
             await query("DELETE FROM servers WHERE id = $1", [server.id]);
 
             // Pterodactyl après la base : irréversible, on ne le déclenche
@@ -1944,6 +1960,7 @@ router.post(
 
             await ptero.updateServerEgg(server.pterodactyl_server_id, nestId, eggId);
             await ptero.reinstallServer(server.pterodactyl_server_id);
+            await activity.log({ req, serverId: server.id, serverName: server.name, action: "server.reinstall", detail: `egg #${eggId}` });
 
             req.session.flash = {
                 type: "success",
@@ -2059,6 +2076,7 @@ router.post("/servers/:id/backups", backupLimiter, async (req, res, next) => {
     try {
         const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 100) : "";
         await ptero.createBackup(context.server.pterodactyl_uuid, name);
+        await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.backup_created", detail: name || null });
         req.session.flash = { type: "success", message: "Sauvegarde lancée. Elle apparaîtra ici une fois terminée." };
     } catch (err) {
         // Cas courant : quota de slots atteint (l'option facturée fixe la limite).
@@ -2191,6 +2209,7 @@ router.post("/servers/:id/databases", databaseLimiter, async (req, res, next) =>
             host: database.host,
             password: database.password,
         };
+        await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.database_created", detail: database && database.name ? database.name : null });
         req.session.flash = { type: "success", message: "Base de données créée. Note le mot de passe, il ne sera plus affiché." };
     } catch (err) {
         req.session.flash = { type: "error", message: "Création impossible : " + err.message };
@@ -2224,6 +2243,7 @@ router.post("/servers/:id/databases/:databaseId/delete", databaseLimiter, async 
     if (!context) return;
     try {
         await ptero.deleteDatabase(context.server.pterodactyl_uuid, req.params.databaseId);
+        await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.database_deleted", detail: `base #${req.params.databaseId}` });
         req.session.flash = { type: "success", message: "Base de données supprimée." };
     } catch (err) {
         req.session.flash = { type: "error", message: "Suppression impossible : " + err.message };
@@ -2238,6 +2258,7 @@ router.post("/servers/:id/backups/:backupId/restore", backupLimiter, async (req,
     if (!context) return;
     try {
         await ptero.restoreBackup(context.server.pterodactyl_uuid, req.params.backupId);
+        await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.backup_restored", detail: `sauvegarde #${req.params.backupId}` });
         req.session.flash = { type: "success", message: "Restauration lancée. Le serveur redémarrera automatiquement." };
     } catch (err) {
         req.session.flash = { type: "error", message: "Restauration impossible : " + err.message };
@@ -2258,6 +2279,7 @@ router.post("/servers/:id/backups/:backupId/delete", backupLimiter, async (req, 
     if (!context) return;
     try {
         await ptero.deleteBackup(context.server.pterodactyl_uuid, req.params.backupId);
+        await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.backup_deleted", detail: `sauvegarde #${req.params.backupId}` });
         req.session.flash = { type: "success", message: "Sauvegarde supprimée." };
     } catch (err) {
         req.session.flash = { type: "error", message: "Suppression impossible : " + err.message };
@@ -2634,6 +2656,7 @@ router.post(
             // Affichage unique : la session ne le porte que jusqu'au prochain
             // rendu de la fiche serveur, qui l'efface en le lisant.
             req.session.sftpPassword = password;
+            await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.sftp_password_reset" });
             req.session.flash = {
                 type: "success",
                 message: "Nouveau mot de passe SFTP généré. Note-le maintenant, il ne sera plus affiché.",
@@ -2739,6 +2762,7 @@ router.post(
                         "Le serveur n'étant pas encore lié au panel de jeu, l'accès à la console et aux fichiers ne sera actif qu'ensuite.",
                 };
             }
+            await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.collaborator_added", detail: result.user.email });
             return res.redirect(`/servers/${context.id}#collaborateurs`);
         } catch (err) {
             console.error("Add collaborator error", err.message);
@@ -2790,6 +2814,7 @@ router.post(
                 req.session.flash = { type: "error", message: "Ce collaborateur n'a pas accès à ce serveur." };
                 return res.redirect(`/servers/${context.id}#collaborateurs`);
             }
+            await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.collaborator_removed", detail: target ? target.email : `utilisateur #${req.params.userId}` });
 
             // Le panel est traité en « best effort » : l'accès PinCloud doit
             // disparaître dans tous les cas, sinon un panel indisponible

@@ -10,6 +10,7 @@ const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoic
 const { getSettings, setSetting } = require("../lib/settings");
 const { withExpiry, setServerExpiry, extendServerExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const { applyPaidOfferChange } = require("../lib/offerchange");
+const activity = require("../lib/activity");
 const ptero = require("../lib/pterodactyl");
 const stripeLib = require("../lib/stripe");
 const discord = require("../lib/discord");
@@ -900,7 +901,7 @@ router.get(
         }
 
         try {
-            const [serverResult, invoicesResult, periodsResult, offerChangesResult] = await Promise.all([
+            const [serverResult, invoicesResult, periodsResult, offerChangesResult, activityRows] = await Promise.all([
                 query(
                     `SELECT s.*,
                             u.name AS user_name, u.email AS user_email,
@@ -931,6 +932,7 @@ router.get(
                      ORDER BY c.created_at DESC`,
                     [req.params.id]
                 ),
+                activity.forServer(req.params.id, 50),
             ]);
 
             if (serverResult.rows.length === 0) {
@@ -945,6 +947,8 @@ router.get(
                 server: withExpiry(await withMonthlyTotals(serverResult.rows[0])),
                 invoices: invoicesResult.rows,
                 offerChanges: offerChangesResult.rows,
+                activityRows,
+                activityLabel: activity.actionLabel,
                 billingPeriods: periodsResult.rows,
                 panelUrl: serverResult.rows[0].pterodactyl_uuid
                     ? ptero.getPanelUrl(serverResult.rows[0].pterodactyl_uuid)

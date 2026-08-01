@@ -228,5 +228,23 @@
                 <% }) %>
             </div>
         <% } %>
+
+        <%# Journal d'activité : qui a fait quoi, pour le support. %>
+        <% if (typeof activityRows !== 'undefined' && activityRows.length > 0) { %>
+            <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-6 border-b-border-width-thin border-on-surface pb-4">Activité récente</h3>
+            <ul class="space-y-2 font-body-md text-body-md">
+                <% activityRows.forEach(a => { %>
+                    <li class="border-border-width-thin border-on-surface p-3 bg-surface-container-lowest">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <span class="font-bold"><%= activityLabel(a.action) %></span>
+                            <span class="font-label-sm text-label-sm text-on-surface-variant whitespace-nowrap"><%= new Date(a.created_at).toLocaleString('fr-CH') %></span>
+                        </div>
+                        <div class="font-label-sm text-label-sm text-on-surface-variant mt-1">
+                            <%= a.actor_name || 'Compte supprimé' %><% if (a.detail) { %> — <%= a.detail %><% } %><% if (a.ip_address) { %> · <%= a.ip_address %><% } %>
+                        </div>
+                    </li>
+                <% }) %>
+            </ul>
+        <% } %>
     </div>
 </div>

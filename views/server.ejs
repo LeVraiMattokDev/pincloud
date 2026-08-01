@@ -166,9 +166,13 @@
                 tabs.push({ id: 'acces', label: 'Accès', icon: 'key', anchors: ['sftp', 'collaborateurs'] });
             }
             if (hasBilling) {
-                // « offre » est ancré sur le même onglet : le changement de
-                // gamme est une décision d'abonnement, pas de configuration.
-                tabs.push({ id: 'abonnement', label: 'Abonnement', icon: 'receipt_long', anchors: ['abonnement', 'offre'] });
+                // « offre » et « resiliation » sont ancrés sur le même onglet :
+                // ce sont des décisions d'abonnement, pas de configuration.
+                tabs.push({ id: 'abonnement', label: 'Abonnement', icon: 'receipt_long', anchors: ['abonnement', 'offre', 'resiliation'] });
+            }
+            const hasActivity = isOwner && typeof serverActivity !== 'undefined' && serverActivity.length > 0;
+            if (hasActivity) {
+                tabs.push({ id: 'activite', label: 'Activité', icon: 'history', anchors: ['activite'] });
             }
         %>
 
@@ -1248,6 +1252,29 @@
                                         </button>
                                     </form>
                                 </details>
+                            </section>
+                        </div>
+                    <% } %>
+
+                    <% if (hasActivity) { %>
+                        <div data-tab-panel="activite" id="server-panel-activite" role="tabpanel"
+                             aria-labelledby="server-tab-activite" class="flex flex-col gap-gutter">
+                            <section id="activite" class="bg-surface brutal-border brutal-shadow p-6">
+                                <h3 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2">Activité récente</h3>
+                                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Les actions conséquentes effectuées sur ce serveur, les plus récentes en premier.</p>
+                                <ul class="space-y-2 font-body-md text-body-md">
+                                    <% serverActivity.forEach(a => { %>
+                                        <li class="border-border-width-thin border-on-surface p-3 bg-surface-container-lowest">
+                                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                                <span class="font-bold"><%= activityLabel(a.action) %></span>
+                                                <time datetime="<%= new Date(a.created_at).toISOString() %>" class="font-label-sm text-label-sm text-on-surface-variant whitespace-nowrap"><%= new Date(a.created_at).toLocaleString('fr-CH') %></time>
+                                            </div>
+                                            <div class="font-label-sm text-label-sm text-on-surface-variant mt-1">
+                                                <%= a.actor_name || 'Compte supprimé' %><% if (a.detail) { %> — <%= a.detail %><% } %>
+                                            </div>
+                                        </li>
+                                    <% }) %>
+                                </ul>
                             </section>
                         </div>
                     <% } %>
