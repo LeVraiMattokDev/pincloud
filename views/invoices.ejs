@@ -9,63 +9,257 @@
 
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <%- include('partials/flash') %>
-        <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+
+        <%
+            // Les filtres vivent dans l'URL : la page fonctionne sans
+            // JavaScript et un lien reste partageable.
+            function buildUrl(overrides) {
+                const params = new URLSearchParams();
+                const merged = Object.assign({ vue: viewKey, tri: sortKey, q: search }, overrides);
+                Object.keys(merged).forEach(key => {
+                    if (merged[key]) params.set(key, merged[key]);
+                });
+                const qs = params.toString();
+                return qs ? `/invoices?${qs}` : '/invoices';
+            }
+
+            function money(value, cur) {
+                return `${parseFloat(value || 0).toFixed(2)} ${cur}`;
+            }
+
+            // Somme des impayés, ventilée par devise : la plateforme peut avoir
+            // basculé EUR/CHF en cours de route, additionner les deux donnerait
+            // un total faux.
+            const dueAmounts = amounts.filter(row => row.unpaid > 0);
+        %>
+
+        <header class="mb-6 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <div>
                 <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Mes factures</h1>
-                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Historique et suivi de tes factures.</p>
+                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Ce que tu dois, ce que tu as réglé.</p>
             </div>
             <a href="/dashboard" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au dashboard</a>
         </header>
 
-        <% if (typeof creditBalance !== 'undefined' && creditBalance > 0) { %>
-            <div class="mb-8 p-4 bg-secondary-container text-on-secondary-container brutal-border brutal-shadow flex flex-wrap items-center justify-between gap-3">
-                <span class="font-body-md text-body-md">
-                    <strong class="uppercase font-label-sm text-label-sm">Crédit disponible :</strong>
-                    <strong><%= parseFloat(creditBalance).toFixed(2) %> <%= currency %></strong> — déductible de tes prochaines factures.
-                </span>
-                <a href="/parrainage" class="font-label-sm text-label-sm uppercase underline">Voir mon parrainage</a>
+        <%# Bandeau de synthèse : la réponse à « est-ce que je dois quelque chose ? » avant toute lecture du tableau. %>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+            <div class="p-5 brutal-border brutal-shadow <%= counts['en-retard'] > 0 ? 'bg-error-container text-on-error-container' : counts['a-payer'] > 0 ? 'bg-surface' : 'bg-secondary-container text-on-secondary-container' %>">
+                <div class="font-label-sm text-label-sm uppercase opacity-80">À payer</div>
+                <div class="font-headline-md text-headline-md mt-1">
+                    <% if (dueAmounts.length === 0) { %>
+                        Rien à régler
+                    <% } else { %>
+                        <%= dueAmounts.map(row => money(row.unpaid, row.currency)).join(' + ') %>
+                    <% } %>
+                </div>
+                <div class="font-body-md text-body-md mt-1 opacity-80">
+                    <%= counts['a-payer'] %> facture<%= counts['a-payer'] > 1 ? 's' : '' %> en attente<% if (counts['en-retard'] > 0) { %>, dont <strong><%= counts['en-retard'] %> en retard</strong><% } %>
+                </div>
             </div>
-        <% } %>
+
+            <div class="p-5 bg-surface brutal-border brutal-shadow">
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant">Crédit disponible</div>
+                <div class="font-headline-md text-headline-md mt-1"><%= money(creditBalance, currency) %></div>
+                <div class="font-body-md text-body-md mt-1 text-on-surface-variant">
+                    <% if (parseFloat(creditBalance) > 0) { %>
+                        Déduit automatiquement de ta prochaine facture. <a href="/parrainage" class="underline hover:text-primary">Mon parrainage</a>
+                    <% } else { %>
+                        <a href="/parrainage" class="underline hover:text-primary">Gagne du crédit en parrainant</a>
+                    <% } %>
+                </div>
+            </div>
+
+            <div class="p-5 bg-surface brutal-border brutal-shadow">
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant">Total réglé</div>
+                <div class="font-headline-md text-headline-md mt-1">
+                    <% const paidAmounts = amounts.filter(row => row.paid > 0); %>
+                    <%= paidAmounts.length ? paidAmounts.map(row => money(row.paid, row.currency)).join(' + ') : money(0, currency) %>
+                </div>
+                <div class="font-body-md text-body-md mt-1 text-on-surface-variant"><%= counts.payees %> facture<%= counts.payees > 1 ? 's' : '' %> payée<%= counts.payees > 1 ? 's' : '' %></div>
+            </div>
+        </div>
+
+        <nav aria-label="Filtres de statut" class="flex flex-wrap gap-2 mb-4">
+            <% viewKeys.forEach(key => { %>
+                <a href="<%= buildUrl({ vue: key }) %>"
+                   <%- viewKey === key ? 'aria-current="page"' : '' %>
+                   class="inline-flex items-center gap-2 px-4 py-2 font-label-sm text-label-sm uppercase brutal-border transition-all <%= viewKey === key ? 'bg-on-surface text-surface brutal-shadow' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
+                    <%= views[key].label %>
+                    <span class="px-1.5 py-0.5 text-[11px] leading-none <%= viewKey === key ? 'bg-surface text-on-surface' : 'bg-surface-variant text-on-surface' %>"><%= counts[key] %></span>
+                </a>
+            <% }) %>
+        </nav>
+
+        <div class="mb-8 flex flex-col lg:flex-row lg:items-end gap-4">
+            <form action="/invoices" method="GET" class="flex flex-wrap items-end gap-3 grow">
+                <input type="hidden" name="vue" value="<%= viewKey %>">
+                <input type="hidden" name="tri" value="<%= sortKey %>">
+                <div class="grow min-w-[200px]">
+                    <label for="q" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Rechercher</label>
+                    <input type="search" id="q" name="q" value="<%= search %>" placeholder="Numéro, description ou serveur"
+                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                </div>
+                <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-5 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Filtrer</button>
+                <% if (search) { %>
+                    <a href="<%= buildUrl({ q: '' }) %>" class="font-label-sm text-label-sm uppercase px-5 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">Effacer</a>
+                <% } %>
+            </form>
+
+            <div>
+                <span class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Trier par</span>
+                <div class="flex flex-wrap gap-2">
+                    <% Object.keys(sorts).forEach(key => { %>
+                        <a href="<%= buildUrl({ tri: key }) %>"
+                           class="px-3 py-2 font-label-sm text-label-sm uppercase border-border-width-thin border-on-surface transition-all <%= sortKey === key ? 'bg-secondary-container text-on-secondary-container brutal-shadow-sm' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
+                            <%= sorts[key].label %>
+                        </a>
+                    <% }) %>
+                </div>
+            </div>
+        </div>
 
         <% if (invoices.length === 0) { %>
             <div class="bg-surface brutal-border brutal-shadow p-8 text-center">
-                <h2 class="font-headline-md text-headline-md uppercase mb-4">Aucune facture</h2>
-                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Tu n'as pas encore de facture.</p>
-                <a href="/configurer" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Configurer un serveur</a>
+                <h2 class="font-headline-md text-headline-md uppercase mb-4">
+                    <%= search ? 'Aucun résultat' : counts.toutes === 0 ? 'Aucune facture' : 'Rien dans cet onglet' %>
+                </h2>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                    <% if (search) { %>
+                        Aucune facture ne correspond à « <%= search %> ».
+                        <a href="<%= buildUrl({ q: '' }) %>" class="text-primary underline">Effacer la recherche</a>
+                    <% } else if (counts.toutes === 0) { %>
+                        Tu n'as pas encore de facture.
+                    <% } else if (viewKey === 'a-payer' || viewKey === 'en-retard') { %>
+                        Tout est réglé. Rien ne t'attend ici.
+                    <% } else { %>
+                        Aucune facture dans cette catégorie.
+                    <% } %>
+                </p>
+                <% if (counts.toutes === 0) { %>
+                    <a href="/configurer" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Configurer un serveur</a>
+                <% } %>
             </div>
         <% } else { %>
-            <div class="bg-surface brutal-border brutal-shadow overflow-x-auto">
-                <table class="w-full text-left whitespace-nowrap">
+            <%#
+                Deux rendus pour une même liste. Le tableau passait en
+                défilement horizontal sur mobile (whitespace-nowrap + overflow-x)
+                : le montant et le bouton de paiement sortaient de l'écran, donc
+                la facture était illisible là où elle est le plus consultée.
+                En dessous de md, la liste devient donc des cartes.
+            %>
+            <ul class="md:hidden space-y-4">
+                <% invoices.forEach(inv => { %>
+                    <li class="bg-surface brutal-border brutal-shadow p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <a href="/invoices/<%= inv.id %>" class="font-bold hover:text-primary hover:underline"><%= inv.invoice_number %></a>
+                                <div class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= inv.description || inv.server_name || 'Facture' %></div>
+                            </div>
+                            <span class="shrink-0 inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase whitespace-nowrap
+                                <%= inv.is_overdue ? 'bg-error-container text-on-error-container' : inv.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : inv.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-tertiary-container text-on-tertiary-container' %>">
+                                <%= inv.is_overdue ? 'En retard' : inv.status === 'paid' ? 'Payée' : inv.status === 'cancelled' ? 'Annulée' : 'À payer' %>
+                            </span>
+                        </div>
+                        <div class="font-headline-md text-headline-md mt-3"><%= money(inv.amount, inv.currency) %></div>
+                        <div class="font-label-sm text-label-sm text-on-surface-variant mt-1">
+                            <% if (inv.status === 'paid') { %>
+                                Payée le <%= new Date(inv.paid_at || inv.created_at).toLocaleDateString('fr-CH') %>
+                            <% } else if (inv.status === 'cancelled') { %>
+                                Émise le <%= new Date(inv.created_at).toLocaleDateString('fr-CH') %>
+                            <% } else { %>
+                                Échéance le <%= new Date(inv.due_date).toLocaleDateString('fr-CH') %>
+                                <% if (inv.is_overdue) { %>
+                                    — dépassée de <%= Math.abs(inv.days_to_due) %> jour<%= Math.abs(inv.days_to_due) > 1 ? 's' : '' %>
+                                <% } else if (inv.days_to_due === 0) { %>
+                                    — c'est aujourd'hui
+                                <% } %>
+                            <% } %>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mt-4">
+                            <% if (inv.status === 'unpaid') { %>
+                                <form action="/invoices/<%= inv.id %>/pay" method="POST" class="grow">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <% if (parseFloat(creditBalance) > 0) { %><input type="hidden" name="use_credit" value="1"><% } %>
+                                    <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Payer</button>
+                                </form>
+                            <% } %>
+                            <a href="/invoices/<%= inv.id %>" class="grow text-center p-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase">Détail</a>
+                            <a href="/invoices/<%= inv.id %>/pdf" class="grow text-center p-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase">PDF</a>
+                        </div>
+                    </li>
+                <% }) %>
+            </ul>
+
+            <div class="hidden md:block bg-surface brutal-border brutal-shadow overflow-x-auto">
+                <table class="w-full text-left">
+                    <caption class="sr-only"><%= views[viewKey].label %> — <%= invoices.length %> facture(s)</caption>
                     <thead>
                         <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Numéro</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Description</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Montant</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Échéance</th>
-                            <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Action</th>
+                            <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Facture</th>
+                            <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Montant</th>
+                            <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
+                            <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Échéance</th>
+                            <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="font-body-md text-body-md">
                         <% invoices.forEach(inv => { %>
-                            <tr class="border-b-border-width-thin border-on-surface hover:bg-surface-variant transition-colors">
-                                <td class="p-4 font-bold"><%= inv.invoice_number %></td>
-                                <td class="p-4"><%= inv.description || '—' %></td>
-                                <td class="p-4"><%= parseFloat(inv.amount).toFixed(2) %> <%= inv.currency %></td>
+                            <tr class="border-b-border-width-thin border-on-surface hover:bg-surface-variant transition-colors align-top">
                                 <td class="p-4">
-                                    <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase
-                                        <%= inv.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : inv.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-error-container text-on-error-container' %>">
-                                        <%= inv.status === 'paid' ? 'Payée' : inv.status === 'cancelled' ? 'Annulée' : 'Impayée' %>
+                                    <a href="/invoices/<%= inv.id %>" class="font-bold hover:text-primary hover:underline"><%= inv.invoice_number %></a>
+                                    <div class="font-label-sm text-label-sm text-on-surface-variant mt-1 max-w-[380px]"><%= inv.description || '—' %></div>
+                                    <% if (inv.server_name) { %>
+                                        <div class="font-label-sm text-label-sm text-on-surface-variant mt-1">Serveur : <%= inv.server_name %></div>
+                                    <% } %>
+                                </td>
+                                <td class="p-4 font-bold whitespace-nowrap"><%= money(inv.amount, inv.currency) %></td>
+                                <td class="p-4">
+                                    <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase whitespace-nowrap
+                                        <%= inv.is_overdue ? 'bg-error-container text-on-error-container' : inv.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : inv.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-tertiary-container text-on-tertiary-container' %>">
+                                        <%= inv.is_overdue ? 'En retard' : inv.status === 'paid' ? 'Payée' : inv.status === 'cancelled' ? 'Annulée' : 'À payer' %>
                                     </span>
                                 </td>
-                                <td class="p-4 hidden md:table-cell"><%= new Date(inv.due_date).toLocaleDateString('fr-CH') %></td>
+                                <td class="p-4 whitespace-nowrap">
+                                    <% if (inv.status === 'paid') { %>
+                                        <span class="text-on-surface-variant">Payée le <%= new Date(inv.paid_at || inv.created_at).toLocaleDateString('fr-CH') %></span>
+                                    <% } else if (inv.status === 'cancelled') { %>
+                                        <span class="text-on-surface-variant">—</span>
+                                    <% } else { %>
+                                        <%= new Date(inv.due_date).toLocaleDateString('fr-CH') %>
+                                        <div class="font-label-sm text-label-sm <%= inv.is_overdue ? 'text-error' : 'text-on-surface-variant' %> mt-1">
+                                            <% if (inv.is_overdue) { %>
+                                                Dépassée de <%= Math.abs(inv.days_to_due) %> j
+                                            <% } else if (inv.days_to_due === 0) { %>
+                                                Aujourd'hui
+                                            <% } else { %>
+                                                Dans <%= inv.days_to_due %> j
+                                            <% } %>
+                                        </div>
+                                    <% } %>
+                                </td>
                                 <td class="p-4 text-right">
-                                    <div class="flex justify-end gap-2">
+                                    <div class="flex justify-end items-start gap-2">
+                                        <% if (inv.status === 'unpaid') { %>
+                                            <%#
+                                                Paiement en un clic depuis la liste. `use_credit` reproduit
+                                                la case cochée par défaut de la fiche : sans ce champ le
+                                                client partirait chez Stripe pour le montant plein en
+                                                laissant son crédit de côté. Pour ne PAS l'utiliser, il
+                                                passe par « Détail » et décoche.
+                                            %>
+                                            <form action="/invoices/<%= inv.id %>/pay" method="POST">
+                                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                <% if (parseFloat(creditBalance) > 0) { %><input type="hidden" name="use_credit" value="1"><% } %>
+                                                <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 brutal-border brutal-shadow-sm brutal-button-hover transition-all whitespace-nowrap">
+                                                    Payer
+                                                </button>
+                                            </form>
+                                        <% } %>
+                                        <a href="/invoices/<%= inv.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface font-label-sm text-label-sm uppercase">
+                                            Détail
+                                        </a>
                                         <a href="/invoices/<%= inv.id %>/pdf" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface font-label-sm text-label-sm uppercase">
                                             PDF
-                                        </a>
-                                        <a href="/invoices/<%= inv.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface font-label-sm text-label-sm uppercase">
-                                            Voir
                                         </a>
                                     </div>
                                 </td>
@@ -74,6 +268,12 @@
                     </tbody>
                 </table>
             </div>
+
+            <% if (parseFloat(creditBalance) > 0 && counts['a-payer'] > 0) { %>
+                <p class="mt-4 font-label-sm text-label-sm text-on-surface-variant">
+                    « Payer » déduit d'abord ton crédit de <%= money(creditBalance, currency) %>. Pour le garder pour plus tard, passe par « Détail ».
+                </p>
+            <% } %>
         <% } %>
     </main>
 

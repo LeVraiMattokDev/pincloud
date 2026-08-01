@@ -4,7 +4,7 @@ const { body, param, validationResult } = require("express-validator");
 const { pool, query } = require("../config/database");
 const { requireAdmin, requireStaffOrAdmin } = require("../middleware/auth");
 const { getContentBlocks } = require("../lib/content");
-const { getAllInvoices, getInvoiceById, getInvoiceByServerId, markInvoicePaid, cancelInvoice, createInvoice, fireAndForget } = require("../lib/billing");
+const { getInvoiceById, getInvoiceByServerId, markInvoicePaid, cancelInvoice, createInvoice, fireAndForget, INVOICE_VIEWS, INVOICE_SORTS, resolveInvoiceView, resolveInvoiceSort, searchInvoices, invoiceSummary } = require("../lib/billing");
 const { deployServer, buildDeploymentInvoice, extrasFromInvoice, withMonthlyTotals } = require("../lib/deploy");
 const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoicePreviewHtml } = require("../lib/pdf");
 const { getSettings, setSetting } = require("../lib/settings");
@@ -2630,13 +2630,72 @@ router.post("/content", async (req, res, next) => {
 // ---------------------- INVOICES ----------------------
 
 // GET /admin/invoices
+//
+// Paginé : getAllInvoices() chargeait la totalité de la table à chaque
+// affichage et rendait une page unique. Passé quelques centaines de factures,
+// la page devenait inexploitable — et illisible bien avant.
+const INVOICES_PER_PAGE = 25;
+
+// Reconstruit l'URL de la liste à partir des seuls paramètres connus. Le chemin
+// est en dur : une action qui « revient à la liste » ne peut donc pas être
+// détournée vers un domaine tiers, quoi qu'on lui passe.
+function invoiceListUrl(source = {}) {
+    const params = new URLSearchParams();
+    ["vue", "tri", "q", "page"].forEach((key) => {
+        if (source[key]) params.set(key, String(source[key]).slice(0, 100));
+    });
+    const qs = params.toString();
+    return qs ? `/admin/invoices?${qs}` : "/admin/invoices";
+}
+
+// Après une action de masse, on rend l'admin là où il était. Le formulaire
+// poste `retour=liste` et les filtres courants ; tout le reste ramène sur la
+// fiche, comme avant.
+function invoiceReturnUrl(req) {
+    if (req.body && req.body.retour === "liste") return invoiceListUrl(req.body);
+    return `/admin/invoices/${encodeURIComponent(req.params.id)}`;
+}
+
 router.get("/invoices", async (req, res, next) => {
     try {
-        const invoices = await getAllInvoices();
+        const view = resolveInvoiceView(req.query.vue, ["a-payer", "en-retard", "payees", "annulees", "toutes"]);
+        const sort = resolveInvoiceSort(req.query.tri);
+        const search = (req.query.q || "").trim().slice(0, 100);
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+
+        const [list, summary] = await Promise.all([
+            searchInvoices({
+                view,
+                search,
+                sort,
+                limit: INVOICES_PER_PAGE,
+                offset: (page - 1) * INVOICES_PER_PAGE,
+            }),
+            invoiceSummary({ search }),
+        ]);
+
+        const pageCount = Math.max(1, Math.ceil(list.total / INVOICES_PER_PAGE));
+
+        // Page hors bornes (suppression, filtre changé à la main) : on ramène
+        // sur la dernière page réelle plutôt que d'afficher un tableau vide.
+        if (page > pageCount) {
+            return res.redirect(invoiceListUrl({ vue: view, tri: sort, q: search, page: pageCount }));
+        }
+
         res.render("admin/invoices", {
             title: "Factures - Admin",
             active: "invoices",
-            invoices,
+            invoices: list.rows,
+            total: list.total,
+            views: INVOICE_VIEWS,
+            sorts: INVOICE_SORTS,
+            viewKey: view,
+            sortKey: sort,
+            search,
+            page,
+            pageCount,
+            counts: summary.counts,
+            amounts: summary.amounts,
             flash: res.locals.flash,
         });
         delete req.session.flash;
@@ -2880,7 +2939,7 @@ router.post(
                         : "Facture marquée comme payée."
                     : "Impossible de marquer cette facture comme payée.",
             };
-            res.redirect(`/admin/invoices/${req.params.id}`);
+            res.redirect(invoiceReturnUrl(req));
         } catch (err) {
             next(err);
         }
@@ -2904,7 +2963,7 @@ router.post(
                 type: invoice ? "success" : "error",
                 message: invoice ? "Facture annulée." : "Impossible d'annuler cette facture.",
             };
-            res.redirect(`/admin/invoices/${req.params.id}`);
+            res.redirect(invoiceReturnUrl(req));
         } catch (err) {
             next(err);
         }

@@ -22,9 +22,10 @@
                 <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight mt-2">Facture <%= invoice.invoice_number %></h1>
             </div>
             <div class="flex flex-col items-start md:items-end gap-3">
+                <%# Même vocabulaire que la liste : « En retard » n'est pas un statut en base, c'est une facture impayée dont l'échéance est passée. %>
                 <span class="inline-block border-border-width-thin border-on-surface px-3 py-2 font-label-sm text-label-sm uppercase
-                    <%= invoice.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : invoice.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-error-container text-on-error-container' %>">
-                    <%= invoice.status === 'paid' ? 'Payée' : invoice.status === 'cancelled' ? 'Annulée' : 'Impayée' %>
+                    <%= invoice.is_overdue ? 'bg-error-container text-on-error-container' : invoice.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : invoice.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-tertiary-container text-on-tertiary-container' %>">
+                    <%= invoice.is_overdue ? 'En retard' : invoice.status === 'paid' ? 'Payée' : invoice.status === 'cancelled' ? 'Annulée' : 'À payer' %>
                 </span>
                 <a href="/invoices/<%= invoice.id %>/pdf" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 brutal-border brutal-shadow brutal-button-hover transition-all">
                     Télécharger PDF
@@ -50,8 +51,21 @@
                     </div>
                     <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                         <span class="text-on-surface-variant">Date d'échéance</span>
-                        <span class="font-bold"><%= new Date(invoice.due_date).toLocaleDateString('fr-CH') %></span>
+                        <span class="font-bold">
+                            <%= new Date(invoice.due_date).toLocaleDateString('fr-CH') %>
+                            <% if (invoice.status === 'unpaid') { %>
+                                <span class="font-label-sm text-label-sm uppercase <%= invoice.is_overdue ? 'text-error' : 'text-on-surface-variant' %>">
+                                    (<%= invoice.is_overdue ? `dépassée de ${Math.abs(invoice.days_to_due)} j` : invoice.days_to_due === 0 ? "aujourd'hui" : `dans ${invoice.days_to_due} j` %>)
+                                </span>
+                            <% } %>
+                        </span>
                     </div>
+                    <% if (invoice.server_name) { %>
+                        <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                            <span class="text-on-surface-variant">Serveur concerné</span>
+                            <span class="font-bold"><%= invoice.server_name %></span>
+                        </div>
+                    <% } %>
                     <% if (invoice.paid_at) { %>
                         <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                             <span class="text-on-surface-variant">Payée le</span>

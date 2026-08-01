@@ -7,7 +7,7 @@ const { requireAuth } = require("../middleware/auth");
 const { buildDeploymentInvoice, buildRenewalInvoice, fulfillPendingDeployment, computeExtraResources } = require("../lib/deploy");
 const { getContentValue } = require("../lib/content");
 const { getIntervalHours: getAutoBackupIntervalHours } = require("../lib/autobackup");
-const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid, createInvoice, cancelInvoice, getBaseUrl } = require("../lib/billing");
+const { getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid, createInvoice, cancelInvoice, getBaseUrl, INVOICE_VIEWS, INVOICE_SORTS, resolveInvoiceView, resolveInvoiceSort, searchInvoices, invoiceSummary } = require("../lib/billing");
 const mailer = require("../lib/mailer");
 const verification = require("../lib/verification");
 const { generateToken: generateCsrfToken } = require("../middleware/csrf");
@@ -2578,17 +2578,49 @@ router.post(
 // ---------------------- INVOICES ----------------------
 
 // GET /invoices
+//
+// Onglets, recherche et tri vivent dans l'URL : la page reste utilisable sans
+// JavaScript, et un lien vers « mes factures en retard » se partage tel quel.
+// L'onglet par défaut est « À payer » — c'est la seule catégorie sur laquelle
+// le client a quelque chose à faire.
+const CLIENT_INVOICE_VIEWS = ["a-payer", "en-retard", "payees", "annulees", "toutes"];
+
 router.get("/invoices", async (req, res, next) => {
     try {
-        const [invoices, creditBalance] = await Promise.all([
-            getInvoicesByUser(req.session.userId),
+        const view = resolveInvoiceView(req.query.vue, CLIENT_INVOICE_VIEWS);
+        const sort = resolveInvoiceSort(req.query.tri);
+        const search = (req.query.q || "").trim().slice(0, 100);
+
+        const [list, summary, creditBalance, currency] = await Promise.all([
+            searchInvoices({ userId: req.session.userId, view, search, sort }),
+            invoiceSummary({ userId: req.session.userId, search }),
             getCreditBalance(req.session.userId),
+            getCurrency(),
         ]);
+
+        // Un client sans aucune facture impayée n'a rien à faire sur un onglet
+        // vide : on le pose sur l'historique complet. Uniquement quand il n'a
+        // rien demandé — un onglet choisi explicitement est respecté, même vide.
+        if (!req.query.vue && summary.counts["a-payer"] === 0 && summary.counts.toutes > 0) {
+            const params = new URLSearchParams({ vue: "toutes" });
+            if (search) params.set("q", search);
+            if (req.query.tri) params.set("tri", sort);
+            return res.redirect(`/invoices?${params.toString()}`);
+        }
+
         res.render("invoices", {
             title: "PinCloud - Mes factures",
-            invoices,
+            invoices: list.rows,
+            views: INVOICE_VIEWS,
+            viewKeys: CLIENT_INVOICE_VIEWS,
+            sorts: INVOICE_SORTS,
+            viewKey: view,
+            sortKey: sort,
+            search,
+            counts: summary.counts,
+            amounts: summary.amounts,
             creditBalance,
-            currency: await getCurrency(),
+            currency,
         });
     } catch (err) {
         next(err);
