@@ -47,10 +47,31 @@
                     Il vit dans l'en-tête, donc hors des onglets : l'état du
                     serveur doit rester lisible quel que soit l'onglet ouvert.
                 %>
+                <%
+                    // Même défaut que le tableau de bord : la valeur initiale était
+                    // le statut brut en anglais (« pending », « offline »). Le direct
+                    // WebSocket, lui, affiche déjà des libellés français — mais il
+                    // n'arrive jamais sur un serveur non provisionné. Table alignée
+                    // sur STATE_LABELS de public/js/console.js pour qu'aucun libellé
+                    // ne change au moment où la console se connecte.
+                    const stateLabels = {
+                        running: 'En marche',
+                        online: 'En marche',
+                        offline: 'Hors ligne',
+                        stopped: 'Hors ligne',
+                        suspended: 'Suspendu',
+                        starting: 'Démarrage',
+                        stopping: 'Arrêt en cours',
+                        installing: 'Installation',
+                        pending: 'En préparation',
+                    };
+                    const rawState = (pteroStatus && pteroStatus.current_state) || server.status || '';
+                    const stateLabel = stateLabels[rawState] || rawState || 'État inconnu';
+                %>
                 <div class="mt-3 inline-flex items-center gap-2 border-2 border-on-surface bg-surface-variant px-3 py-2"
                      id="server-state" role="status" aria-live="polite">
                     <span id="server-state-dot" class="w-3 h-3 bg-outline" aria-hidden="true"></span>
-                    <span id="server-state-text" class="font-label-sm text-label-sm uppercase"><%= (pteroStatus && pteroStatus.current_state) || server.status || 'inconnu' %></span>
+                    <span id="server-state-text" class="font-label-sm text-label-sm uppercase"><%= stateLabel %></span>
                 </div>
 
                 <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère ton serveur : console, fichiers et sauvegardes.</p>

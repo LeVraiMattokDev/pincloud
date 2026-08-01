@@ -7,6 +7,9 @@
     </div>
 </header>
 
+<%# Page d'atterrissage du staff : c'est ici que retombent les flashs posés à la connexion et à la vérification d'adresse. %>
+<%- include('../partials/flash') %>
+
 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-gutter mb-gutter">
     <div class="bg-surface-container-lowest border-border-width-thin border-on-surface p-6 neo-shadow relative overflow-hidden group">
         <div class="absolute top-0 right-0 w-16 h-16 bg-primary border-l-border-width-thin border-b-border-width-thin border-on-surface flex items-center justify-center translate-x-4 -translate-y-4 group-hover:translate-x-0 group-hover:translate-y-0 transition-transform">
@@ -49,18 +52,27 @@
         </div>
         <span class="material-symbols-outlined text-[40px] text-primary">arrow_forward</span>
     </a>
-    <a href="/admin/offers" class="bg-surface border-border-width-thick border-on-surface p-6 neo-shadow neo-hover transition-all flex items-center justify-between">
-        <div>
-            <h3 class="font-headline-md text-headline-md uppercase">Offres</h3>
-            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Configurer les offres et prix.</p>
-        </div>
-        <span class="material-symbols-outlined text-[40px] text-primary">arrow_forward</span>
-    </a>
-    <a href="/admin/content" class="bg-surface border-border-width-thick border-on-surface p-6 neo-shadow neo-hover transition-all flex items-center justify-between">
-        <div>
-            <h3 class="font-headline-md text-headline-md uppercase">Contenu</h3>
-            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Modifier les textes du site.</p>
-        </div>
-        <span class="material-symbols-outlined text-[40px] text-primary">arrow_forward</span>
-    </a>
+    <%#
+        /admin/offers et /admin/content sont réservés aux administrateurs et
+        renvoient 403 à un membre du staff. La barre latérale filtre déjà ces
+        entrées (admin/layout.ejs) ; le corps de la page, lui, les proposait
+        toujours — or /admin est justement la page d'atterrissage du staff.
+        Même condition que le layout.
+    %>
+    <% if (user && user.role === 'admin') { %>
+        <a href="/admin/offers" class="bg-surface border-border-width-thick border-on-surface p-6 neo-shadow neo-hover transition-all flex items-center justify-between">
+            <div>
+                <h3 class="font-headline-md text-headline-md uppercase">Offres</h3>
+                <p class="font-body-md text-body-md text-on-surface-variant mt-1">Configurer les offres et prix.</p>
+            </div>
+            <span class="material-symbols-outlined text-[40px] text-primary">arrow_forward</span>
+        </a>
+        <a href="/admin/content" class="bg-surface border-border-width-thick border-on-surface p-6 neo-shadow neo-hover transition-all flex items-center justify-between">
+            <div>
+                <h3 class="font-headline-md text-headline-md uppercase">Contenu</h3>
+                <p class="font-body-md text-body-md text-on-surface-variant mt-1">Modifier les textes du site.</p>
+            </div>
+            <span class="material-symbols-outlined text-[40px] text-primary">arrow_forward</span>
+        </a>
+    <% } %>
 </div>

@@ -10,11 +10,13 @@
     <% } %>
 </header>
 
-<% if (typeof flash !== 'undefined' && flash && flash.message && flash.type !== 'error') { %>
-    <div class="mb-gutter p-4 border-border-width-thick bg-secondary-container text-on-secondary-container border-on-surface neo-shadow">
-        <%= flash.message %>
-    </div>
-<% } %>
+<%#
+    Ce bloc était une copie locale du partial qui filtrait `flash.type !== 'error'` :
+    les neuf redirections vers /admin/users/:id/edit qui signalent un échec
+    (montant nul, solde insuffisant, offre invalide, erreurs de validation)
+    étaient donc silencieuses. Le partial affiche les deux types.
+%>
+<%- include('../partials/flash') %>
 
 <% if (user.role === 'admin') { %>
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">

@@ -10,6 +10,11 @@ const ticketsLib = require("../lib/tickets");
 const router = express.Router();
 router.use("/support", requireAuth);
 
+// ticket_messages.message est un TEXT : la base accepte tout. La borne est
+// fonctionnelle, pas structurelle — un message de plusieurs mégaoctets serait
+// recopié dans une notification Discord et dans un e-mail.
+const MAX_MESSAGE_LENGTH = 10000;
+
 // Notification « réponse du support ».
 //
 // Le client ne doit pas être notifié de ses propres messages : on ne notifie
@@ -142,9 +147,18 @@ router.post(
     "/support",
     ticketLimiter,
     [
-        body("subject").trim().notEmpty().withMessage("Le sujet est requis."),
+        // Bornes calées sur les colonnes réelles (information_schema) :
+        //   tickets.subject          VARCHAR(255) → 255, sinon l'INSERT part en
+        //                            « value too long » et le client reçoit un 500 ;
+        //   ticket_messages.message  TEXT → pas de limite en base, la borne
+        //                            n'est donc là que pour éviter qu'un envoi
+        //                            démesuré ne parte en notification Discord
+        //                            et en e-mail.
+        body("subject").trim().notEmpty().withMessage("Le sujet est requis.")
+            .isLength({ max: 255 }).withMessage("Le sujet ne peut pas dépasser 255 caractères."),
         body("priority").isIn(["low", "normal", "high", "urgent"]).withMessage("Priorité invalide."),
-        body("message").trim().notEmpty().withMessage("Le message est requis."),
+        body("message").trim().notEmpty().withMessage("Le message est requis.")
+            .isLength({ max: MAX_MESSAGE_LENGTH }).withMessage(`Le message ne peut pas dépasser ${MAX_MESSAGE_LENGTH} caractères.`),
     ],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -240,7 +254,8 @@ router.post(
     messageLimiter,
     [
         param("id").isInt().withMessage("ID invalide."),
-        body("message").trim().notEmpty().withMessage("Le message est requis."),
+        body("message").trim().notEmpty().withMessage("Le message est requis.")
+            .isLength({ max: MAX_MESSAGE_LENGTH }).withMessage(`Le message ne peut pas dépasser ${MAX_MESSAGE_LENGTH} caractères.`),
     ],
     async (req, res, next) => {
         const errors = validationResult(req);

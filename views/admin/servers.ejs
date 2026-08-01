@@ -49,10 +49,27 @@
                         <% } %>
                     </td>
                     <td class="p-4 hidden md:table-cell"><%= s.location_flag ? s.location_flag + ' ' : '' %><%= s.location_name || '—' %></td>
+                    <%
+                        // Même défaut, partiel, que le tableau de bord client : seuls
+                        // « running » et « suspended » étaient traduits, tout le reste
+                        // (notamment « pending », un serveur pas encore provisionné)
+                        // tombait sur le statut brut en anglais.
+                        const adminStatusLabels = {
+                            running: 'Actif',
+                            online: 'Actif',
+                            offline: 'Hors ligne',
+                            stopped: 'Hors ligne',
+                            suspended: 'Suspendu',
+                            starting: 'Démarrage',
+                            stopping: 'Arrêt en cours',
+                            installing: 'Installation',
+                            pending: 'En préparation',
+                        };
+                    %>
                     <td class="p-4">
                         <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase
                             <%= s.status === 'running' ? 'bg-secondary-container text-on-secondary-container' : s.status === 'suspended' ? 'bg-error-container text-on-error-container' : 'bg-surface-variant text-on-surface' %>">
-                            <%= s.status === 'running' ? 'Actif' : s.status === 'suspended' ? 'Suspendu' : s.status %>
+                            <%= adminStatusLabels[s.status] || s.status %>
                         </span>
                     </td>
                     <td class="p-4 hidden md:table-cell"><%= s.ip_address || '—' %></td>

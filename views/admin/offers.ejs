@@ -10,6 +10,8 @@
     </a>
 </header>
 
+<%- include('../partials/flash') %>
+
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter mb-gutter">
     <% offers.forEach(offer => { %>
         <div class="bg-surface border-border-width-thick border-on-surface p-5 neo-shadow flex flex-col h-full <%= offer.featured ? 'ring-4 ring-secondary-container' : '' %>">

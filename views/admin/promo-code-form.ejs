@@ -45,17 +45,31 @@
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
+        <%
+            // Un champ datetime-local est LU et ÉCRIT en heure locale. Formater la
+            // valeur avec toISOString() la rendait en UTC : le formulaire réaffichait
+            // 12:30 pour une date saisie à 14:30, et un simple réenregistrement sans
+            // modification décalait la date de deux heures de plus — dérive cumulative
+            // qui finissait par activer ou expirer la promotion au mauvais moment.
+            // Même correctif que views/admin/server-detail.ejs.
+            const toLocalInput = (value) => {
+                if (!value) return '';
+                const d = new Date(value);
+                if (Number.isNaN(d.getTime())) return '';
+                return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            };
+        %>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
                 <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valide à partir du (optionnel)</label>
                 <input type="datetime-local" name="valid_from"
-                       value="<%= values.valid_from ? new Date(values.valid_from).toISOString().slice(0, 16) : '' %>"
+                       value="<%= toLocalInput(values.valid_from) %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
                 <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valide jusqu'au (optionnel)</label>
                 <input type="datetime-local" name="valid_to"
-                       value="<%= values.valid_to ? new Date(values.valid_to).toISOString().slice(0, 16) : '' %>"
+                       value="<%= toLocalInput(values.valid_to) %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>

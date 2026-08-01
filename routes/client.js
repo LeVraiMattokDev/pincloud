@@ -7,7 +7,10 @@ const { requireAuth } = require("../middleware/auth");
 const { buildDeploymentInvoice, buildRenewalInvoice, fulfillPendingDeployment, computeExtraResources } = require("../lib/deploy");
 const { getContentValue } = require("../lib/content");
 const { getIntervalHours: getAutoBackupIntervalHours } = require("../lib/autobackup");
-const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid, createInvoice, cancelInvoice } = require("../lib/billing");
+const { getInvoicesByUser, getInvoiceById, getInvoiceByServerId, getActivePromoCode, markInvoicePaid, createInvoice, cancelInvoice, getBaseUrl } = require("../lib/billing");
+const mailer = require("../lib/mailer");
+const verification = require("../lib/verification");
+const { generateToken: generateCsrfToken } = require("../middleware/csrf");
 const { generateInvoicePdf } = require("../lib/pdf");
 const { formatPrice, getCurrency } = require("../lib/currency");
 const {
@@ -65,6 +68,27 @@ function rotateSession(req, successMessage, callback) {
 
         req.session.save(callback);
     });
+}
+
+// Envoie un lien de confirmation d'adresse. Même contrat que son homologue de
+// routes/auth.js (non exporté) : jamais d'exception, renvoie { sent, reason }
+// pour que l'appelant puisse décider quoi faire quand l'envoi est indisponible.
+async function sendEmailVerification(user) {
+    try {
+        await mailer.ensureConfig();
+        if (!mailer.isEnabled()) return { sent: false, reason: "disabled" };
+
+        const token = await verification.createVerificationToken(user.id);
+        const baseUrl = await getBaseUrl();
+        return await mailer.sendTemplate("account.verify", user.email, {
+            client_name: user.name,
+            client_email: user.email,
+            verify_url: `${baseUrl}/verifier/${token}`,
+        });
+    } catch (err) {
+        console.error("[Profil] Envoi du lien de vérification impossible :", err.message);
+        return { sent: false, reason: "error" };
+    }
 }
 
 // ---------------------- LIMITATION DE DÉBIT ----------------------
@@ -591,6 +615,17 @@ router.get("/profile/payment-method/success", async (req, res, next) => {
 router.post("/profile/payment-method/delete", async (req, res, next) => {
     try {
         const result = await removePaymentMethod(req.session.userId);
+        // removePaymentMethod renvoie removed:false quand il n'y avait aucune
+        // carte à retirer. Annoncer « Carte retirée. » dans ce cas laisse croire
+        // qu'un moyen de paiement enregistré vient d'être supprimé.
+        if (!result.removed) {
+            // Un serveur peut avoir gardé auto_renew alors que la carte a
+            // disparu par ailleurs : la coupure a bien eu lieu, elle est dite.
+            req.session.profileError = result.autoRenewDisabled > 0
+                ? `Aucune carte n'est enregistrée sur ton compte. Le renouvellement automatique a été désactivé sur ${result.autoRenewDisabled} serveur(s).`
+                : "Aucune carte n'est enregistrée sur ton compte.";
+            return res.redirect("/profile#paiement");
+        }
         req.session.profileSuccess = result.autoRenewDisabled > 0
             ? `Carte retirée. Le renouvellement automatique a été désactivé sur ${result.autoRenewDisabled} serveur(s).`
             : "Carte retirée.";
@@ -739,9 +774,56 @@ router.post(
 
             await query("UPDATE users SET email = $1 WHERE id = $2", [email, req.session.userId]);
             req.session.userEmail = email;
-            return rotateSession(req, "Email mis à jour.", (sessionErr) => {
+
+            // Une adresse changée n'est plus une adresse confirmée : sans
+            // remise à zéro de email_verified_at, un compte reste « vérifié »
+            // sur une boîte que son titulaire n'a jamais prouvé posséder.
+            //
+            // ARBITRAGE (même règle qu'à l'inscription, routes/auth.js) : la
+            // confirmation n'est exigée que si l'e-mail peut effectivement
+            // partir. MAIL_ENABLED est à false par défaut ; exiger une
+            // vérification sans canal pour l'envoyer enfermerait le client
+            // dehors sur une adresse à laquelle personne n'écrira jamais. Le
+            // jeton est donc créé et envoyé D'ABORD : on ne dé-vérifie le
+            // compte que si le message est réellement parti. En cas d'échec,
+            // le compte reste vérifié (comportement d'avant) et un
+            // avertissement est tracé. Si le message part, la session est
+            // fermée — /login refuse les comptes non vérifiés, un client qui
+            // resterait connecté contournerait la confirmation qu'on vient
+            // d'exiger — et /verification/renvoyer, affiché sous le message
+            // d'erreur de /login, sert de filet si le lien se perd.
+            const sent = await sendEmailVerification({ id: user.id, email, name: user.name });
+
+            if (!sent.sent) {
+                console.warn(
+                    `[Profil] Vérification e-mail contournée pour ${email} : envoi indisponible (${sent.reason}). ` +
+                    "Le compte reste vérifié — active MAIL_ENABLED et la configuration SMTP " +
+                    "pour que le changement d'adresse impose une confirmation."
+                );
+                await verification.clearVerificationTokens(user.id).catch(() => {});
+                return rotateSession(req, "Email mis à jour.", (sessionErr) => {
+                    if (sessionErr) return next(sessionErr);
+                    res.redirect("/profile");
+                });
+            }
+
+            await query("UPDATE users SET email_verified_at = NULL WHERE id = $1", [user.id]);
+            // Toutes les sessions du compte tombent, pas seulement celle-ci :
+            // un cookie ouvert ailleurs rendrait la déconnexion cosmétique.
+            await query("DELETE FROM session WHERE sess ->> 'userId' = $1", [String(user.id)]);
+
+            return req.session.regenerate((sessionErr) => {
                 if (sessionErr) return next(sessionErr);
-                res.redirect("/profile");
+                res.locals.user = null;
+                res.locals.openTicketsCount = 0;
+                res.locals.csrfToken = generateCsrfToken(req);
+                return res.render("login", {
+                    title: "Connexion",
+                    error:
+                        `Adresse mise à jour. Un lien de confirmation vient d'être envoyé à ${email} : ` +
+                        "ouvre-le pour réactiver ton accès.",
+                    values: { email },
+                });
             });
         } catch (err) {
             next(err);
@@ -2734,6 +2816,19 @@ router.get(
                 }
             }
 
+            // « Paiement confirmé » ne s'affiche que sur une facture réellement
+            // payée. Stripe renvoie ici à la fin du tunnel, mais l'URL est aussi
+            // atteignable directement, sans session_id, ou après un paiement qui
+            // n'a jamais abouti : sans ce garde-fou la page annonçait un
+            // encaissement sur une facture restée impayée. Même règle que
+            // GET /deploy/success, qui attend le webhook plutôt que d'affirmer.
+            if (invoice.status !== "paid") {
+                req.session.flash = invoice.status === "cancelled"
+                    ? { type: "error", message: "Cette facture a été annulée. Aucun paiement n'a été enregistré." }
+                    : { type: "info", message: "Ton paiement est en cours de confirmation. La facture sera mise à jour dès validation." };
+                return res.redirect(`/invoices/${invoice.id}`);
+            }
+
             res.render("payment-success", {
                 title: `Paiement confirmé - Facture ${invoice.invoice_number}`,
                 invoice,
@@ -2758,6 +2853,15 @@ router.get(
         try {
             const invoice = await getOwnInvoice(req, res);
             if (!invoice) return;
+
+            // Miroir de /success : annoncer « Paiement annulé — aucun montant
+            // n'a été débité » sur une facture déjà payée est faux, même si le
+            // statut n'est pas touché. Le client est renvoyé vers sa facture,
+            // qui dit la vérité.
+            if (invoice.status === "paid") {
+                req.session.flash = { type: "info", message: "Cette facture est déjà payée." };
+                return res.redirect(`/invoices/${invoice.id}`);
+            }
 
             res.render("payment-cancel", {
                 title: `Paiement annulé - Facture ${invoice.invoice_number}`,

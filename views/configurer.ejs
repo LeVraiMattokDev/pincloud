@@ -50,7 +50,14 @@
                                                     <% if (offer.featured) { %>
                                                         <div class="absolute -top-3 md:-top-4 right-3 md:right-4 bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-3 py-1 border-border-width-thin border-on-surface">Populaire</div>
                                                     <% } %>
-                                                    <div class="plan-category font-label-sm text-label-sm uppercase mb-2"><%= offer.category_name %></div>
+                                                    <%#
+                                                        Le nom de l'offre, pas celui de la catégorie : le <h3> juste
+                                                        au-dessus porte déjà la catégorie, et deux offres d'une même
+                                                        catégorie étaient donc rigoureusement indiscernables
+                                                        (« Minecraft » / « Minecraft »). La classe plan-category est
+                                                        conservée : scripts.js la recolore selon la sélection.
+                                                    %>
+                                                    <div class="plan-category font-label-sm text-label-sm uppercase mb-2"><%= offer.name %></div>
                                                     <div class="font-headline-lg text-headline-lg mb-4"><%= offer.display_price %><span class="plan-price-suffix font-body-md text-body-md">/mois</span></div>
                                                     <ul class="space-y-3 font-body-md text-body-md">
                                                         <% offer.features.forEach(feature => { %>

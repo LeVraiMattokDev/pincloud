@@ -8,6 +8,14 @@
     <%- include('partials/nav', { active: 'dashboard' }) %>
 
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
+        <%#
+            Cette page est la cible de redirection de tout le tunnel de paiement
+            (renouvellement sans Stripe, facture soldée par le crédit, échec de
+            déploiement). Sans ce partial, le middleware de server.js consomme
+            le flash à la requête suivante et le message est perdu : le client
+            arrivait sur une facture impayée sans la moindre explication.
+        %>
+        <%- include('partials/flash') %>
         <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <div>
                 <a href="/invoices" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour aux factures</a>
@@ -75,9 +83,23 @@
 
             <div class="bg-surface brutal-border brutal-shadow p-6 md:p-8 h-fit">
                 <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Total</h2>
+                <%
+                    // « par mois » était écrit en dur : une facture de 12 mois à
+                    // 306.00 EUR s'affichait « 306.00 EUR / par mois ». Le montant
+                    // est le total de la période, pas un loyer mensuel. La durée se
+                    // lit sur les lignes de la facture (champ `months`) ; une facture
+                    // manuelle n'en a pas, on n'affiche alors aucune mention.
+                    const invoiceMonths = (invoice.items || [])
+                        .filter(item => item && item.type === 'offer')
+                        .map(item => parseInt(item.months, 10))
+                        .filter(value => Number.isInteger(value) && value > 0);
+                    const totalMonths = invoiceMonths.length ? Math.max(...invoiceMonths) : null;
+                %>
                 <div class="text-center py-8">
                     <div class="font-headline-lg text-headline-lg text-primary"><%= parseFloat(invoice.amount).toFixed(2) %> <%= invoice.currency %></div>
-                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">par mois</div>
+                    <% if (totalMonths) { %>
+                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">pour <%= totalMonths %> mois</div>
+                    <% } %>
                 </div>
                 <% if (invoice.status === 'unpaid') { %>
                     <form action="/invoices/<%= invoice.id %>/pay" method="POST" class="mt-6">

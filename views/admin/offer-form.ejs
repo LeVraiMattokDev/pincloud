@@ -11,11 +11,8 @@
             <%= error %>
         </div>
     <% } %>
-    <% if (typeof flash !== 'undefined' && flash && flash.message) { %>
-        <div class="mb-6 p-4 border-border-width-thick <%= flash.type === 'error' ? 'bg-error-container text-on-error-container border-error' : 'bg-secondary-container text-on-secondary-container border-on-surface' %> neo-shadow">
-            <%= flash.message %>
-        </div>
-    <% } %>
+    <%# Cible de « récupérer les eggs » : le partial partagé, pas une copie locale sans rôle ARIA. %>
+    <%- include('../partials/flash') %>
 
     <form action="<%= offer ? '/admin/offers/' + offer.id : '/admin/offers' %>" method="POST" class="flex flex-col gap-6" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">

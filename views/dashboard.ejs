@@ -229,9 +229,26 @@
                                         starting: 'bg-primary text-on-primary',
                                         stopping: 'bg-primary text-on-primary',
                                     };
+                                    // La couleur passait par une table, pas le libellé : le badge
+                                    // affichait donc le statut brut de Pterodactyl ou de la base
+                                    // (« pending », « running »…) alors que le filtre juste au-dessus
+                                    // parle « En marche / Hors ligne / Suspendu / Autre ». Mêmes
+                                    // libellés que public/js/console.js, qui prend le relais en direct.
+                                    const statusLabels = {
+                                        running: 'En marche',
+                                        online: 'En marche',
+                                        offline: 'Hors ligne',
+                                        stopped: 'Hors ligne',
+                                        suspended: 'Suspendu',
+                                        starting: 'Démarrage',
+                                        stopping: 'Arrêt en cours',
+                                        installing: 'Installation',
+                                        pending: 'En préparation',
+                                    };
                                     const statusClass = statusColors[status] || 'bg-surface-variant text-on-surface';
+                                    const statusLabel = statusLabels[status] || status;
                                 %>
-                                <span class="inline-block border-border-width-thin border-on-surface <%= statusClass %> px-2 py-1 font-label-sm text-label-sm uppercase"><%= status %></span>
+                                <span class="inline-block border-border-width-thin border-on-surface <%= statusClass %> px-2 py-1 font-label-sm text-label-sm uppercase"><%= statusLabel %></span>
                             </div>
                             <div class="space-y-2 font-label-sm text-label-sm uppercase">
                                 <div class="flex justify-between border-b border-dashed border-on-surface pb-1">

@@ -86,9 +86,21 @@
 
     <div class="bg-surface border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg h-fit">
         <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Total</h3>
+        <%
+            // Même correctif que views/invoice.ejs : le total couvre la durée
+            // facturée, ce n'est pas un montant mensuel. Durée déduite des lignes
+            // de type « offer » ; rien d'affiché si elle est indéterminable.
+            const invoiceMonths = (invoice.items || [])
+                .filter(item => item && item.type === 'offer')
+                .map(item => parseInt(item.months, 10))
+                .filter(value => Number.isInteger(value) && value > 0);
+            const totalMonths = invoiceMonths.length ? Math.max(...invoiceMonths) : null;
+        %>
         <div class="text-center py-8">
             <div class="font-headline-lg text-headline-lg text-primary"><%= parseFloat(invoice.amount).toFixed(2) %> <%= invoice.currency %></div>
-            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">par mois</div>
+            <% if (totalMonths) { %>
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">pour <%= totalMonths %> mois</div>
+            <% } %>
         </div>
     </div>
 </div>

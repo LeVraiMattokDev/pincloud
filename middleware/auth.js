@@ -1,4 +1,5 @@
 const { query } = require("../config/database");
+const ticketsLib = require("../lib/tickets");
 
 function requireAuth(req, res, next) {
     if (!req.session || !req.session.userId) {
@@ -89,12 +90,17 @@ async function setUser(req, res, next) {
         role: user.role,
     };
 
-    // Badge support : nombre de tickets ouverts du client
+    // Badge support : nombre de tickets actifs du client.
+    //
+    // La liste des statuts vient de lib/tickets.js, la même que celle utilisée
+    // par l'onglet « En cours » de /support. Elle était recopiée ici sans
+    // 'resolved', donc le badge annonçait moins de tickets que l'onglet ne
+    // en affichait.
     if (user.role === "client") {
         try {
             const result = await query(
-                "SELECT COUNT(*) AS count FROM tickets WHERE user_id = $1 AND status IN ('open', 'in_progress')",
-                [user.id]
+                "SELECT COUNT(*) AS count FROM tickets WHERE user_id = $1 AND status = ANY($2::text[])",
+                [user.id, ticketsLib.ACTIVE_STATUSES]
             );
             res.locals.openTicketsCount = parseInt(result.rows[0].count, 10) || 0;
         } catch (err) {
