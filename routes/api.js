@@ -5,16 +5,38 @@ const { query } = require("../config/database");
 const { getInvoicesByUser, getInvoiceByServerId } = require("../lib/billing");
 const { withExpiry } = require("../lib/expiry");
 const ptero = require("../lib/pterodactyl");
-const { getServerAccess, listUserServers } = require("../lib/access");
+const accessLib = require("../lib/access");
+const { getServerAccess, listUserServers } = accessLib;
+const apitokens = require("../lib/apitokens");
 
 const router = express.Router();
 
-// Auth propre à l'API : 401 JSON au lieu d'une redirection HTML
-router.use((req, res, next) => {
-    if (!req.session || !req.session.userId) {
+// Authentification de l'API, deux voies :
+//   1. session (le navigateur, cookie) — comme le reste du site ;
+//   2. jeton personnel en en-tête `Authorization: Bearer pcl_...`.
+// L'identité résolue est posée sur req.authUserId, seule source lue ensuite :
+// le reste de l'API n'a pas à savoir par quelle voie l'appelant s'est
+// authentifié. 401 JSON (pas de redirection HTML) dans tous les cas d'échec.
+router.use(async (req, res, next) => {
+    try {
+        if (req.session && req.session.userId) {
+            req.authUserId = req.session.userId;
+            return next();
+        }
+        const token = apitokens.tokenFromRequest(req);
+        if (token) {
+            const resolved = await apitokens.resolveToken(token);
+            if (resolved) {
+                req.authUserId = resolved.userId;
+                req.viaApiToken = true;
+                return next();
+            }
+        }
         return res.status(401).json({ error: "Non authentifié." });
+    } catch (err) {
+        console.error("[API] Résolution de l'authentification impossible :", err.message);
+        return res.status(500).json({ error: "Erreur interne du serveur." });
     }
-    next();
 });
 
 function firstError(req) {
@@ -30,7 +52,7 @@ function apiLimiter({ windowMs, max, message }) {
         max,
         standardHeaders: true,
         legacyHeaders: false,
-        keyGenerator: (req) => (req.session && req.session.userId ? `u${req.session.userId}` : `ip${req.ip}`),
+        keyGenerator: (req) => (req.authUserId ? `u${req.authUserId}` : `ip${req.ip}`),
         handler: (req, res) => res.status(429).json({ error: message }),
     });
 }
@@ -78,15 +100,22 @@ function normalizePteroPath(input) {
 const OWNER_ONLY_MESSAGE = "Cette action est réservée au propriétaire du serveur.";
 
 async function loadServerAccess(req, res, options = {}) {
-    const { ownerOnly = false } = options;
+    const { ownerOnly = false, permission = null } = options;
 
-    const access = await getServerAccess(req.params.id, req.session.userId);
+    const access = await getServerAccess(req.params.id, req.authUserId);
     if (!access) {
         res.status(404).json({ error: "Serveur introuvable." });
         return null;
     }
     if (ownerOnly && access.role !== "owner") {
         res.status(403).json({ error: OWNER_ONLY_MESSAGE });
+        return null;
+    }
+    // Même modèle de permissions granulaires que côté navigateur : un jeton
+    // n'accorde jamais plus que le compte. Un collaborateur restreint est
+    // refusé ici aussi, sinon l'API contournerait ses permissions.
+    if (permission && !accessLib.can(access, permission)) {
+        res.status(403).json({ error: "Tu n'as pas la permission d'effectuer cette action sur ce serveur." });
         return null;
     }
     return access;
@@ -96,7 +125,7 @@ async function loadServerAccess(req, res, options = {}) {
 // partagés, chacun avec son rôle.
 router.get("/servers", async (req, res) => {
     try {
-        const servers = await listUserServers(req.session.userId);
+        const servers = await listUserServers(req.authUserId);
         res.json({ servers: withExpiry(servers) });
     } catch (err) {
         console.error("API /servers error", err);
@@ -185,8 +214,8 @@ router.post(
         if (errMsg) return res.status(400).json({ error: errMsg });
 
         try {
-            // Exploitation courante : ouverte aux collaborateurs.
-            const access = await loadServerAccess(req, res);
+            // Alimentation : relève de la permission « console ».
+            const access = await loadServerAccess(req, res, { permission: "console" });
             if (!access) return;
 
             const server = access.server;
@@ -268,8 +297,8 @@ router.get(
         if (errMsg) return res.status(400).json({ error: errMsg });
 
         try {
-            // Gestionnaire de fichiers : ouvert aux collaborateurs.
-            const access = await loadServerAccess(req, res);
+            // Gestionnaire de fichiers : relève de la permission « fichiers ».
+            const access = await loadServerAccess(req, res, { permission: "files" });
             if (!access) return;
 
             const server = access.server;
@@ -296,7 +325,7 @@ router.get(
 // GET /api/invoices — liste des factures du client
 router.get("/invoices", async (req, res) => {
     try {
-        const invoices = await getInvoicesByUser(req.session.userId);
+        const invoices = await getInvoicesByUser(req.authUserId);
         res.json({ invoices });
     } catch (err) {
         console.error("API /invoices error", err);
@@ -313,7 +342,7 @@ router.get("/tickets", async (req, res) => {
              FROM tickets t
              WHERE t.user_id = $1
              ORDER BY t.updated_at DESC`,
-            [req.session.userId]
+            [req.authUserId]
         );
         res.json({ tickets: result.rows });
     } catch (err) {
@@ -333,7 +362,7 @@ router.get(
         try {
             const ticketResult = await query(
                 "SELECT * FROM tickets WHERE id = $1 AND user_id = $2",
-                [req.params.id, req.session.userId]
+                [req.params.id, req.authUserId]
             );
             if (ticketResult.rows.length === 0) {
                 return res.status(404).json({ error: "Ce ticket n'existe pas ou ne t'appartient pas." });
@@ -372,7 +401,7 @@ router.post(
         try {
             const ticketResult = await query(
                 "SELECT id, status FROM tickets WHERE id = $1 AND user_id = $2",
-                [req.params.id, req.session.userId]
+                [req.params.id, req.authUserId]
             );
             if (ticketResult.rows.length === 0) {
                 return res.status(404).json({ error: "Ticket introuvable." });
@@ -383,14 +412,14 @@ router.post(
 
             await query(
                 "INSERT INTO ticket_messages (ticket_id, user_id, message, is_internal) VALUES ($1, $2, $3, false)",
-                [req.params.id, req.session.userId, req.body.message.trim()]
+                [req.params.id, req.authUserId, req.body.message.trim()]
             );
 
             // Une réponse du client rouvre un ticket résolu
             const newStatus = ticketResult.rows[0].status === "resolved" ? "open" : ticketResult.rows[0].status;
             await query(
                 "UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3",
-                [newStatus, req.params.id, req.session.userId]
+                [newStatus, req.params.id, req.authUserId]
             );
 
             res.json({ ok: true, message: "Message envoyé.", status: newStatus });
@@ -407,7 +436,7 @@ router.get("/profile", async (req, res) => {
         const result = await query(
             `SELECT id, email, name, role, phone, address, city, postal_code, country, company, vat_number, created_at
              FROM users WHERE id = $1`,
-            [req.session.userId]
+            [req.authUserId]
         );
         if (result.rows.length === 0) {
             return res.status(404).json({ error: "Compte introuvable." });

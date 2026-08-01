@@ -33,6 +33,18 @@ function csrfProtection(req, res, next) {
         return next();
     }
 
+    // Requêtes authentifiées par jeton (en-tête `Authorization: Bearer`) :
+    // exemptées de CSRF. La protection CSRF ne concerne que les identifiants
+    // ambiants (le cookie de session), qu'un navigateur joint automatiquement à
+    // une requête forgée par un tiers. Un en-tête Authorization, lui, ne peut
+    // PAS être posé par un site attaquant sur une requête cross-site : sa
+    // présence prouve un client délibéré, pas une attaque CSRF. Et un script qui
+    // n'a pas de session ne pourrait de toute façon pas obtenir de jeton CSRF.
+    const authHeader = req.headers && req.headers.authorization;
+    if (typeof authHeader === "string" && /^Bearer\s+\S/i.test(authHeader)) {
+        return next();
+    }
+
     const token = req.body && req.body._csrf
         ? req.body._csrf
         : req.headers["x-csrf-token"];

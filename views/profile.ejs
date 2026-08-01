@@ -21,6 +21,7 @@
             { id: 'informations', label: 'Informations', icon: 'badge' },
             { id: 'securite', label: 'Sécurité', icon: 'shield' },
             { id: 'paiement', label: 'Paiement', icon: 'credit_card' },
+            { id: 'api', label: 'Jetons API', icon: 'key' },
         ];
         if (estEquipe) sections.push({ id: 'signature', label: 'Signature support', icon: 'draw' });
     %>
@@ -395,6 +396,63 @@
                                 Enregistrer une carte
                             </button>
                         </form>
+                    <% } %>
+                </section>
+
+                <%# Jetons d'API : pour scripter son parc via /api. %>
+                <section id="api" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
+                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Jetons API</h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">
+                        Un jeton permet de piloter tes serveurs en ligne de commande ou depuis un script, sans navigateur.
+                        Il s'authentifie comme toi sur <code class="font-mono">/api</code>, en en-tête <code class="font-mono">Authorization: Bearer &lt;jeton&gt;</code>,
+                        et ne donne jamais plus de droits que ton compte.
+                    </p>
+
+                    <% if (typeof newApiToken !== 'undefined' && newApiToken) { %>
+                        <div class="mb-6 p-4 border-border-width-thick border-primary bg-primary-container text-on-primary-container neo-shadow">
+                            <p class="font-label-sm text-label-sm uppercase mb-2">Ton nouveau jeton « <%= newApiToken.name %> » — copie-le maintenant, il ne sera plus affiché</p>
+                            <code class="block break-all font-mono text-body-md bg-surface text-on-surface p-3 border-border-width-thin border-on-surface select-all"><%= newApiToken.token %></code>
+                        </div>
+                    <% } %>
+
+                    <form action="/profile/api-tokens" method="POST" class="flex flex-col sm:flex-row gap-3 mb-6">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <label for="api-token-name" class="sr-only">Nom du jeton</label>
+                        <input type="text" id="api-token-name" name="name" maxlength="100" placeholder="Nom (ex. « script de sauvegarde »)"
+                               class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                        <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
+                            Créer un jeton
+                        </button>
+                    </form>
+
+                    <% const activeTokens = (apiTokens || []).filter(t => !t.revoked_at); %>
+                    <% if (!apiTokens || apiTokens.length === 0) { %>
+                        <div class="border-2 border-dashed border-outline-variant p-6 text-center">
+                            <p class="font-body-md text-body-md text-on-surface-variant">Aucun jeton pour l'instant.</p>
+                        </div>
+                    <% } else { %>
+                        <ul class="space-y-3">
+                            <% apiTokens.forEach(t => { %>
+                                <li class="flex flex-wrap items-center justify-between gap-3 p-3 border-border-width-thin border-on-surface <%= t.revoked_at ? 'bg-surface-variant opacity-70' : 'bg-surface-container-lowest' %>">
+                                    <div>
+                                        <div class="font-bold"><%= t.name %> <span class="font-mono font-normal text-on-surface-variant"><%= t.token_prefix %>…</span></div>
+                                        <div class="font-label-sm text-label-sm text-on-surface-variant mt-1">
+                                            Créé le <%= new Date(t.created_at).toLocaleDateString('fr-CH') %>
+                                            · <%= t.last_used_at ? 'dernier usage le ' + new Date(t.last_used_at).toLocaleDateString('fr-CH') : 'jamais utilisé' %>
+                                            <% if (t.revoked_at) { %> · <span class="text-error">révoqué</span><% } %>
+                                        </div>
+                                    </div>
+                                    <% if (!t.revoked_at) { %>
+                                        <form action="/profile/api-tokens/<%= t.id %>/revoke" method="POST"
+                                              data-confirm="Révoquer ce jeton ? Tout script qui l'utilise cessera immédiatement de fonctionner.">
+                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                            <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Révoquer</button>
+                                        </form>
+                                    <% } %>
+                                </li>
+                            <% }) %>
+                        </ul>
+                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-3 uppercase"><%= activeTokens.length %> / <%= apiTokenMax %> jetons actifs</p>
                     <% } %>
                 </section>
 

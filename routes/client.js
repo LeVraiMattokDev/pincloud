@@ -15,6 +15,7 @@ const { generateInvoicePdf } = require("../lib/pdf");
 const { formatPrice, getCurrency } = require("../lib/currency");
 const { getSetting } = require("../lib/settings");
 const activity = require("../lib/activity");
+const apitokens = require("../lib/apitokens");
 const {
     getBalance: getCreditBalance,
     listTransactions: listCreditTransactions,
@@ -336,9 +337,14 @@ router.get("/profile", async (req, res, next) => {
         const recoveryCodes = req.session.recoveryCodes || null;
         const profileError = req.session.profileError || null;
         const profileSuccess = req.session.profileSuccess || null;
+        // Jeton d'API tout juste créé : montré une seule fois, capturé PUIS
+        // retiré de la session avant le rendu (même raison que les codes de
+        // secours ci-dessus).
+        const newApiToken = req.session.newApiToken || null;
         delete req.session.profileError;
         delete req.session.profileSuccess;
         delete req.session.recoveryCodes;
+        delete req.session.newApiToken;
 
         // Récapitulatif de compte : ce que le client veut vérifier d'un coup
         // d'œil en arrivant. Une seule requête agrégée plutôt qu'un appel par
@@ -368,11 +374,66 @@ router.get("/profile", async (req, res, next) => {
                 : 0,
             error: profileError,
             success: profileSuccess,
+            apiTokens: await apitokens.listTokens(req.session.userId),
+            newApiToken,
+            apiTokenMax: apitokens.MAX_TOKENS_PER_USER,
         });
     } catch (err) {
         next(err);
     }
 });
+
+// POST /profile/api-tokens : crée un jeton d'API. Le jeton en clair n'est
+// renvoyé qu'ici, via la session, pour un affichage unique.
+router.post(
+    "/profile/api-tokens",
+    [body("name").optional({ checkFalsy: true }).trim().isLength({ max: 100 }).withMessage("Nom trop long.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.profileError = errors.array()[0].msg;
+            return res.redirect("/profile#api");
+        }
+        try {
+            const result = await apitokens.createToken(req.session.userId, req.body.name);
+            if (!result.ok) {
+                req.session.profileError = result.reason === "too_many"
+                    ? `Tu as atteint la limite de ${apitokens.MAX_TOKENS_PER_USER} jetons actifs. Révoque-en un avant d'en créer un nouveau.`
+                    : "Impossible de créer le jeton.";
+                return res.redirect("/profile#api");
+            }
+            // Le jeton en clair transite une seule fois par la session, affiché
+            // puis effacé au prochain rendu du profil.
+            req.session.newApiToken = { token: result.token, name: result.record.name };
+            req.session.profileSuccess = "Jeton créé. Copie-le maintenant : il ne sera plus affiché.";
+            return res.redirect("/profile#api");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /profile/api-tokens/:id/revoke : révoque un jeton du compte.
+router.post(
+    "/profile/api-tokens/:id/revoke",
+    [param("id").isInt().withMessage("Jeton invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.profileError = errors.array()[0].msg;
+            return res.redirect("/profile#api");
+        }
+        try {
+            const revoked = await apitokens.revokeToken(req.session.userId, req.params.id);
+            req.session[revoked ? "profileSuccess" : "profileError"] = revoked
+                ? "Jeton révoqué. Il ne fonctionne plus."
+                : "Ce jeton est introuvable ou déjà révoqué.";
+            return res.redirect("/profile#api");
+        } catch (err) {
+            next(err);
+        }
+    }
+);
 
 // POST /profile
 router.post(
