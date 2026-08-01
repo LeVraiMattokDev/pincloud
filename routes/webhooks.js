@@ -19,8 +19,17 @@ const router = express.Router();
 const PAID_STATUSES = ["paid", "no_payment_required"];
 
 // Vérifie que le montant réellement encaissé correspond bien à la facture.
-// On ne compare que si la devise de la session est celle de la facture
-// (les sessions créées avant l'alignement des devises ne sont pas bloquées).
+//
+// Une divergence de devise entre la session et la facture faisait auparavant
+// SAUTER le contrôle de montant : le contrôle se désactivait précisément quand
+// quelque chose d'anormal se produisait. La tolérance visait les sessions
+// créées avant l'alignement des devises ; elle n'a plus lieu d'être, puisque
+// createCheckoutSession impose désormais la devise de la facture
+// (resolveCurrency). Une divergence signale donc un incident, et on refuse.
+//
+// Conséquence assumée : la facture reste impayée et n'est pas traitée
+// automatiquement. C'est le bon sens de l'échec pour de l'argent — un admin
+// peut toujours la solder à la main après vérification.
 function isAmountConsistent(session, invoice) {
     const expectedCents = Math.round(parseFloat(invoice.amount) * 100);
     if (!Number.isFinite(expectedCents)) return false;
@@ -28,11 +37,11 @@ function isAmountConsistent(session, invoice) {
     const sessionCurrency = (session.currency || "").toLowerCase();
     const invoiceCurrency = (invoice.currency || "").toLowerCase();
     if (sessionCurrency && invoiceCurrency && sessionCurrency !== invoiceCurrency) {
-        console.warn(
+        console.error(
             `[Stripe webhook] Devise différente (session ${sessionCurrency} / facture ${invoiceCurrency}) ` +
-            `pour la facture ${invoice.id} : contrôle du montant ignoré.`
+            `pour la facture ${invoice.id} : traitement refusé.`
         );
-        return true;
+        return false;
     }
 
     // amount_total absent (événement sans montant) : rien à comparer
