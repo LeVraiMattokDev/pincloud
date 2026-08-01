@@ -62,7 +62,7 @@
                 <div class="font-headline-md text-headline-md mt-1"><%= money(creditBalance, currency) %></div>
                 <div class="font-body-md text-body-md mt-1 text-on-surface-variant">
                     <% if (parseFloat(creditBalance) > 0) { %>
-                        Déduit automatiquement de ta prochaine facture. <a href="/parrainage" class="underline hover:text-primary">Mon parrainage</a>
+                        Appliqué quand tu paies une facture ; pour le garder, passe par « Détail ». <a href="/parrainage" class="underline hover:text-primary">Mon parrainage</a>
                     <% } else { %>
                         <a href="/parrainage" class="underline hover:text-primary">Gagne du crédit en parrainant</a>
                     <% } %>

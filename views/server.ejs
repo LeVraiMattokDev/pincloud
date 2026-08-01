@@ -1110,6 +1110,11 @@
                                     <p class="font-label-sm text-label-sm text-on-surface-variant mt-4 uppercase">
                                         Une facture est générée puis réglée en ligne. La durée choisie s'ajoute au temps restant<% if (expiry.hasExpiry) { %>, à partir du <%= expiry.dateLabel %><% } %>.
                                     </p>
+                                    <% if (typeof creditBalance !== 'undefined' && parseFloat(creditBalance) > 0) { %>
+                                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
+                                            Tu as <strong><%= parseFloat(creditBalance).toFixed(2) %></strong> de crédit : il te sera proposé au paiement de la facture.
+                                        </p>
+                                    <% } %>
                                 <% } %>
                             </section>
 

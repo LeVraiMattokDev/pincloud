@@ -1513,8 +1513,12 @@ router.get(
             let offerChoices = [];
             let currentOffer = null;
             let pendingOfferChange = null;
+            // Crédit du propriétaire, pour le rappeler au moment de renouveler :
+            // un client oubliait qu'il avait un avoir à dépenser.
+            let creditBalance = 0;
             if (isOwner) {
                 try {
+                    creditBalance = await getCreditBalance(server.user_id);
                     const changeable = await listChangeableOffers(server);
                     currentOffer = changeable.current;
                     pendingOfferChange = await getPendingChange(server.id);
@@ -1536,6 +1540,7 @@ router.get(
                 currentOffer,
                 offerChoices,
                 pendingOfferChange,
+                creditBalance,
                 pteroStatus,
                 pteroError,
                 eggs,

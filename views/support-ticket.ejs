@@ -99,6 +99,14 @@
                     </button>
                 </form>
             </div>
+
+            <%# Clôture par le client : son problème est réglé, il n'a plus à attendre l'équipe. %>
+            <form action="/support/<%= ticket.id %>/close" method="POST" class="mt-4 text-center">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">
+                    Marquer comme réglé et fermer
+                </button>
+            </form>
         <% } else { %>
             <div class="bg-surface-variant brutal-border brutal-shadow p-6 text-center">
                 <p class="font-label-sm text-label-sm uppercase mb-3">Ce ticket est fermé et archivé.</p>

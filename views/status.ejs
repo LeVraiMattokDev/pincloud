@@ -99,8 +99,15 @@
                     </p>
                 </div>
             <% } else { %>
+                <%#
+                    On ne liste pas les composants « Non configuré » (unknown) :
+                    ils ne sont pas en panne, ils ne sont simplement pas utilisés.
+                    Les afficher sous une bannière « tous les systèmes
+                    opérationnels » donnait une contradiction qui inquiétait les
+                    visiteurs (« tout va bien » à côté de trois « Non configuré »).
+                %>
                 <ul class="flex flex-col gap-3">
-                    <% components.forEach(component => { %>
+                    <% components.filter(c => c.status !== 'unknown').forEach(component => { %>
                         <li class="bg-surface brutal-border brutal-shadow p-5 flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <span class="font-headline-md text-headline-md uppercase"><%= labels[component.component] || component.component %></span>

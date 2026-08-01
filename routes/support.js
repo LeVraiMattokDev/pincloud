@@ -311,6 +311,40 @@ router.post(
     }
 );
 
+// POST /support/:id/close : le client clôt son propre ticket.
+//
+// Il ne pouvait que « Répondre » : un ticket réglé restait ouvert côté équipe
+// jusqu'à ce qu'elle le ferme. Le propriétaire peut désormais le clore lui-même.
+// Un nouveau message le rouvrira (POST /support/:id/messages passe 'resolved' et
+// 'open', mais refuse d'écrire sur un ticket 'closed' — le client recrée alors
+// un ticket, ce que le message d'erreur lui indique déjà).
+router.post(
+    "/support/:id/close",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/support");
+        }
+        try {
+            // Garde sur user_id : un client ne ferme que ses propres tickets.
+            // Garde sur le statut : la clôture n'a lieu qu'une fois, et un ticket
+            // déjà fermé n'est pas « refermé ».
+            const result = await query(
+                "UPDATE tickets SET status = 'closed', updated_at = NOW() WHERE id = $1 AND user_id = $2 AND status <> 'closed' RETURNING id",
+                [req.params.id, req.session.userId]
+            );
+            req.session.flash = result.rowCount > 0
+                ? { type: "success", message: "Ticket fermé. Tu peux en rouvrir un nouveau si besoin." }
+                : { type: "error", message: "Ce ticket est introuvable ou déjà fermé." };
+            return res.redirect(`/support/${req.params.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
 module.exports = router;
 // Exposé pour la réponse de l'équipe, qui passe par POST /admin/tickets/:id/messages
 // (routes/admin.js) : une seule ligne y suffit pour brancher la notification.
