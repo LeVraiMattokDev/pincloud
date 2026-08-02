@@ -166,6 +166,16 @@ CREATE TABLE servers (
     -- Échéance de l'abonnement : NULL = serveur sans limite de durée.
     -- Passée cette date, le serveur est suspendu puis supprimé (voir lib/maintenance.js).
     expires_at TIMESTAMP,
+    -- Ressources propres au serveur (voir db/add-server-resources.sql).
+    -- NULL = valeur héritée de l'offre ; renseignées lors d'un réglage manuel.
+    memory_mb INTEGER,
+    cpu_limit INTEGER,
+    disk_mb INTEGER,
+    swap_mb INTEGER,
+    io INTEGER,
+    databases INTEGER,
+    backups INTEGER,
+    allocations INTEGER,
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 

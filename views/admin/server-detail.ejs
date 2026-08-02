@@ -146,6 +146,136 @@
                 <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">La facture impayée actuelle sera annulée et remplacée par une nouvelle facture recalculée.</p>
             </div>
 
+            <%# ---------------- Contrôle du serveur (admin) ---------------- %>
+            <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Alimentation</h4>
+                <% if (!pteroConfigured || !server.pterodactyl_uuid) { %>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant uppercase mb-4">
+                        Panel Pterodactyl indisponible ou serveur non provisionné : l'alimentation est inactive.
+                    </p>
+                <% } %>
+                <%
+                    const powerActions = [
+                        ['start', 'play_arrow', 'Démarrer', 'bg-secondary-container text-on-secondary-container border-on-surface', null],
+                        ['restart', 'replay', 'Redémarrer', 'bg-primary text-on-primary border-on-surface', null],
+                        ['stop', 'stop', 'Arrêter', 'bg-surface-container-highest text-on-surface border-on-surface', null],
+                        ['kill', 'bolt', "Forcer l'arrêt", 'bg-error-container text-on-error-container border-error', "Forcer l'arrêt ? Le serveur est tué sans sauvegarder, des données de jeu peuvent être perdues."],
+                    ];
+                    const powerDisabled = !pteroConfigured || !server.pterodactyl_uuid;
+                %>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <% powerActions.forEach(([signal, icon, label, colors, confirm]) => { %>
+                        <form action="/admin/servers/<%= server.id %>/power" method="POST" <% if (confirm) { %>data-confirm="<%= confirm %>"<% } %>>
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="signal" value="<%= signal %>">
+                            <button type="submit" <%= powerDisabled ? 'disabled' : '' %>
+                                    class="<%= colors %> border-border-width-thick neo-shadow neo-hover neo-active transition-all font-label-sm text-label-sm uppercase w-full py-4 flex flex-col items-center gap-2 disabled:opacity-40">
+                                <span class="material-symbols-outlined text-[24px]" aria-hidden="true"><%= icon %></span><%= label %>
+                            </button>
+                        </form>
+                    <% }) %>
+                </div>
+            </div>
+
+            <%# État et limites en direct, quand le panel répond. %>
+            <% if (pteroConfigured && (serverStatus || serverLimits)) { %>
+                <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
+                    <h4 class="font-headline-sm text-headline-sm uppercase mb-4">État en direct</h4>
+                    <div class="space-y-3 font-body-md text-body-md">
+                        <% if (serverStatus) { %>
+                            <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                                <span class="text-on-surface-variant">État</span>
+                                <span class="font-bold uppercase"><%= serverStatus.current_state || '—' %></span>
+                            </div>
+                            <% const r = serverStatus.resources || {}; %>
+                            <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                                <span class="text-on-surface-variant">Mémoire utilisée</span>
+                                <span class="font-bold"><%= r.memory_bytes ? Math.round(r.memory_bytes / (1024 * 1024)) + ' Mo' : '—' %></span>
+                            </div>
+                            <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                                <span class="text-on-surface-variant">CPU</span>
+                                <span class="font-bold"><%= (r.cpu_absolute !== undefined && r.cpu_absolute !== null) ? r.cpu_absolute.toFixed(1) + ' %' : '—' %></span>
+                            </div>
+                        <% } %>
+                        <% if (serverLimits) { %>
+                            <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
+                                <span class="text-on-surface-variant">Limites panel</span>
+                                <span class="font-bold"><%= serverLimits.memory_mb %> Mo · <%= serverLimits.cpu_percent %> % · <%= serverLimits.disk_mb %> Mo disque</span>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+            <% } else if (server.pterodactyl_uuid) { %>
+                <p class="mt-8 border-t-border-width-thin border-on-surface pt-6 font-label-sm text-label-sm text-on-surface-variant uppercase">
+                    État en direct indisponible (panel injoignable).
+                </p>
+            <% } %>
+
+            <%# Réglage des ressources propres au serveur. %>
+            <%
+                const rf = (typeof resourceForm !== 'undefined' && resourceForm && resourceForm.values) ? resourceForm.values : null;
+                const resInputs = [
+                    ['memory_mb', 'RAM (Mo)'],
+                    ['cpu_limit', 'CPU (%)'],
+                    ['disk_mb', 'Disque (Mo)'],
+                    ['swap_mb', 'Swap (Mo)'],
+                    ['io', 'IO'],
+                    ['databases', 'Bases'],
+                    ['backups', 'Sauvegardes'],
+                    ['allocations', 'Allocations'],
+                ];
+                const resVal = (key) => rf && rf[key] !== undefined ? rf[key] : (server['res_' + key] != null ? server['res_' + key] : '');
+            %>
+            <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Modifier les ressources</h4>
+                <% if (rf && resourceForm.error) { %>
+                    <p class="mb-4 border-border-width-thin border-error bg-error-container text-on-error-container p-3 font-label-sm text-label-sm uppercase"><%= resourceForm.error %></p>
+                <% } %>
+                <form action="/admin/servers/<%= server.id %>/resources" method="POST"
+                      data-confirm="Appliquer ces nouvelles limites au serveur ?" data-confirm-variant="primary">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <% resInputs.forEach(([key, label]) => { %>
+                            <div>
+                                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= label %></label>
+                                <input type="number" name="<%= key %>" min="0" step="1" required value="<%= resVal(key) %>"
+                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary transition-all">
+                            </div>
+                        <% }) %>
+                    </div>
+                    <button type="submit" class="mt-4 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        Enregistrer les ressources
+                    </button>
+                </form>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
+                    Entiers uniquement. Les valeurs sont enregistrées côté PinCloud et poussées vers le panel quand il est joignable.
+                </p>
+            </div>
+
+            <%# Réinstallation : perte totale des données. %>
+            <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Réinstaller</h4>
+                <form action="/admin/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col sm:flex-row gap-4"
+                      data-confirm="Réinstaller ce serveur ? TOUTES les données seront définitivement effacées. Cette action est irréversible.">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <% if (offerEggs && offerEggs.length > 0) { %>
+                        <select name="egg_id" class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                            <option value="">Egg actuel (inchangé)</option>
+                            <% offerEggs.forEach(egg => { %>
+                                <option value="<%= egg.pterodactyl_egg_id %>"><%= egg.name %></option>
+                            <% }) %>
+                        </select>
+                    <% } %>
+                    <button type="submit" <%= (!pteroConfigured || !server.pterodactyl_server_id) ? 'disabled' : '' %>
+                            class="bg-error-container text-on-error-container border-error font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick neo-shadow neo-hover neo-active transition-all disabled:opacity-40">
+                        Réinstaller le serveur
+                    </button>
+                </form>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
+                    Avertissement : la réinstallation efface tous les fichiers du serveur. Aucune récupération possible.
+                </p>
+            </div>
+
             <div class="flex flex-col sm:flex-row gap-4 mt-8">
                 <% if (server.status === 'suspended') { %>
                     <form action="/admin/servers/<%= server.id %>/unsuspend" method="POST" class="flex-1">

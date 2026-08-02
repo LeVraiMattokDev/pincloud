@@ -901,12 +901,24 @@ router.get(
         }
 
         try {
-            const [serverResult, invoicesResult, periodsResult, offerChangesResult, activityRows] = await Promise.all([
+            const [serverResult, invoicesResult, periodsResult, offerChangesResult, activityRows, eggsResult] = await Promise.all([
                 query(
+                    // Ressources effectives = valeur propre au serveur si réglée,
+                    // sinon héritée de l'offre (COALESCE). Les colonnes de l'offre
+                    // sont aliasées pour ne pas entrer en collision avec les
+                    // colonnes homonymes de servers ramenées par s.*.
                     `SELECT s.*,
                             u.name AS user_name, u.email AS user_email,
                             o.name AS offer_name, o.price AS offer_price,
-                            l.name AS location_name, l.flag AS location_flag
+                            l.name AS location_name, l.flag AS location_flag,
+                            COALESCE(s.memory_mb, o.memory_mb)     AS res_memory_mb,
+                            COALESCE(s.cpu_limit, o.cpu_limit)     AS res_cpu_limit,
+                            COALESCE(s.disk_mb, o.disk_mb)         AS res_disk_mb,
+                            COALESCE(s.swap_mb, o.swap_mb)         AS res_swap_mb,
+                            COALESCE(s.io, o.io)                   AS res_io,
+                            COALESCE(s.databases, o.databases)     AS res_databases,
+                            COALESCE(s.backups, o.backups)         AS res_backups,
+                            COALESCE(s.allocations, o.allocations) AS res_allocations
                      FROM servers s
                      JOIN users u ON u.id = s.user_id
                      LEFT JOIN offers o ON o.slug = s.offer_slug
@@ -933,6 +945,17 @@ router.get(
                     [req.params.id]
                 ),
                 activity.forServer(req.params.id, 50),
+                // Eggs disponibles pour l'offre du serveur : proposés au choix
+                // lors d'une réinstallation. Jointure via le slug de l'offre.
+                query(
+                    `SELECT oe.pterodactyl_egg_id, oe.name
+                     FROM offer_eggs oe
+                     JOIN offers o ON o.id = oe.offer_id
+                     JOIN servers s ON s.offer_slug = o.slug
+                     WHERE s.id = $1
+                     ORDER BY oe.order_index, oe.name`,
+                    [req.params.id]
+                ),
             ]);
 
             if (serverResult.rows.length === 0) {
@@ -940,18 +963,53 @@ router.get(
                 return res.redirect("/admin/servers");
             }
 
+            const serverRow = serverResult.rows[0];
+
             await ptero.ensureConfig();
+            const pteroConfigured = ptero.isConfigured();
+
+            // État et limites en direct : uniquement quand le panel est joignable
+            // et que le serveur est provisionné. Toute erreur (panel injoignable,
+            // serveur en installation) dégrade en « indisponible » sans casser la
+            // fiche — c'est une information d'appoint, pas le cœur de la page.
+            let serverStatus = null;
+            let serverLimits = null;
+            if (pteroConfigured && serverRow.pterodactyl_uuid) {
+                try {
+                    serverStatus = await ptero.getServerStatus(serverRow.pterodactyl_uuid);
+                } catch (e) {
+                    console.error("Pterodactyl status error", e.message);
+                }
+            }
+            if (pteroConfigured && serverRow.pterodactyl_server_id) {
+                try {
+                    serverLimits = await ptero.getServerLimits(serverRow.pterodactyl_server_id);
+                } catch (e) {
+                    console.error("Pterodactyl limits error", e.message);
+                }
+            }
+
+            // Valeurs saisies et conservées après une erreur de validation du
+            // formulaire de ressources (voir POST .../resources).
+            const resourceForm = req.session.resourceForm || null;
+            delete req.session.resourceForm;
+
             res.render("admin/server-detail", {
-                title: `Serveur ${serverResult.rows[0].name} - Admin`,
+                title: `Serveur ${serverRow.name} - Admin`,
                 active: "servers",
-                server: withExpiry(await withMonthlyTotals(serverResult.rows[0])),
+                server: withExpiry(await withMonthlyTotals(serverRow)),
                 invoices: invoicesResult.rows,
                 offerChanges: offerChangesResult.rows,
                 activityRows,
                 activityLabel: activity.actionLabel,
                 billingPeriods: periodsResult.rows,
-                panelUrl: serverResult.rows[0].pterodactyl_uuid
-                    ? ptero.getPanelUrl(serverResult.rows[0].pterodactyl_uuid)
+                offerEggs: eggsResult.rows,
+                pteroConfigured,
+                serverStatus,
+                serverLimits,
+                resourceForm,
+                panelUrl: serverRow.pterodactyl_uuid
+                    ? ptero.getPanelUrl(serverRow.pterodactyl_uuid)
                     : null,
                 flash: res.locals.flash,
             });
@@ -1121,8 +1179,15 @@ router.post(
 );
 
 // POST /admin/servers/:id/suspend
+//
+// Ordre base d'abord, panel ensuite (comme la passe de maintenance) : la source
+// de vérité côté PinCloud passe à « suspended » quoi qu'il arrive, et un échec
+// du relais Pterodactyl est journalisé comme un écart sans faire échouer
+// l'opération. Le statut « running » reste la valeur d'activité du service (voir
+// la vue et le calcul du MRR) : on ne l'appelle pas « active ».
 router.post(
     "/servers/:id/suspend",
+    requireAdmin,
     [param("id").isInt().withMessage("ID invalide.")],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -1139,16 +1204,21 @@ router.post(
                 return res.redirect("/admin/servers");
             }
 
+            await query("UPDATE servers SET status = 'suspended' WHERE id = $1", [req.params.id]);
+
+            let panelWarning = "";
             if (server.pterodactyl_server_id && ptero.isConfigured()) {
                 try {
                     await ptero.suspendServer(server.pterodactyl_server_id);
                 } catch (e) {
                     console.error("Pterodactyl suspend error", e);
+                    panelWarning = " Attention : le panel n'a pas confirmé la suspension.";
+                    await activity.log({ req, serverId: server.id, serverName: server.name, action: "admin.server.suspend", detail: `écart panel : ${e.message}` });
                 }
             }
 
-            await query("UPDATE servers SET status = 'suspended' WHERE id = $1", [req.params.id]);
-            req.session.flash = { type: "success", message: `Serveur "${server.name}" suspendu.` };
+            await activity.log({ req, serverId: server.id, serverName: server.name, action: "admin.server.suspend", detail: "suspension" });
+            req.session.flash = { type: panelWarning ? "error" : "success", message: `Serveur "${server.name}" suspendu.${panelWarning}` };
             res.redirect(`/admin/servers/${server.id}`);
         } catch (err) {
             next(err);
@@ -1156,9 +1226,11 @@ router.post(
     }
 );
 
-// POST /admin/servers/:id/unsuspend
+// POST /admin/servers/:id/unsuspend : réactive le serveur (statut « running »).
+// Même ordre base-puis-panel que la suspension.
 router.post(
     "/servers/:id/unsuspend",
+    requireAdmin,
     [param("id").isInt().withMessage("ID invalide.")],
     async (req, res, next) => {
         const errors = validationResult(req);
@@ -1175,17 +1247,230 @@ router.post(
                 return res.redirect("/admin/servers");
             }
 
+            await query("UPDATE servers SET status = 'running' WHERE id = $1", [req.params.id]);
+
+            let panelWarning = "";
             if (server.pterodactyl_server_id && ptero.isConfigured()) {
                 try {
                     await ptero.unsuspendServer(server.pterodactyl_server_id);
                 } catch (e) {
                     console.error("Pterodactyl unsuspend error", e);
+                    panelWarning = " Attention : le panel n'a pas confirmé la réactivation.";
+                    await activity.log({ req, serverId: server.id, serverName: server.name, action: "admin.server.unsuspend", detail: `écart panel : ${e.message}` });
                 }
             }
 
-            await query("UPDATE servers SET status = 'running' WHERE id = $1", [req.params.id]);
-            req.session.flash = { type: "success", message: `Serveur "${server.name}" réactivé.` };
+            await activity.log({ req, serverId: server.id, serverName: server.name, action: "admin.server.unsuspend", detail: "réactivation" });
+            req.session.flash = { type: panelWarning ? "error" : "success", message: `Serveur "${server.name}" réactivé.${panelWarning}` };
             res.redirect(`/admin/servers/${server.id}`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// POST /admin/servers/:id/power : alimentation (start/stop/restart/kill).
+// Relais direct vers Pterodactyl, sans effet sur la base. Dégrade proprement
+// quand le panel est absent ou le serveur pas encore provisionné.
+router.post(
+    "/servers/:id/power",
+    requireAdmin,
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("signal").isIn(["start", "stop", "restart", "kill"]).withMessage("Action invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/servers/${req.params.id}`);
+        }
+
+        try {
+            const serverResult = await query("SELECT * FROM servers WHERE id = $1", [req.params.id]);
+            const server = serverResult.rows[0];
+            if (!server) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/servers");
+            }
+
+            if (!ptero.isConfigured() || !server.pterodactyl_uuid) {
+                req.session.flash = { type: "error", message: "Panel Pterodactyl indisponible ou serveur non provisionné : action impossible." };
+                return res.redirect(`/admin/servers/${server.id}`);
+            }
+
+            await ptero.sendPowerAction(server.pterodactyl_uuid, req.body.signal);
+            await activity.log({ req, serverId: server.id, serverName: server.name, action: "admin.server.power", detail: req.body.signal });
+            req.session.flash = { type: "success", message: `Action "${req.body.signal}" envoyée.` };
+            res.redirect(`/admin/servers/${server.id}`);
+        } catch (err) {
+            console.error("Admin power action error", err);
+            req.session.flash = { type: "error", message: err.message || "Erreur lors de l'action d'alimentation." };
+            res.redirect(`/admin/servers/${req.params.id}`);
+        }
+    }
+);
+
+// POST /admin/servers/:id/reinstall : réinstalle le serveur (perte de données).
+// egg_id facultatif : s'il est fourni et valide pour l'offre, on change d'abord
+// l'egg (updateServerEgg) avant de réinstaller.
+router.post(
+    "/servers/:id/reinstall",
+    requireAdmin,
+    [
+        param("id").isInt().withMessage("ID invalide."),
+        body("egg_id").optional({ checkFalsy: true }).isInt({ min: 1 }).withMessage("Egg invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/servers/${req.params.id}`);
+        }
+
+        try {
+            const serverResult = await query("SELECT * FROM servers WHERE id = $1", [req.params.id]);
+            const server = serverResult.rows[0];
+            if (!server) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/servers");
+            }
+
+            if (!ptero.isConfigured() || !server.pterodactyl_server_id) {
+                req.session.flash = { type: "error", message: "Panel Pterodactyl indisponible ou serveur non provisionné : réinstallation impossible." };
+                return res.redirect(`/admin/servers/${server.id}`);
+            }
+
+            await ptero.ensureConfig();
+
+            let eggDetail = "egg inchangé";
+            const eggId = req.body.egg_id ? parseInt(req.body.egg_id, 10) : null;
+            if (eggId) {
+                const offerResult = await query("SELECT * FROM offers WHERE slug = $1", [server.offer_slug]);
+                const offer = offerResult.rows[0];
+                if (!offer) {
+                    req.session.flash = { type: "error", message: "Offre introuvable pour ce serveur." };
+                    return res.redirect(`/admin/servers/${server.id}`);
+                }
+                const eggResult = await query(
+                    "SELECT * FROM offer_eggs WHERE offer_id = $1 AND pterodactyl_egg_id = $2",
+                    [offer.id, eggId]
+                );
+                if (eggResult.rows.length === 0) {
+                    req.session.flash = { type: "error", message: "Cet egg n'est pas disponible pour cette offre." };
+                    return res.redirect(`/admin/servers/${server.id}`);
+                }
+                const nestId = offer.pterodactyl_nest_id || ptero.getDefaultNestId();
+                await ptero.updateServerEgg(server.pterodactyl_server_id, nestId, eggId);
+                eggDetail = `egg #${eggId}`;
+            }
+
+            await ptero.reinstallServer(server.pterodactyl_server_id);
+            await activity.log({ req, serverId: server.id, serverName: server.name, action: "admin.server.reinstall", detail: eggDetail });
+            req.session.flash = { type: "success", message: "Réinstallation lancée. Toutes les données du serveur seront effacées." };
+            res.redirect(`/admin/servers/${server.id}`);
+        } catch (err) {
+            console.error("Admin reinstall error", err);
+            req.session.flash = { type: "error", message: err.message || "Erreur lors de la réinstallation." };
+            res.redirect(`/admin/servers/${req.params.id}`);
+        }
+    }
+);
+
+// Bornes des ressources : entiers ≥ 0, plafonds larges mais réels, pour écarter
+// une faute de frappe (« 100000000 » Mo de RAM) sans brider un gros serveur.
+// io est borné 10–1000 (poids de bloc I/O attendu par Pterodactyl).
+const RESOURCE_FIELDS = [
+    { key: "memory_mb", label: "RAM (Mo)", min: 0, max: 1048576 },
+    { key: "cpu_limit", label: "CPU (%)", min: 0, max: 100000 },
+    { key: "disk_mb", label: "Disque (Mo)", min: 0, max: 10485760 },
+    { key: "swap_mb", label: "Swap (Mo)", min: 0, max: 1048576 },
+    { key: "io", label: "IO", min: 10, max: 1000 },
+    { key: "databases", label: "Bases", min: 0, max: 100 },
+    { key: "backups", label: "Sauvegardes", min: 0, max: 100 },
+    { key: "allocations", label: "Allocations", min: 0, max: 100 },
+];
+
+// POST /admin/servers/:id/resources : règle les limites propres au serveur.
+// Écrit les colonnes de servers ET relaie vers Pterodactyl (updateServerBuild).
+// Validation stricte : chaque champ doit être un entier dans ses bornes, sinon
+// la saisie est conservée et réaffichée avec le message d'erreur.
+router.post(
+    "/servers/:id/resources",
+    requireAdmin,
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/admin/servers");
+        }
+
+        const redirectBack = `/admin/servers/${req.params.id}`;
+
+        // Validation manuelle : on veut rejeter le décimal et le non-numérique
+        // (parseInt("12abc") vaudrait 12), pas seulement borner.
+        const values = {};
+        const parsed = {};
+        for (const field of RESOURCE_FIELDS) {
+            const raw = req.body[field.key];
+            values[field.key] = raw;
+            if (raw === undefined || String(raw).trim() === "" || !/^-?\d+$/.test(String(raw).trim())) {
+                req.session.resourceForm = { values, error: `${field.label} : entier requis.` };
+                return res.redirect(redirectBack);
+            }
+            const n = parseInt(raw, 10);
+            if (n < field.min || n > field.max) {
+                req.session.resourceForm = { values, error: `${field.label} : valeur hors bornes (${field.min}–${field.max}).` };
+                return res.redirect(redirectBack);
+            }
+            parsed[field.key] = n;
+        }
+
+        try {
+            const serverResult = await query("SELECT * FROM servers WHERE id = $1", [req.params.id]);
+            const server = serverResult.rows[0];
+            if (!server) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/servers");
+            }
+
+            // Base d'abord : la source de vérité PinCloud enregistre les nouvelles
+            // limites quoi qu'il arrive côté panel.
+            await query(
+                `UPDATE servers SET
+                    memory_mb = $1, cpu_limit = $2, disk_mb = $3, swap_mb = $4,
+                    io = $5, databases = $6, backups = $7, allocations = $8
+                 WHERE id = $9`,
+                [parsed.memory_mb, parsed.cpu_limit, parsed.disk_mb, parsed.swap_mb,
+                 parsed.io, parsed.databases, parsed.backups, parsed.allocations, server.id]
+            );
+
+            let panelWarning = "";
+            if (server.pterodactyl_server_id && ptero.isConfigured()) {
+                try {
+                    await ptero.updateServerBuild(server.pterodactyl_server_id, {
+                        memoryMb: parsed.memory_mb,
+                        cpuLimit: parsed.cpu_limit,
+                        diskMb: parsed.disk_mb,
+                        swapMb: parsed.swap_mb,
+                        io: parsed.io,
+                        databases: parsed.databases,
+                        backups: parsed.backups,
+                        allocations: parsed.allocations,
+                    });
+                } catch (e) {
+                    console.error("Pterodactyl updateServerBuild error", e);
+                    panelWarning = " Attention : le panel n'a pas confirmé les nouvelles limites.";
+                }
+            }
+
+            await activity.log({
+                req, serverId: server.id, serverName: server.name, action: "admin.server.resources",
+                detail: `RAM ${parsed.memory_mb} Mo, CPU ${parsed.cpu_limit} %, disque ${parsed.disk_mb} Mo`,
+            });
+            req.session.flash = { type: panelWarning ? "error" : "success", message: `Ressources mises à jour.${panelWarning}` };
+            res.redirect(redirectBack);
         } catch (err) {
             next(err);
         }
