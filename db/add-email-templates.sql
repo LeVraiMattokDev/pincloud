@@ -9,7 +9,11 @@ SELECT pg_advisory_xact_lock(874104);
 
 CREATE TABLE IF NOT EXISTS email_templates (
     id SERIAL PRIMARY KEY,
-    key VARCHAR(100) UNIQUE NOT NULL,
+    key VARCHAR(100) NOT NULL,
+    -- Langue du gabarit. Un même `key` existe en 'fr' et en 'en' : le
+    -- destinataire reçoit la version de sa langue (users.language), avec repli
+    -- sur 'fr'. L'unicité porte donc sur le couple (key, locale).
+    locale VARCHAR(2) NOT NULL DEFAULT 'fr',
     label VARCHAR(150) NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     subject VARCHAR(255) NOT NULL,
@@ -18,7 +22,8 @@ CREATE TABLE IF NOT EXISTS email_templates (
     variables JSONB NOT NULL DEFAULT '[]'::jsonb,
     -- Un gabarit désactivé n'est jamais envoyé, même si l'envoi global est actif.
     active BOOLEAN NOT NULL DEFAULT true,
-    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE (key, locale)
 );
 
 CREATE INDEX IF NOT EXISTS idx_email_templates_key ON email_templates(key);

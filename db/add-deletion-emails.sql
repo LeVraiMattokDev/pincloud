@@ -56,7 +56,7 @@ VALUES (
 </div>',
     '["client_name","client_email","server_name","expiry_date","deletion_date","days_left","renew_url"]'::jsonb
 )
-ON CONFLICT (key) DO NOTHING;
+ON CONFLICT (key, locale) DO NOTHING;
 
 INSERT INTO email_templates (key, label, description, subject, body, variables)
 VALUES (
@@ -83,4 +83,4 @@ VALUES (
 </div>',
     '["client_name","client_email","server_name","expiry_date","dashboard_url"]'::jsonb
 )
-ON CONFLICT (key) DO NOTHING;
+ON CONFLICT (key, locale) DO NOTHING;
