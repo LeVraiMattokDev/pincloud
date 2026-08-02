@@ -3,6 +3,69 @@
 <head>
     <%- include('partials/head') %>
     <meta name="csrf-token" content="<%= csrfToken %>">
+    <%#
+        Libellés du tableau de bord, dont l'interface est construite côté
+        navigateur par /js/dashboard.js : sans ce bloc, ses textes resteraient
+        en français quelle que soit la langue choisie. Bloc JSON non exécutable
+        (type="application/json"), donc sans incidence sur la CSP.
+    %>
+    <script type="application/json" id="dashboard-i18n">
+    {
+        "Erreur ": "<%- t("Erreur ").replace(/"/g, "\\\"") %>",
+        "Chargement...": "<%- t("Chargement...").replace(/"/g, "\\\"") %>",
+        "Réessayer": "<%- t("Réessayer").replace(/"/g, "\\\"") %>",
+        "Payée": "<%- t("Payée").replace(/"/g, "\\\"") %>",
+        "Annulée": "<%- t("Annulée").replace(/"/g, "\\\"") %>",
+        "Impayée": "<%- t("Impayée").replace(/"/g, "\\\"") %>",
+        "Chargement des factures...": "<%- t("Chargement des factures...").replace(/"/g, "\\\"") %>",
+        "Aucune facture": "<%- t("Aucune facture").replace(/"/g, "\\\"") %>",
+        "Tu n'as pas encore de facture.": "<%- t("Tu n'as pas encore de facture.").replace(/"/g, "\\\"") %>",
+        "Émise le ": "<%- t("Émise le ").replace(/"/g, "\\\"") %>",
+        " · Échéance ": "<%- t(" · Échéance ").replace(/"/g, "\\\"") %>",
+        "Facture ": "<%- t("Facture ").replace(/"/g, "\\\"") %>",
+        "Numéro": "<%- t("Numéro").replace(/"/g, "\\\"") %>",
+        "Montant": "<%- t("Montant").replace(/"/g, "\\\"") %>",
+        "Émise le": "<%- t("Émise le").replace(/"/g, "\\\"") %>",
+        "Échéance": "<%- t("Échéance").replace(/"/g, "\\\"") %>",
+        "Payée le": "<%- t("Payée le").replace(/"/g, "\\\"") %>",
+        "Description": "<%- t("Description").replace(/"/g, "\\\"") %>",
+        "Détail": "<%- t("Détail").replace(/"/g, "\\\"") %>",
+        "Élément": "<%- t("Élément").replace(/"/g, "\\\"") %>",
+        "Télécharger le PDF": "<%- t("Télécharger le PDF").replace(/"/g, "\\\"") %>",
+        "Page de la facture": "<%- t("Page de la facture").replace(/"/g, "\\\"") %>",
+        "Ouvert": "<%- t("Ouvert").replace(/"/g, "\\\"") %>",
+        "En cours": "<%- t("En cours").replace(/"/g, "\\\"") %>",
+        "Résolu": "<%- t("Résolu").replace(/"/g, "\\\"") %>",
+        "Fermé": "<%- t("Fermé").replace(/"/g, "\\\"") %>",
+        "Chargement des tickets...": "<%- t("Chargement des tickets...").replace(/"/g, "\\\"") %>",
+        "Mes tickets": "<%- t("Mes tickets").replace(/"/g, "\\\"") %>",
+        "Nouveau ticket": "<%- t("Nouveau ticket").replace(/"/g, "\\\"") %>",
+        "Aucun ticket": "<%- t("Aucun ticket").replace(/"/g, "\\\"") %>",
+        "Tu n'as pas encore de ticket de support.": "<%- t("Tu n'as pas encore de ticket de support.").replace(/"/g, "\\\"") %>",
+        "Mis à jour le ": "<%- t("Mis à jour le ").replace(/"/g, "\\\"") %>",
+        " message(s)": "<%- t(" message(s)").replace(/"/g, "\\\"") %>",
+        "Ticket #": "<%- t("Ticket #").replace(/"/g, "\\\"") %>",
+        "Chargement de la conversation...": "<%- t("Chargement de la conversation...").replace(/"/g, "\\\"") %>",
+        "Priorité : ": "<%- t("Priorité : ").replace(/"/g, "\\\"") %>",
+        " (équipe)": "<%- t(" (équipe)").replace(/"/g, "\\\"") %>",
+        "Ce ticket est fermé.": "<%- t("Ce ticket est fermé.").replace(/"/g, "\\\"") %>",
+        "Ta réponse...": "<%- t("Ta réponse...").replace(/"/g, "\\\"") %>",
+        "Envoyer": "<%- t("Envoyer").replace(/"/g, "\\\"") %>",
+        "Téléphone": "<%- t("Téléphone").replace(/"/g, "\\\"") %>",
+        "Adresse": "<%- t("Adresse").replace(/"/g, "\\\"") %>",
+        "Ville": "<%- t("Ville").replace(/"/g, "\\\"") %>",
+        "Code postal": "<%- t("Code postal").replace(/"/g, "\\\"") %>",
+        "Pays": "<%- t("Pays").replace(/"/g, "\\\"") %>",
+        "Société (optionnel)": "<%- t("Société (optionnel)").replace(/"/g, "\\\"") %>",
+        "N° TVA (optionnel)": "<%- t("N° TVA (optionnel)").replace(/"/g, "\\\"") %>",
+        "Chargement du profil...": "<%- t("Chargement du profil...").replace(/"/g, "\\\"") %>",
+        " · ces informations sont utilisées pour la facturation.": "<%- t(" · ces informations sont utilisées pour la facturation.").replace(/"/g, "\\\"") %>",
+        "Mon profil": "<%- t("Mon profil").replace(/"/g, "\\\"") %>",
+        "Enregistrer": "<%- t("Enregistrer").replace(/"/g, "\\\"") %>",
+        "Email et mot de passe": "<%- t("Email et mot de passe").replace(/"/g, "\\\"") %>",
+        "Profil mis à jour.": "<%- t("Profil mis à jour.").replace(/"/g, "\\\"") %>"
+    }
+    </script>
     <style>
         /*
             Les contrôles de la liste portent `flex` : sans cette règle, l'ordre

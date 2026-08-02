@@ -1317,7 +1317,31 @@
     <script src="/js/scripts.js"></script>
     <script src="/js/server-tabs.js"></script>
     <% if (consoleEnabled) { %>
-        <script src="/js/console.js"></script>
+    
+    <%# Libellés de la console, construits par /js/console.js côté navigateur. %>
+    <script type="application/json" id="console-i18n">
+    {
+        "En marche": "<%- t("En marche").replace(/"/g, "\\\"") %>",
+        "Démarrage": "<%- t("Démarrage").replace(/"/g, "\\\"") %>",
+        "Arrêt en cours": "<%- t("Arrêt en cours").replace(/"/g, "\\\"") %>",
+        "Hors ligne": "<%- t("Hors ligne").replace(/"/g, "\\\"") %>",
+        "Installation": "<%- t("Installation").replace(/"/g, "\\\"") %>",
+        "Connexion…": "<%- t("Connexion…").replace(/"/g, "\\\"") %>",
+        "Connectée": "<%- t("Connectée").replace(/"/g, "\\\"") %>",
+        "Reconnexion…": "<%- t("Reconnexion…").replace(/"/g, "\\\"") %>",
+        "Bloquée": "<%- t("Bloquée").replace(/"/g, "\\\"") %>",
+        "Erreur": "<%- t("Erreur").replace(/"/g, "\\\"") %>",
+        "Erreur du démon": "<%- t("Erreur du démon").replace(/"/g, "\\\"") %>",
+        "Connexion impossible : ": "<%- t("Connexion impossible : ").replace(/"/g, "\\\"") %>",
+        "Impossible de renouveler la session : ": "<%- t("Impossible de renouveler la session : ").replace(/"/g, "\\\"") %>",
+        "Impossible d'établir la connexion avec ": "<%- t("Impossible d'établir la connexion avec ").replace(/"/g, "\\\"") %>",
+        "Si le nœud est en ligne, vérifie que l'origine ": "<%- t("Si le nœud est en ligne, vérifie que l'origine ").replace(/"/g, "\\\"") %>",
+        " est autorisée par le démon Wings (allowed_origins dans sa configuration).": "<%- t(" est autorisée par le démon Wings (allowed_origins dans sa configuration).").replace(/"/g, "\\\"") %>",
+        "Connexion refusée par la politique de sécurité du navigateur. L'origine ": "<%- t("Connexion refusée par la politique de sécurité du navigateur. L'origine ").replace(/"/g, "\\\"") %>",
+        " n'est pas autorisée par la CSP.": "<%- t(" n'est pas autorisée par la CSP.").replace(/"/g, "\\\"") %>"
+    }
+    </script>
+    <script src="/js/console.js"></script>
     <% } %>
 </body>
 </html>

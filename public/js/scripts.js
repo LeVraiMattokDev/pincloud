@@ -4,6 +4,19 @@
     "use strict";
 
     // Devise d'affichage (fournie par le serveur via <meta name="pincloud-currency">)
+    // Libellés traduits construits côté navigateur : la page dépose leurs
+    // traductions dans #app-i18n. Clé absente : on renvoie le français source,
+    // comme le t() du serveur.
+    const APP_I18N = (function () {
+        const el = document.getElementById("app-i18n");
+        if (!el) return {};
+        try { return JSON.parse(el.textContent) || {}; }
+        catch (e) { return {}; }
+    })();
+    function t(text) {
+        return Object.prototype.hasOwnProperty.call(APP_I18N, text) ? APP_I18N[text] : text;
+    }
+
     const currencyMeta = document.querySelector('meta[name="pincloud-currency"]');
     const CURRENCY = (currencyMeta && currencyMeta.content) || "EUR";
 
@@ -45,7 +58,7 @@
             if (menuIcon) menuIcon.textContent = open ? "close" : "menu";
             // Annonce l'état aux lecteurs d'écran et libelle l'action à venir.
             menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
-            menuBtn.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
+            menuBtn.setAttribute("aria-label", open ? t("Fermer le menu") : t("Ouvrir le menu"));
         }
 
         menuBtn.addEventListener("click", function () {
@@ -77,8 +90,8 @@
             case "ram": return L.ram;
             case "storage": return L.storage;
             case "cpu": return "% CPU";
-            case "backup": return v > 1 ? "backups" : "backup";
-            default: return v > 1 ? "unités" : "unité";
+            case "backup": return v > 1 ? t("backups") : t("backup");
+            default: return v > 1 ? t("unités") : t("unité");
         }
     }
 
@@ -397,20 +410,20 @@
             .then(function (data) {
                 if (data && data.valid) {
                     appliedPromo = data;
-                    showPromoStatus("Code « " + data.code + " » appliqué.", true);
+                    showPromoStatus(t("Code « ") + data.code + t(" » appliqué."), true);
                 } else {
                     appliedPromo = null;
                     showPromoStatus(
                         silent
-                            ? "Le code promo n'est pas applicable à cette offre."
-                            : (data && data.message) || "Code promo invalide.",
+                            ? t("Le code promo n'est pas applicable à cette offre.")
+                            : (data && data.message) || t("Code promo invalide."),
                         false
                     );
                 }
             })
             .catch(function () {
                 appliedPromo = null;
-                showPromoStatus("Vérification impossible. Réessaie.", false);
+                showPromoStatus(t("Vérification impossible. Réessaie."), false);
             })
             .then(function () {
                 if (promoBtn) {
@@ -511,12 +524,12 @@
         const cancel = document.createElement("button");
         cancel.type = "button";
         cancel.className = "font-label-sm text-label-sm uppercase px-6 py-3 bg-surface text-on-surface brutal-border brutal-shadow-sm brutal-button-hover";
-        cancel.textContent = "Annuler";
+        cancel.textContent = t("Annuler");
 
         const accept = document.createElement("button");
         accept.type = "button";
         accept.className = "font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all";
-        accept.textContent = "Confirmer";
+        accept.textContent = t("Confirmer");
 
         actions.appendChild(cancel);
         actions.appendChild(accept);
@@ -639,7 +652,7 @@
             const icone = bouton.querySelector("[data-theme-icon]");
             if (icone) icone.textContent = sombre ? "light_mode" : "dark_mode";
             const libelle = bouton.querySelector("[data-theme-label]");
-            if (libelle) libelle.textContent = sombre ? "Thème clair" : "Thème sombre";
+            if (libelle) libelle.textContent = sombre ? t("Thème clair") : t("Thème sombre");
         });
     }
 

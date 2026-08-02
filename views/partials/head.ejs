@@ -35,3 +35,28 @@
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="/css/styles.css"/>
+
+<%#
+    Libellés utilisés par /js/scripts.js, qui construit des éléments côté
+    navigateur (menu mobile, confirmations, bascule de thème, code promo).
+    Bloc JSON non exécutable : sans incidence sur la CSP.
+%>
+<script type="application/json" id="app-i18n">
+{
+    "Fermer le menu": "<%- t("Fermer le menu").replace(/"/g, "\\\"") %>",
+    "Ouvrir le menu": "<%- t("Ouvrir le menu").replace(/"/g, "\\\"") %>",
+    "unités": "<%- t("unités").replace(/"/g, "\\\"") %>",
+    "unité": "<%- t("unité").replace(/"/g, "\\\"") %>",
+    "backups": "<%- t("backups").replace(/"/g, "\\\"") %>",
+    "backup": "<%- t("backup").replace(/"/g, "\\\"") %>",
+    "Code promo invalide.": "<%- t("Code promo invalide.").replace(/"/g, "\\\"") %>",
+    "Le code promo n'est pas applicable à cette offre.": "<%- t("Le code promo n'est pas applicable à cette offre.").replace(/"/g, "\\\"") %>",
+    "Vérification impossible. Réessaie.": "<%- t("Vérification impossible. Réessaie.").replace(/"/g, "\\\"") %>",
+    "Annuler": "<%- t("Annuler").replace(/"/g, "\\\"") %>",
+    "Confirmer": "<%- t("Confirmer").replace(/"/g, "\\\"") %>",
+    "Thème clair": "<%- t("Thème clair").replace(/"/g, "\\\"") %>",
+    "Thème sombre": "<%- t("Thème sombre").replace(/"/g, "\\\"") %>",
+    " » appliqué.": "<%- t(" » appliqué.").replace(/"/g, "\\\"") %>",
+    "Code « ": "<%- t("Code « ").replace(/"/g, "\\\"") %>"
+}
+</script>

@@ -127,12 +127,24 @@
         if (stats.state) applyState(stats.state);
     }
 
+    // Libellés traduits, déposés par la page dans #console-i18n (bloc JSON non
+    // exécutable). Clé absente : repli sur le français source.
+    const C_I18N = (function () {
+        const el = document.getElementById("console-i18n");
+        if (!el) return {};
+        try { return JSON.parse(el.textContent) || {}; }
+        catch (e) { return {}; }
+    })();
+    function t(text) {
+        return Object.prototype.hasOwnProperty.call(C_I18N, text) ? C_I18N[text] : text;
+    }
+
     const STATE_LABELS = {
-        running: ["En marche", "bg-secondary-fixed-dim"],
-        starting: ["Démarrage", "bg-primary"],
-        stopping: ["Arrêt en cours", "bg-primary"],
-        offline: ["Hors ligne", "bg-error"],
-        installing: ["Installation", "bg-primary"],
+        running: [t("En marche"), "bg-secondary-fixed-dim"],
+        starting: [t("Démarrage"), "bg-primary"],
+        stopping: [t("Arrêt en cours"), "bg-primary"],
+        offline: [t("Hors ligne"), "bg-error"],
+        installing: [t("Installation"), "bg-primary"],
     };
 
     // Met à jour le seul indicateur d'état de la page. Appelé sur chaque
@@ -181,7 +193,7 @@
     }
 
     async function connect() {
-        setState("Connexion…", "bg-outline");
+        setState(t("Connexion…"), "bg-outline");
         let creds;
         try {
             creds = await fetchCredentials();
@@ -204,9 +216,9 @@
                 write(
                     insecure
                         ? "Connexion refusée : le nœud expose la console en ws:// alors que le site est en https. Active le TLS sur le démon Wings."
-                        : "Connexion refusée par la politique de sécurité du navigateur. L'origine " +
+                        : t("Connexion refusée par la politique de sécurité du navigateur. L'origine ") +
                           creds.socket.replace(/^(wss?:\/\/[^/]+).*$/, "$1") +
-                          " n'est pas autorisée par la CSP.",
+                          t(" n'est pas autorisée par la CSP."),
                     "error"
                 );
             } else {
@@ -231,7 +243,7 @@
             const args = payload.args || [];
             switch (payload.event) {
                 case "auth success":
-                    setState("Connectée", "bg-secondary-fixed-dim");
+                    setState(t("Connectée"), "bg-secondary-fixed-dim");
                     // Rejoue l'historique récent puis demande l'état courant.
                     send("send logs");
                     send("send stats");
@@ -256,7 +268,7 @@
                     break;
                 case "daemon error":
                 case "jwt error":
-                    write(String(args[0] || "Erreur du démon"), "error");
+                    write(String(args[0] || t("Erreur du démon")), "error");
                     break;
             }
         });
@@ -274,23 +286,23 @@
             if (!everConnected && failedAttempts === 2) {
                 let host = creds.socket;
                 try { host = new URL(creds.socket).host; } catch (e) { /* URL brute */ }
-                write("Impossible d'établir la connexion avec " + host + ".", "error");
+                write(t("Impossible d'établir la connexion avec ") + host + ".", "error");
                 write(
-                    "Si le nœud est en ligne, vérifie que l'origine " + window.location.origin +
+                    t("Si le nœud est en ligne, vérifie que l'origine ") + window.location.origin +
                     " est autorisée par le démon Wings (allowed_origins dans sa configuration).",
                     "error"
                 );
-                setState("Bloquée", "bg-error");
+                setState(t("Bloquée"), "bg-error");
             }
 
             if (!everConnected && failedAttempts > 2) {
                 // Inutile de marteler un nœud qui refuse la connexion.
-                setState("Bloquée", "bg-error");
+                setState(t("Bloquée"), "bg-error");
                 markStateUnknown();
                 return;
             }
 
-            setState("Reconnexion…", "bg-outline");
+            setState(t("Reconnexion…"), "bg-outline");
             // Backoff exponentiel plafonné : un panel qui redémarre ne doit pas
             // être martelé par tous les onglets ouverts.
             window.setTimeout(connect, retryDelay);
@@ -298,7 +310,7 @@
         });
 
         socket.addEventListener("error", function () {
-            setState("Erreur", "bg-error");
+            setState(t("Erreur"), "bg-error");
         });
     }
 
