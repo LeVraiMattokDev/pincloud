@@ -7,6 +7,21 @@
     const currencyMeta = document.querySelector('meta[name="pincloud-currency"]');
     const CURRENCY = (currencyMeta && currencyMeta.content) || "EUR";
 
+    // Libellés traduits du récapitulatif : posés par la page (balises meta), pour
+    // que le texte régénéré ici suive la langue choisie. Repli sur le français,
+    // qui reste la langue par défaut du site.
+    function i18nMeta(name, fallback) {
+        const el = document.querySelector('meta[name="pincloud-i18n-' + name + '"]');
+        return (el && el.content) || fallback;
+    }
+    const L = {
+        perMonth: i18nMeta("per-month", "/mois"),
+        noExtra: i18nMeta("no-extra", "Aucun extra sélectionné"),
+        ram: i18nMeta("ram", "Go RAM"),
+        storage: i18nMeta("storage", "Go stockage"),
+        month: i18nMeta("month", "1 mois"),
+    };
+
     // Code promo validé côté serveur ({ code, discount_type, discount_value }).
     // Purement indicatif : buildDeploymentInvoice revalide et recalcule tout au
     // moment du paiement.
@@ -59,8 +74,8 @@
     // Libellé d'unité d'un slider d'option (RAM/stockage en Go)
     function optionUnitLabel(type, v) {
         switch (type) {
-            case "ram": return "Go RAM";
-            case "storage": return "Go stockage";
+            case "ram": return L.ram;
+            case "storage": return L.storage;
             case "cpu": return "% CPU";
             case "backup": return v > 1 ? "backups" : "backup";
             default: return v > 1 ? "unités" : "unité";
@@ -75,7 +90,7 @@
         const valueEl = document.getElementById("option-value-" + slider.dataset.optionId);
         const priceEl = document.getElementById("option-price-" + slider.dataset.optionId);
         if (valueEl) valueEl.textContent = "+" + value + " " + optionUnitLabel(slider.dataset.resourceType, value);
-        if (priceEl) priceEl.textContent = price.toFixed(2) + " " + CURRENCY + "/mois";
+        if (priceEl) priceEl.textContent = price.toFixed(2) + " " + CURRENCY + L.perMonth;
     }
 
     // Plan selection on config page
@@ -227,7 +242,7 @@
         const durationEl = document.querySelector("input[name='months']:checked");
         const months = durationEl ? parseInt(durationEl.dataset.months || "1", 10) : 1;
         const discountPercent = durationEl ? parseFloat(durationEl.dataset.discount || "0") : 0;
-        const durationName = durationEl ? durationEl.dataset.name : "1 mois";
+        const durationName = durationEl ? durationEl.dataset.name : L.month;
 
         const monthlyTotal = planPrice + extrasTotal;
         const gross = monthlyTotal * months;
@@ -258,7 +273,7 @@
 
         if (summaryPlanName) summaryPlanName.textContent = planName;
         if (summaryPlanSpecs) summaryPlanSpecs.textContent = planSpecs;
-        if (summaryPlanPrice) summaryPlanPrice.textContent = planPrice.toFixed(2) + " " + CURRENCY + "/mois";
+        if (summaryPlanPrice) summaryPlanPrice.textContent = planPrice.toFixed(2) + " " + CURRENCY + L.perMonth;
 
         // Features de l'offre
         const summaryPlanFeatures = document.getElementById("summary-plan-features");
@@ -295,8 +310,8 @@
         if (summaryLocation) summaryLocation.textContent = locationName;
         if (summaryExtras)
             summaryExtras.textContent =
-                extrasList.length > 0 ? extrasList.join(", ") : "Aucun extra sélectionné";
-        if (summaryExtrasPrice) summaryExtrasPrice.textContent = extrasTotal.toFixed(2) + " " + CURRENCY + "/mois";
+                extrasList.length > 0 ? extrasList.join(", ") : L.noExtra;
+        if (summaryExtrasPrice) summaryExtrasPrice.textContent = extrasTotal.toFixed(2) + " " + CURRENCY + L.perMonth;
         if (summaryDuration) summaryDuration.textContent = durationName;
         if (summaryDiscountRow) {
             if (discountAmount > 0) {

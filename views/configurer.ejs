@@ -3,6 +3,16 @@
 <head>
     <%- include('partials/head') %>
     <meta name="pincloud-currency" content="<%= displayCurrency || 'EUR' %>">
+    <%#
+        Libellés du récapitulatif, régénérés côté navigateur par scripts.js.
+        Passés en meta plutôt qu'écrits en dur dans le JS : ils suivent ainsi la
+        langue de la page, comme la devise juste au-dessus.
+    %>
+    <meta name="pincloud-i18n-per-month" content="<%= t("/mois") %>">
+    <meta name="pincloud-i18n-no-extra" content="<%= t("Aucun extra sélectionné") %>">
+    <meta name="pincloud-i18n-ram" content="<%= t("Go RAM") %>">
+    <meta name="pincloud-i18n-storage" content="<%= t("Go stockage") %>">
+    <meta name="pincloud-i18n-month" content="<%= t("1 mois") %>">
 </head>
 <body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
 
@@ -165,7 +175,7 @@
                                                 <div class="text-right">
                                                     <div class="inline-block bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm uppercase font-bold"
                                                          id="option-value-<%= opt.id %>">+<%= opt.min_value %> <%= optionUnitLabel(opt.resource_type, opt.min_value) %></div>
-                                                    <div class="font-label-sm text-label-sm uppercase font-bold mt-1" id="option-price-<%= opt.id %>">0.00 <%= displayCurrency %>/mois</div>
+                                                    <div class="font-label-sm text-label-sm uppercase font-bold mt-1" id="option-price-<%= opt.id %>">0.00 <%= displayCurrency %><%= t("/mois") %></div>
                                                 </div>
                                             </div>
                                             <input type="range" name="option_<%= opt.id %>"
@@ -228,12 +238,12 @@
                                 <span>-</span>
                             </div>
                             <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-on-surface-variant">
-                                <span id="summary-extras">Aucun extra sélectionné</span>
+                                <span id="summary-extras"><%= t("Aucun extra sélectionné") %></span>
                                 <span id="summary-extras-price">0.00</span>
                             </div>
                             <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
                                 <span class="font-bold"><%= t("Durée") %></span>
-                                <span id="summary-duration" class="font-label-sm text-label-sm uppercase">1 mois</span>
+                                <span id="summary-duration" class="font-label-sm text-label-sm uppercase"><%= t("1 mois") %></span>
                             </div>
                             <div id="summary-discount-row" class="hidden flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-secondary">
                                 <span class="font-bold"><%= t("Réduction durée") %></span>

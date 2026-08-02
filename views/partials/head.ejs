@@ -1,6 +1,11 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title><%= title %></title>
+<%#
+    Titre traduit ici, à la racine : il est fourni par les routes (« Connexion »,
+    « Utilisateurs - Admin »…), qui ne passent pas par t(). L'envelopper au seul
+    endroit où il est rendu évite d'avoir à retoucher chaque route.
+    Le préfixe/suffixe « PinCloud - » est conservé tel quel par la traduction.
+%><title><%= typeof t === 'function' ? t(title) : title %></title>
 <%#
     CSS compilé (npm run build:css) plutôt que le CDN Tailwind. Le CDN
     recompilait la feuille dans le navigateur à chaque chargement : un

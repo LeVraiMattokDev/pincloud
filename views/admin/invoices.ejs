@@ -69,7 +69,7 @@
         <a href="<%= buildUrl({ vue: key }) %>"
            <%- viewKey === key ? 'aria-current="page"' : '' %>
            class="inline-flex items-center gap-2 px-4 py-2 font-label-sm text-label-sm uppercase border-border-width-thick border-on-surface transition-all <%= viewKey === key ? 'bg-on-surface text-surface neo-shadow' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
-            <%= views[key].label %>
+            <%= t(views[key].label) %>
             <span class="px-1.5 py-0.5 text-[11px] leading-none <%= viewKey === key ? 'bg-surface text-on-surface' : 'bg-surface-variant text-on-surface' %>"><%= counts[key] %></span>
         </a>
     <% }) %>
@@ -96,7 +96,7 @@
             <% Object.keys(sorts).forEach(key => { %>
                 <a href="<%= buildUrl({ tri: key }) %>"
                    class="px-3 py-2 font-label-sm text-label-sm uppercase border-border-width-thin border-on-surface transition-all <%= sortKey === key ? 'bg-secondary-container text-on-secondary-container neo-shadow-sm' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
-                    <%= sorts[key].label %>
+                    <%= t(sorts[key].label) %>
                 </a>
             <% }) %>
         </div>
@@ -120,7 +120,7 @@
 <% } else { %>
     <div class="bg-surface-container-lowest border-border-width-thick border-on-surface overflow-x-auto neo-shadow">
         <table class="w-full text-left">
-            <caption class="sr-only"><%= views[viewKey].label %> — <%= total %> <%= t("facture(s)") %></caption>
+            <caption class="sr-only"><%= t(views[viewKey].label) %> — <%= total %> <%= t("facture(s)") %></caption>
             <thead>
                 <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
                     <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Facture") %></th>

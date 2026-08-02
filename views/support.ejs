@@ -71,11 +71,11 @@
                                     <div class="flex flex-wrap items-center gap-2 mb-1">
                                         <span class="font-label-sm text-label-sm text-on-surface-variant">#<%= ticket.id %></span>
                                         <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.statusClass(ticket.status) %>">
-                                            <%= ticketUi.statusLabel(ticket.status) %>
+                                            <%= t(ticketUi.statusLabel(ticket.status)) %>
                                         </span>
                                         <% if (ticket.priority === 'high' || ticket.priority === 'urgent') { %>
                                             <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.priorityClass(ticket.priority) %>">
-                                                <%= t("Priorité") %> <%= ticketUi.priorityLabel(ticket.priority) %>
+                                                <%= t("Priorité") %> <%= t(ticketUi.priorityLabel(ticket.priority)) %>
                                             </span>
                                         <% } %>
                                         <% if (answered && ticket.status !== 'closed') { %>

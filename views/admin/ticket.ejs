@@ -6,10 +6,10 @@
     <div class="flex flex-wrap items-center gap-2 mb-2">
         <span class="font-label-sm text-label-sm text-on-surface-variant"><%= t("Ticket #") %><%= ticket.id %></span>
         <span class="inline-block border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.statusClass(ticket.status) %>">
-            <%= ticketUi.statusLabel(ticket.status) %>
+            <%= t(ticketUi.statusLabel(ticket.status)) %>
         </span>
         <span class="inline-block border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.priorityClass(ticket.priority) %>">
-            <%= t("Priorité") %> <%= ticketUi.priorityLabel(ticket.priority) %>
+            <%= t("Priorité") %> <%= t(ticketUi.priorityLabel(ticket.priority)) %>
         </span>
     </div>
     <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase break-words"><%= ticket.subject %></h2>
@@ -43,7 +43,7 @@
 
     <div class="border-border-width-thick border-on-surface bg-surface p-5 neo-shadow">
         <h3 class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-3"><%= t("Priorité") %></h3>
-        <p class="font-headline-md text-headline-md uppercase"><%= ticketUi.priorityLabel(ticket.priority) %></p>
+        <p class="font-headline-md text-headline-md uppercase"><%= t(ticketUi.priorityLabel(ticket.priority)) %></p>
         <p class="font-label-sm text-label-sm text-on-surface-variant mt-2"><%= t("Définie par le client à l'ouverture.") %></p>
     </div>
 
