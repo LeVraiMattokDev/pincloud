@@ -33,18 +33,43 @@
                 <h3 class="font-headline-md text-headline-md uppercase mb-4 border-l-border-width-thick border-primary pl-4"><%= section.label %></h3>
                 <div class="space-y-4">
                     <% sectionBlocks.forEach(block => { %>
+                        <%#
+                            Français et anglais côte à côte : le français est la
+                            source de vérité, l'anglais est facultatif. Laissé
+                            vide, le site affiche le français à sa place.
+                        %>
                         <div>
                             <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= block.label %> <span class="text-on-surface-variant opacity-50">(<%= block.key %>)</span></label>
-                            <% if (block.type === 'textarea') { %>
-                                <textarea name="content[<%= block.key %>]" rows="3"
-                                          class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= block.value %></textarea>
-                            <% } else if (block.type === 'html') { %>
-                                <textarea name="content[<%= block.key %>]" rows="5"
-                                          class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-mono text-sm focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= block.value %></textarea>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                <div>
+                                    <span class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%- flagSvg("🇫🇷") %> <%= t("Français") %></span>
+                                    <% if (block.type === 'textarea') { %>
+                                        <textarea name="content[<%= block.key %>]" rows="3"
+                                                  class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= block.value %></textarea>
+                                    <% } else if (block.type === 'html') { %>
+                                        <textarea name="content[<%= block.key %>]" rows="5"
+                                                  class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-mono text-sm focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= block.value %></textarea>
+                                    <% } else { %>
+                                        <input type="text" name="content[<%= block.key %>]" value="<%= block.value %>"
+                                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                                    <% } %>
+                                </div>
+                                <div>
+                                    <span class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%- flagSvg("gb") %> <%= t("Anglais") %> <span class="opacity-60">(<%= t("vide = français") %>)</span></span>
+                                    <% if (block.type === 'textarea') { %>
+                                        <textarea name="content_en[<%= block.key %>]" rows="3" placeholder="<%= t("Non traduit") %>"
+                                                  class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= block.value_en || '' %></textarea>
+                                    <% } else if (block.type === 'html') { %>
+                                        <textarea name="content_en[<%= block.key %>]" rows="5" placeholder="<%= t("Non traduit") %>"
+                                                  class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-mono text-sm focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= block.value_en || '' %></textarea>
+                                    <% } else { %>
+                                        <input type="text" name="content_en[<%= block.key %>]" value="<%= block.value_en || '' %>" placeholder="<%= t("Non traduit") %>"
+                                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                                    <% } %>
+                                </div>
+                            </div>
+                            <% if (block.type === 'html') { %>
                                 <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("HTML autorisé.") %></p>
-                            <% } else { %>
-                                <input type="text" name="content[<%= block.key %>]" value="<%= block.value %>"
-                                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                             <% } %>
                         </div>
                     <% }) %>

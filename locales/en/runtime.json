@@ -143,5 +143,10 @@
   "Si le nœud est en ligne, vérifie que l'origine ": "If the node is online, check that the origin ",
   " est autorisée par le démon Wings (allowed_origins dans sa configuration).": " is allowed by the Wings daemon (allowed_origins in its configuration).",
   "Connexion refusée par la politique de sécurité du navigateur. L'origine ": "Connection refused by the browser security policy. The origin ",
-  " n'est pas autorisée par la CSP.": " is not allowed by the CSP."
+  " n'est pas autorisée par la CSP.": " is not allowed by the CSP.",
+  "Démarrer": "Start",
+  "Redémarrer": "Restart",
+  "Arrêter": "Stop",
+  "Forcer l'arrêt": "Force stop",
+  "Forcer l'arrêt ? Le serveur est tué sans sauvegarder, des données de jeu peuvent être perdues.": "Force stop? The server is killed without saving; game data may be lost."
 }

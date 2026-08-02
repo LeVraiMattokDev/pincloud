@@ -11,7 +11,7 @@ const router = express.Router();
 router.get("/", async (req, res, next) => {
     try {
         const [content, offersResult] = await Promise.all([
-            getAllContent(),
+            getAllContent(res.locals.locale),
             query(`
                 SELECT o.*, c.name AS category_name, c.slug AS category_slug
                 FROM offers o
@@ -42,7 +42,7 @@ router.get("/", async (req, res, next) => {
 router.get("/configurer", async (req, res, next) => {
     try {
         const [content, categoriesResult, offersResult, locationsResult, periodsResult, optionsResult] = await Promise.all([
-            getAllContent(),
+            getAllContent(res.locals.locale),
             query("SELECT * FROM categories WHERE active = true ORDER BY order_index, name"),
             query(`
                 SELECT o.*, c.name AS category_name, c.slug AS category_slug

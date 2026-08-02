@@ -2998,11 +2998,24 @@ router.get("/content", async (req, res, next) => {
 // POST /admin/content
 router.post("/content", async (req, res, next) => {
     try {
+        // Deux jeux de champs : `content[clé]` pour le français (source de
+        // vérité) et `content_en[clé]` pour l'anglais. Les clés absentes du
+        // formulaire ne sont pas touchées.
         const updates = req.body.content || {};
+        const updatesEn = req.body.content_en || {};
         for (const [key, value] of Object.entries(updates)) {
             await query(
                 "UPDATE content_blocks SET value = $1, updated_at = NOW() WHERE key = $2",
                 [value, key]
+            );
+        }
+        for (const [key, value] of Object.entries(updatesEn)) {
+            // Champ anglais vidé = pas de traduction : on écrit NULL pour que
+            // l'affichage retombe explicitement sur le français.
+            const trimmed = typeof value === "string" ? value.trim() : "";
+            await query(
+                "UPDATE content_blocks SET value_en = $1, updated_at = NOW() WHERE key = $2",
+                [trimmed === "" ? null : value, key]
             );
         }
         req.session.flash = { type: "success", message: "Contenu mis à jour." };
