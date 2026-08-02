@@ -10,10 +10,10 @@
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <div>
-                <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Nouveau ticket</h1>
-                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Décris ton problème, l'équipe te répondra rapidement.</p>
+                <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight"><%= t("Nouveau ticket") %></h1>
+                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Décris ton problème, l'équipe te répondra rapidement.") %></p>
             </div>
-            <a href="/support" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au support</a>
+            <a href="/support" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← <%= t("Retour au support") %></a>
         </header>
 
         <%#
@@ -25,16 +25,16 @@
             <div class="flex items-start gap-3">
                 <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">menu_book</span>
                 <div>
-                    <h2 class="font-label-sm text-label-sm uppercase font-bold mb-2">Avant d'écrire : la réponse est peut-être déjà écrite</h2>
+                    <h2 class="font-label-sm text-label-sm uppercase font-bold mb-2"><%= t("Avant d'écrire : la réponse est peut-être déjà écrite") %></h2>
                     <p class="font-body-md text-body-md mb-3">
-                        La <a href="/docs" class="font-bold underline hover:text-primary transition-colors">documentation</a>
-                        couvre la console, les fichiers, les sauvegardes et la facturation. Les questions les plus fréquentes :
+                        <%= t("La") %> <a href="/docs" class="font-bold underline hover:text-primary transition-colors"><%= t("documentation") %></a>
+                        <%= t("couvre la console, les fichiers, les sauvegardes et la facturation. Les questions les plus fréquentes :") %>
                     </p>
                     <ul class="flex flex-wrap gap-2 font-label-sm text-label-sm uppercase">
-                        <li><a href="/docs/serveur-ne-demarre-pas" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors">Mon serveur ne démarre pas</a></li>
-                        <li><a href="/docs/trouver-adresse-de-connexion" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors">Trouver mon adresse IP</a></li>
-                        <li><a href="/docs/installer-un-plugin-ou-un-mod" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors">Installer un plugin</a></li>
-                        <li><a href="/docs/facturation-et-renouvellement" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors">Facturation et renouvellement</a></li>
+                        <li><a href="/docs/serveur-ne-demarre-pas" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors"><%= t("Mon serveur ne démarre pas") %></a></li>
+                        <li><a href="/docs/trouver-adresse-de-connexion" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors"><%= t("Trouver mon adresse IP") %></a></li>
+                        <li><a href="/docs/installer-un-plugin-ou-un-mod" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors"><%= t("Installer un plugin") %></a></li>
+                        <li><a href="/docs/facturation-et-renouvellement" class="inline-block px-3 py-2 border-border-width-thin border-on-surface bg-surface text-on-surface hover:bg-primary hover:text-on-primary transition-colors"><%= t("Facturation et renouvellement") %></a></li>
                     </ul>
                 </div>
             </div>
@@ -50,29 +50,29 @@
             <form action="/support" method="POST" class="flex flex-col gap-6">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Sujet</label>
-                    <input type="text" name="subject" required value="<%= values.subject || '' %>" placeholder="ex: Mon serveur ne démarre plus"
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Sujet") %></label>
+                    <input type="text" name="subject" required value="<%= values.subject || '' %>" placeholder="<%= t("ex: Mon serveur ne démarre plus") %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Priorité</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Priorité") %></label>
                     <select name="priority" required
                             class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
-                        <option value="low" <%= values.priority === 'low' ? 'selected' : '' %>>Basse</option>
-                        <option value="normal" <%= !values.priority || values.priority === 'normal' ? 'selected' : '' %>>Normale</option>
-                        <option value="high" <%= values.priority === 'high' ? 'selected' : '' %>>Haute</option>
-                        <option value="urgent" <%= values.priority === 'urgent' ? 'selected' : '' %>>Urgente</option>
+                        <option value="low" <%= values.priority === 'low' ? 'selected' : '' %>><%= t("Basse") %></option>
+                        <option value="normal" <%= !values.priority || values.priority === 'normal' ? 'selected' : '' %>><%= t("Normale") %></option>
+                        <option value="high" <%= values.priority === 'high' ? 'selected' : '' %>><%= t("Haute") %></option>
+                        <option value="urgent" <%= values.priority === 'urgent' ? 'selected' : '' %>><%= t("Urgente") %></option>
                     </select>
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Message</label>
-                    <textarea name="message" required rows="8" placeholder="Décris ton problème en détail..."
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Message") %></label>
+                    <textarea name="message" required rows="8" placeholder="<%= t("Décris ton problème en détail...") %>"
                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm"><%= values.message || '' %></textarea>
                 </div>
                 <div class="flex gap-4">
-                    <a href="/support" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 brutal-border brutal-shadow brutal-button-hover transition-all">Annuler</a>
+                    <a href="/support" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 brutal-border brutal-shadow brutal-button-hover transition-all"><%= t("Annuler") %></a>
                     <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 brutal-border brutal-shadow brutal-button-hover transition-all">
-                        Envoyer le ticket
+                        <%= t("Envoyer le ticket") %>
                     </button>
                 </div>
             </form>

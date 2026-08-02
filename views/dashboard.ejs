@@ -27,7 +27,7 @@
     <!-- Mobile Header -->
     <div class="md:hidden fixed top-0 w-full z-50 bg-surface-container border-b-border-width-thick border-on-surface p-4 flex justify-between items-center">
         <a href="/" class="text-headline-md font-headline-md font-black text-primary uppercase">PinCloud</a>
-        <button id="mobile-menu-btn" class="text-on-surface p-1" aria-label="Ouvrir le menu">
+        <button id="mobile-menu-btn" class="text-on-surface p-1" aria-label="<%= t("Ouvrir le menu") %>">
             <span id="menu-icon" class="material-symbols-outlined text-[32px]">menu</span>
         </button>
     </div>
@@ -35,24 +35,24 @@
     <!-- Mobile Menu Overlay -->
     <div id="mobile-menu" class="md:hidden fixed inset-0 z-40 bg-surface-container p-4 pt-20 flex flex-col gap-2 hidden-menu">
         <a class="dash-tab flex items-center gap-3 bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface shadow-[2px_2px_0px_0px_rgba(27,27,27,1)] px-4 py-3 font-label-sm text-label-sm uppercase" href="/dashboard" data-tab="serveurs">
-            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span> Mes serveurs
+            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span> <%= t("Mes serveurs") %>
         </a>
         <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/invoices" data-tab="factures">
-            <span class="material-symbols-outlined">payments</span> Facturation
+            <span class="material-symbols-outlined">payments</span> <%= t("Facturation") %>
         </a>
         <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/support" data-tab="support">
-            <span class="material-symbols-outlined">support_agent</span> Support
+            <span class="material-symbols-outlined">support_agent</span> <%= t("Support") %>
             <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
                 <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface"><%= openTicketsCount %></span>
             <% } %>
         </a>
         <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/profile" data-tab="profil">
-            <span class="material-symbols-outlined">person</span> Profil
+            <span class="material-symbols-outlined">person</span> <%= t("Profil") %>
         </a>
         <form action="/logout" method="POST" class="mt-auto">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="w-full flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase">
-                <span class="material-symbols-outlined">logout</span> Déconnexion
+                <span class="material-symbols-outlined">logout</span> <%= t("Déconnexion") %>
             </button>
         </form>
     </div>
@@ -66,27 +66,27 @@
         <div class="flex items-center gap-3 mb-6 p-2 bg-surface brutal-border brutal-shadow-sm">
             <div class="w-10 h-10 rounded-full border-2 border-on-surface bg-primary flex items-center justify-center text-on-primary font-label-sm text-label-sm"><%= user.name.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase() %></div>
             <div>
-                <p class="font-label-sm text-label-sm text-on-surface uppercase">Espace client</p>
+                <p class="font-label-sm text-label-sm text-on-surface uppercase"><%= t("Espace client") %></p>
                 <p class="font-body-md text-sm text-on-surface-variant"><%= user.email %></p>
             </div>
         </div>
         <a href="/configurer" class="w-full text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase py-3 px-4 brutal-border brutal-shadow brutal-button-hover transition-all flex items-center justify-center gap-2 mb-4">
-            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">add</span> Nouveau serveur
+            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">add</span> <%= t("Nouveau serveur") %>
         </a>
         <ul class="flex flex-col gap-2 flex-grow">
             <li>
                 <a class="dash-tab flex items-center gap-3 bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface shadow-[2px_2px_0px_0px_rgba(27,27,27,1)] px-4 py-3 font-label-sm text-label-sm uppercase" href="/dashboard" data-tab="serveurs">
-                    <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dns</span> Mes serveurs
+                    <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dns</span> <%= t("Mes serveurs") %>
                 </a>
             </li>
             <li>
                 <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/invoices" data-tab="factures">
-                    <span class="material-symbols-outlined">payments</span> Facturation
+                    <span class="material-symbols-outlined">payments</span> <%= t("Facturation") %>
                 </a>
             </li>
             <li>
                 <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/support" data-tab="support">
-                    <span class="material-symbols-outlined">support_agent</span> Support
+                    <span class="material-symbols-outlined">support_agent</span> <%= t("Support") %>
                     <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
                         <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface"><%= openTicketsCount %></span>
                     <% } %>
@@ -94,14 +94,14 @@
             </li>
             <li>
                 <a class="dash-tab flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase" href="/profile" data-tab="profil">
-                    <span class="material-symbols-outlined">person</span> Profil
+                    <span class="material-symbols-outlined">person</span> <%= t("Profil") %>
                 </a>
             </li>
         </ul>
         <form action="/logout" method="POST">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="w-full flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase">
-                <span class="material-symbols-outlined">logout</span> Déconnexion
+                <span class="material-symbols-outlined">logout</span> <%= t("Déconnexion") %>
             </button>
         </form>
     </nav>
@@ -111,12 +111,12 @@
         <!-- Header -->
         <header class="mb-gutter flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
-                <h2 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface uppercase">Tableau de bord</h2>
-                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2 border-l-4 border-primary pl-3">Bienvenue, <%= user.name %></p>
+                <h2 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface uppercase"><%= t("Tableau de bord") %></h2>
+                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2 border-l-4 border-primary pl-3"><%= t("Bienvenue,") %> <%= user.name %></p>
             </div>
             <div class="flex gap-4">
                 <a href="/configurer" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase py-2 px-4 brutal-border brutal-shadow-sm hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all flex items-center gap-2">
-                    <span class="material-symbols-outlined">add</span> Nouveau
+                    <span class="material-symbols-outlined">add</span> <%= t("Nouveau") %>
                 </a>
             </div>
         </header>
@@ -129,9 +129,9 @@
         <section data-tab-panel="serveurs">
             <% if (servers.length === 0) { %>
                 <div class="bg-surface brutal-border brutal-shadow p-8 text-center">
-                    <h3 class="font-headline-md text-headline-md uppercase mb-4">Aucun serveur</h3>
-                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Tu n'as pas encore de serveur déployé.</p>
-                    <a href="/configurer" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Configurer mon serveur</a>
+                    <h3 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Aucun serveur") %></h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6"><%= t("Tu n'as pas encore de serveur déployé.") %></p>
+                    <a href="/configurer" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all"><%= t("Configurer mon serveur") %></a>
                 </div>
             <% } else { %>
                 <%
@@ -159,33 +159,33 @@
                 %>
                 <div data-server-filters class="hidden mb-gutter bg-surface brutal-border brutal-shadow p-4 flex flex-col lg:flex-row lg:items-end gap-4">
                     <div class="flex-1">
-                        <label for="server-search" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Rechercher</label>
-                        <input type="search" id="server-search" data-server-search autocomplete="off" placeholder="Nom du serveur…"
+                        <label for="server-search" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Rechercher") %></label>
+                        <input type="search" id="server-search" data-server-search autocomplete="off" placeholder="<%= t("Nom du serveur…") %>"
                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                     </div>
                     <div class="lg:w-52">
-                        <label for="server-status-filter" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Statut</label>
+                        <label for="server-status-filter" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Statut") %></label>
                         <select id="server-status-filter" data-server-status-filter
                                 class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                            <option value="all">Tous</option>
-                            <option value="running">En marche</option>
-                            <option value="offline">Hors ligne</option>
-                            <option value="suspended">Suspendu</option>
-                            <% if (hasOtherStatus) { %><option value="other">Autre</option><% } %>
+                            <option value="all"><%= t("Tous") %></option>
+                            <option value="running"><%= t("En marche") %></option>
+                            <option value="offline"><%= t("Hors ligne") %></option>
+                            <option value="suspended"><%= t("Suspendu") %></option>
+                            <% if (hasOtherStatus) { %><option value="other"><%= t("Autre") %></option><% } %>
                         </select>
                     </div>
                     <div class="lg:w-64">
-                        <label for="server-sort" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Trier par</label>
+                        <label for="server-sort" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Trier par") %></label>
                         <select id="server-sort" data-server-sort
                                 class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                            <option value="name">Nom (A → Z)</option>
-                            <option value="created">Déploiement (récent d'abord)</option>
-                            <option value="expiry">Échéance (la plus proche)</option>
+                            <option value="name"><%= t("Nom (A → Z)") %></option>
+                            <option value="created"><%= t("Déploiement (récent d'abord)") %></option>
+                            <option value="expiry"><%= t("Échéance (la plus proche)") %></option>
                         </select>
                     </div>
                     <button type="button" data-server-reset
                             class="font-label-sm text-label-sm uppercase px-4 py-3 bg-surface-container-highest text-on-surface border-border-width-thick border-on-surface neo-shadow-sm neo-hover neo-active transition-all">
-                        Réinitialiser
+                        <%= t("Réinitialiser") %>
                     </button>
                 </div>
 
@@ -214,7 +214,7 @@
                                     <% if (server.role === 'collaborator') { %>
                                         <span class="inline-flex items-center gap-1 mt-2 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container px-2 py-1 font-label-sm text-label-sm uppercase">
                                             <span class="material-symbols-outlined text-[14px]" aria-hidden="true">group</span>
-                                            Partagé avec toi
+                                            <%= t("Partagé avec toi") %>
                                         </span>
                                     <% } %>
                                 </div>
@@ -235,15 +235,15 @@
                                     // parle « En marche / Hors ligne / Suspendu / Autre ». Mêmes
                                     // libellés que public/js/console.js, qui prend le relais en direct.
                                     const statusLabels = {
-                                        running: 'En marche',
-                                        online: 'En marche',
-                                        offline: 'Hors ligne',
-                                        stopped: 'Hors ligne',
-                                        suspended: 'Suspendu',
-                                        starting: 'Démarrage',
-                                        stopping: 'Arrêt en cours',
-                                        installing: 'Installation',
-                                        pending: 'En préparation',
+                                        running: t('En marche'),
+                                        online: t('En marche'),
+                                        offline: t('Hors ligne'),
+                                        stopped: t('Hors ligne'),
+                                        suspended: t('Suspendu'),
+                                        starting: t('Démarrage'),
+                                        stopping: t('Arrêt en cours'),
+                                        installing: t('Installation'),
+                                        pending: t('En préparation'),
                                     };
                                     const statusClass = statusColors[status] || 'bg-surface-variant text-on-surface';
                                     const statusLabel = statusLabels[status] || status;
@@ -252,15 +252,15 @@
                             </div>
                             <div class="space-y-2 font-label-sm text-label-sm uppercase">
                                 <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
-                                    <span class="text-on-surface-variant">Localisation</span>
+                                    <span class="text-on-surface-variant"><%= t("Localisation") %></span>
                                     <span class="inline-flex items-center gap-1">
                                         <%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %>
-                                        <span class="material-symbols-outlined text-[14px] text-secondary" title="Données hébergées en Suisse" aria-label="Données hébergées en Suisse">shield</span>
+                                        <span class="material-symbols-outlined text-[14px] text-secondary" title="<%= t("Données hébergées en Suisse") %>" aria-label="<%= t("Données hébergées en Suisse") %>">shield</span>
                                     </span>
                                 </div>
                                 <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
-                                    <span class="text-on-surface-variant">Adresse</span>
-                                    <span class="truncate max-w-[140px]"><%= server.ip_address || 'adresse en attente' %></span>
+                                    <span class="text-on-surface-variant"><%= t("Adresse") %></span>
+                                    <span class="truncate max-w-[140px]"><%= server.ip_address || t('adresse en attente') %></span>
                                 </div>
                                 <% if (server.ptero_resources) { %>
                                     <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
@@ -273,7 +273,7 @@
                                     </div>
                                 <% } else { %>
                                     <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
-                                        <span class="text-on-surface-variant">Offre</span>
+                                        <span class="text-on-surface-variant"><%= t("Offre") %></span>
                                         <span><%= server.offer_slug %></span>
                                     </div>
                                 <% } %>
@@ -289,8 +289,8 @@
                                     };
                                 %>
                                 <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
-                                    <span class="text-on-surface-variant">Échéance</span>
-                                    <span><%= expiry.hasExpiry ? expiry.dateLabel : 'Illimitée' %></span>
+                                    <span class="text-on-surface-variant"><%= t("Échéance") %></span>
+                                    <span><%= expiry.hasExpiry ? expiry.dateLabel : t('Illimitée') %></span>
                                 </div>
                                 <div class="flex justify-between items-center pt-2 gap-2">
                                     <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 <%= expiryColors[expiry.level] || expiryColors.none %>"><%= expiry.label %></span>
@@ -305,8 +305,8 @@
                     laisse aucune carte : une grille vide sans explication
                     ressemble à une perte de données. %>
                 <div data-server-empty class="hidden bg-surface brutal-border brutal-shadow p-8 text-center mb-gutter">
-                    <h3 class="font-headline-md text-headline-md uppercase mb-4">Aucun résultat</h3>
-                    <p class="font-body-md text-body-md text-on-surface-variant">Aucun serveur ne correspond à ta recherche.</p>
+                    <h3 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Aucun résultat") %></h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant"><%= t("Aucun serveur ne correspond à ta recherche.") %></p>
                 </div>
             <% } %>
         </section>
@@ -314,27 +314,27 @@
         <!-- Onglet : Factures (chargé en AJAX ; sans JS, lien vers /invoices) -->
         <section data-tab-panel="factures">
             <div data-tab-content="factures" class="bg-surface brutal-border brutal-shadow p-8 text-center">
-                <h3 class="font-headline-md text-headline-md uppercase mb-4">Factures</h3>
-                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Consulte et télécharge tes factures.</p>
-                <a href="/invoices" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Voir mes factures</a>
+                <h3 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Factures") %></h3>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6"><%= t("Consulte et télécharge tes factures.") %></p>
+                <a href="/invoices" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all"><%= t("Voir mes factures") %></a>
             </div>
         </section>
 
         <!-- Onglet : Support (chargé en AJAX ; sans JS, lien vers /support) -->
         <section data-tab-panel="support">
             <div data-tab-content="support" class="bg-surface brutal-border brutal-shadow p-8 text-center">
-                <h3 class="font-headline-md text-headline-md uppercase mb-4">Support</h3>
-                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Suis tes tickets et échange avec l'équipe.</p>
-                <a href="/support" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Voir mes tickets</a>
+                <h3 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Support") %></h3>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6"><%= t("Suis tes tickets et échange avec l'équipe.") %></p>
+                <a href="/support" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all"><%= t("Voir mes tickets") %></a>
             </div>
         </section>
 
         <!-- Onglet : Profil (chargé en AJAX ; sans JS, lien vers /profile) -->
         <section data-tab-panel="profil">
             <div data-tab-content="profil" class="bg-surface brutal-border brutal-shadow p-8 text-center">
-                <h3 class="font-headline-md text-headline-md uppercase mb-4">Profil</h3>
-                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Gère tes informations de facturation et ton compte.</p>
-                <a href="/profile" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Modifier mon profil</a>
+                <h3 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Profil") %></h3>
+                <p class="font-body-md text-body-md text-on-surface-variant mb-6"><%= t("Gère tes informations de facturation et ton compte.") %></p>
+                <a href="/profile" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all"><%= t("Modifier mon profil") %></a>
             </div>
         </section>
     </main>
@@ -344,8 +344,8 @@
         <div id="app-modal-overlay" class="absolute inset-0 bg-on-surface/50"></div>
         <div class="relative bg-surface brutal-border-thick neo-shadow-lg w-full max-w-2xl max-h-[85vh] flex flex-col">
             <div class="bg-surface-container border-b-border-width-thick border-on-surface p-4 flex justify-between items-center shrink-0">
-                <h3 id="app-modal-title" class="font-headline-md text-headline-md uppercase truncate">Détail</h3>
-                <button id="app-modal-close" type="button" class="brutal-border bg-surface p-1 neo-shadow-sm neo-hover transition-all" aria-label="Fermer">
+                <h3 id="app-modal-title" class="font-headline-md text-headline-md uppercase truncate"><%= t("Détail") %></h3>
+                <button id="app-modal-close" type="button" class="brutal-border bg-surface p-1 neo-shadow-sm neo-hover transition-all" aria-label="<%= t("Fermer") %>">
                     <span class="material-symbols-outlined block">close</span>
                 </button>
             </div>
