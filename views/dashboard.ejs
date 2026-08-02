@@ -254,7 +254,7 @@
                                 <div class="flex justify-between border-b border-dashed border-on-surface pb-1">
                                     <span class="text-on-surface-variant"><%= t("Localisation") %></span>
                                     <span class="inline-flex items-center gap-1">
-                                        <%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %>
+                                        <%- server.location_flag ? flagSvg(server.location_flag) + ' ' : '' %><%= server.location_name || '—' %>
                                         <span class="material-symbols-outlined text-[14px] text-secondary" title="<%= t("Données hébergées en Suisse") %>" aria-label="<%= t("Données hébergées en Suisse") %>">shield</span>
                                     </span>
                                 </div>

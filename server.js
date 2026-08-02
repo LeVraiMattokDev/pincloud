@@ -208,6 +208,10 @@ app.set("views", path.join(__dirname, "views"));
 // `tickets` (la liste), et un local de rendu masque toujours celui de l'app.
 app.locals.ticketUi = require("./lib/tickets");
 
+// Drapeaux SVG : rendus identiques sur tous les OS (les emoji drapeaux ne
+// s'affichent pas sur Windows). Disponible dans tous les gabarits via flagSvg().
+app.locals.flagSvg = require("./lib/flags").flagSvg;
+
 // Sonde de disponibilité, destinée à un superviseur externe (UptimeRobot,
 // Better Stack, la sonde d'un hébergeur…).
 //

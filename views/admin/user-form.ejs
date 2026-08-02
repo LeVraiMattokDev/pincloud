@@ -235,7 +235,7 @@
                 <select name="location_id" required
                         class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     <% locations.forEach(loc => { %>
-                        <option value="<%= loc.id %>"><%= loc.flag ? loc.flag + ' ' : '' %><%= loc.name %></option>
+                        <option value="<%= loc.id %>"><%- loc.flag ? flagSvg(loc.flag) + ' ' : '' %><%= loc.name %></option>
                     <% }) %>
                 </select>
             </div>
@@ -271,7 +271,7 @@
                     <tr class="border-b-border-width-thin border-on-surface">
                         <td class="p-4 font-bold"><%= s.name %></td>
                         <td class="p-4"><%= s.offer_slug %></td>
-                        <td class="p-4"><%= s.location_flag ? s.location_flag + ' ' : '' %><%= s.location_name || '—' %></td>
+                        <td class="p-4"><%- s.location_flag ? flagSvg(s.location_flag) + ' ' : '' %><%= s.location_name || '—' %></td>
                         <td class="p-4 uppercase font-label-sm text-label-sm"><%= s.status %></td>
                         <td class="p-4 text-right">
                             <% if (user.role === 'admin') { %>

@@ -217,7 +217,7 @@
                     </div>
                 <% } %>
                 <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Localisation") %></div>
-                <div class="font-headline-md text-headline-md mb-2"><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></div>
+                <div class="font-headline-md text-headline-md mb-2"><%- server.location_flag ? flagSvg(server.location_flag) + ' ' : '' %><%= server.location_name || '—' %></div>
                 <div class="inline-flex items-center gap-2 border-2 border-on-surface bg-secondary-container text-on-secondary-container px-3 py-2 font-label-sm text-label-sm uppercase mb-4">
                     <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shield</span>
                     <%= t("Données en Suisse") %>

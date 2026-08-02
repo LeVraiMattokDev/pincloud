@@ -80,7 +80,7 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
                 <div class="lg:col-span-5">
                     <div class="inline-flex items-center gap-2 bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface neo-shadow px-4 py-2 font-label-sm text-label-sm uppercase mb-6">
-                        <span aria-hidden="true">🇨🇭</span>
+                        <span aria-hidden="true" class="inline-flex"><%- flagSvg("🇨🇭") %></span>
                         <%= t(c('home.sovereignty.badge', 'Juridiction suisse')) %>
                     </div>
                     <h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4">
@@ -128,7 +128,7 @@
                     %>
                     <% datacenters.forEach(([flag, place, note, live]) => { %>
                         <div class="flex items-center gap-4 border-border-width-thin border-on-surface p-4 <%= live ? 'bg-surface neo-shadow-sm' : 'bg-transparent border-dashed opacity-80' %>">
-                            <span class="text-[28px] leading-none" aria-hidden="true"><%= flag %></span>
+                            <span class="text-[28px] leading-none inline-flex" aria-hidden="true"><%- flagSvg(flag) %></span>
                             <div class="min-w-0">
                                 <div class="font-body-lg text-body-lg font-bold truncate"><%= t(place) %></div>
                                 <div class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t(note) %></div>

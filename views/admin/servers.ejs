@@ -48,7 +48,7 @@
                             </span>
                         <% } %>
                     </td>
-                    <td class="p-4 hidden md:table-cell"><%= s.location_flag ? s.location_flag + ' ' : '' %><%= s.location_name || '—' %></td>
+                    <td class="p-4 hidden md:table-cell"><%- s.location_flag ? flagSvg(s.location_flag) + ' ' : '' %><%= s.location_name || '—' %></td>
                     <%
                         // Même défaut, partiel, que le tableau de bord client : seuls
                         // « running » et « suspended » étaient traduits, tout le reste

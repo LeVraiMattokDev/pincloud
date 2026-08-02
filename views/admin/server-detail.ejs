@@ -46,7 +46,7 @@
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                 <span class="text-on-surface-variant"><%= t("Localisation") %></span>
-                <span class="font-bold"><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></span>
+                <span class="font-bold"><%- server.location_flag ? flagSvg(server.location_flag) + ' ' : '' %><%= server.location_name || '—' %></span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                 <span class="text-on-surface-variant"><%= t("Durée de facturation") %></span>

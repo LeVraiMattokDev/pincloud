@@ -26,7 +26,7 @@
         <tbody class="font-body-md text-body-md">
             <% locations.forEach(loc => { %>
                 <tr class="border-b-border-width-thin border-on-surface hover:bg-primary hover:text-on-primary transition-colors group">
-                    <td class="p-4 font-bold"><%= loc.flag ? loc.flag + ' ' : '' %><%= loc.name %></td>
+                    <td class="p-4 font-bold"><%- loc.flag ? flagSvg(loc.flag) + ' ' : '' %><%= loc.name %></td>
                     <td class="p-4 uppercase font-label-sm text-label-sm"><%= loc.code %></td>
                     <td class="p-4 hidden md:table-cell"><%= loc.pterodactyl_location_id || '-' %></td>
                     <td class="p-4">

@@ -56,7 +56,7 @@
                         <input type="checkbox" name="locations[]" value="<%= location.id %>"
                                <%= selected_location_ids.includes(location.id) ? 'checked' : '' %>
                                class="w-6 h-6 border-border-width-thin border-on-surface">
-                        <span class="font-body-md text-body-md"><%= location.flag ? location.flag + ' ' : '' %><%= location.name %></span>
+                        <span class="font-body-md text-body-md"><%- location.flag ? flagSvg(location.flag) + ' ' : '' %><%= location.name %></span>
                     </label>
                 <% }) %>
             </div>

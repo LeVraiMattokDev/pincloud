@@ -84,7 +84,7 @@
                                                data-offer-slug="<%= offer.slug %>">
                                             <input class="peer sr-only" name="location_id" type="radio" value="<%= location.id %>" data-label="<%= location.name %>" <%= defaultOffer && defaultOffer.slug === offer.slug && locIndex === 0 ? 'checked' : '' %>/>
                                             <div class="flex-1">
-                                                <div class="font-headline-md text-headline-md mb-1"><%= location.flag ? location.flag + ' ' : '' %><%= location.name %></div>
+                                                <div class="font-headline-md text-headline-md mb-1"><%- location.flag ? flagSvg(location.flag) + ' ' : '' %><%= location.name %></div>
                                                 <div class="font-label-sm text-label-sm uppercase opacity-80"><%= location.description || '' %></div>
                                             </div>
                                             <span class="material-symbols-outlined text-[32px] opacity-0 group-has-[:checked]:opacity-100 transition-opacity">location_on</span>
