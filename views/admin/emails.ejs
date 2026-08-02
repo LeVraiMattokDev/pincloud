@@ -1,8 +1,8 @@
 <% layout('admin/layout') %>
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
-    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">E-mails</h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Contenus des e-mails transactionnels. La configuration SMTP se règle dans <a href="/admin/settings" class="text-primary underline">Paramètres</a>.</p>
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("E-mails") %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%- t('Contenus des e-mails transactionnels. La configuration SMTP se règle dans <a href="/admin/settings" class="text-primary underline">Paramètres</a>.') %></p>
 </header>
 
 <%- include('../partials/flash') %>
@@ -14,16 +14,14 @@
 <div class="mb-gutter p-4 border-border-width-thick border-on-surface bg-secondary-container text-on-secondary-container neo-shadow flex items-start gap-3">
     <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">schedule</span>
     <div class="font-body-md text-body-md">
-        <strong>Ces e-mails sont envoyés automatiquement</strong> dès que « Envoi activé » est coché dans les paramètres :
-        vérification d'adresse à l'inscription, réinitialisation de mot de passe, déploiement, facturation, échéances et réponses du support.
-        Tant que l'envoi est désactivé, rien ne part et la vérification d'adresse est contournée pour ne bloquer aucune inscription.
+        <%- t("<strong>Ces e-mails sont envoyés automatiquement</strong> dès que « Envoi activé » est coché dans les paramètres : vérification d'adresse à l'inscription, réinitialisation de mot de passe, déploiement, facturation, échéances et réponses du support. Tant que l'envoi est désactivé, rien ne part et la vérification d'adresse est contournée pour ne bloquer aucune inscription.") %>
     </div>
 </div>
 
 <div class="mb-gutter p-4 border-border-width-thin border-on-surface bg-surface font-label-sm text-label-sm uppercase flex flex-wrap gap-x-6 gap-y-2">
-    <span>SMTP : <strong><%= mail.configured ? 'configuré' : 'non configuré' %></strong></span>
-    <span>Envoi global : <strong><%= mail.enabled ? 'activé' : 'désactivé' %></strong></span>
-    <% if (mail.from) { %><span>Expéditeur : <strong><%= mail.from %></strong></span><% } %>
+    <span><%= t("SMTP :") %> <strong><%= mail.configured ? t('configuré') : t('non configuré') %></strong></span>
+    <span><%= t("Envoi global :") %> <strong><%= mail.enabled ? t('activé') : t('désactivé') %></strong></span>
+    <% if (mail.from) { %><span><%= t("Expéditeur :") %> <strong><%= mail.from %></strong></span><% } %>
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
@@ -32,15 +30,15 @@
             <div class="flex items-start justify-between gap-3 mb-2">
                 <h3 class="font-headline-md text-headline-md uppercase"><%= tpl.label %></h3>
                 <span class="shrink-0 font-label-sm text-label-sm uppercase px-2 py-1 border-2 border-on-surface <%= tpl.active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface-variant' %>">
-                    <%= tpl.active ? 'Actif' : 'Désactivé' %>
+                    <%= tpl.active ? t('Actif') : t('Désactivé') %>
                 </span>
             </div>
             <div class="font-label-sm text-label-sm text-on-surface-variant mb-2"><%= tpl.key %></div>
             <p class="font-body-md text-body-md text-on-surface-variant mb-3"><%= tpl.description %></p>
-            <div class="font-body-md text-body-md mb-4"><strong>Sujet :</strong> <%= tpl.subject %></div>
+            <div class="font-body-md text-body-md mb-4"><strong><%= t("Sujet :") %></strong> <%= tpl.subject %></div>
             <a href="/admin/emails/<%= encodeURIComponent(tpl.key) %>/edit"
                class="mt-auto self-start font-label-sm text-label-sm uppercase px-4 py-2 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                Modifier
+                <%= t("Modifier") %>
             </a>
         </div>
     <% }) %>

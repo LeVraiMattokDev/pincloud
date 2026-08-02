@@ -2,11 +2,11 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= userEdit ? 'Modifier utilisateur' : 'Nouvel utilisateur' %></h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= userEdit ? 'Modifie les informations et les accès du compte.' : 'Crée un compte client, staff ou administrateur.' %></p>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= userEdit ? t('Modifier utilisateur') : t('Nouvel utilisateur') %></h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= userEdit ? t('Modifie les informations et les accès du compte.') : t('Crée un compte client, staff ou administrateur.') %></p>
     </div>
     <% if (userEdit && user.role === 'admin') { %>
-        <a href="/admin/invoices/new?user_id=<%= userEdit.id %>" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Créer une facture</a>
+        <a href="/admin/invoices/new?user_id=<%= userEdit.id %>" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Créer une facture") %></a>
     <% } %>
 </header>
 
@@ -29,79 +29,79 @@
     <form action="<%= userEdit ? '/admin/users/' + userEdit.id : '/admin/users' %>" method="POST" class="flex flex-col gap-6">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom") %></label>
             <input type="text" name="name" required value="<%= values.name || '' %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Email</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Email") %></label>
             <input type="email" name="email" required value="<%= values.email || '' %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Téléphone</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Téléphone") %></label>
                 <input type="tel" name="phone" required value="<%= values.phone || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ville</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Ville") %></label>
                 <input type="text" name="city" required value="<%= values.city || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Adresse") %></label>
             <input type="text" name="address" required value="<%= values.address || '' %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Code postal</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Code postal") %></label>
                 <input type="text" name="postal_code" required value="<%= values.postal_code || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Pays</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Pays") %></label>
                 <input type="text" name="country" required value="<%= values.country || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Société (optionnel)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Société (optionnel)") %></label>
                 <input type="text" name="company" value="<%= values.company || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">N° TVA (optionnel)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("N° TVA (optionnel)") %></label>
                 <input type="text" name="vat_number" value="<%= values.vat_number || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Rôle</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Rôle") %></label>
             <select name="role" required
                     class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <option value="client" <%= values.role === 'client' ? 'selected' : '' %>>Client</option>
-                <option value="staff" <%= values.role === 'staff' ? 'selected' : '' %>>Staff</option>
-                <option value="admin" <%= values.role === 'admin' ? 'selected' : '' %>>Administrateur</option>
+                <option value="client" <%= values.role === 'client' ? 'selected' : '' %>><%= t("Client") %></option>
+                <option value="staff" <%= values.role === 'staff' ? 'selected' : '' %>><%= t("Staff") %></option>
+                <option value="admin" <%= values.role === 'admin' ? 'selected' : '' %>><%= t("Administrateur") %></option>
             </select>
         </div>
         <div>
             <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">
-                Mot de passe <%= userEdit ? '(laisser vide pour ne pas changer)' : '' %>
+                <%= t("Mot de passe") %> <%= userEdit ? t('(laisser vide pour ne pas changer)') : '' %>
             </label>
             <input type="password" name="password" <%= userEdit ? '' : 'required minlength="8"' %>
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             <% if (userEdit) { %>
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Renseigne uniquement pour réinitialiser le mot de passe.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Renseigne uniquement pour réinitialiser le mot de passe.") %></p>
             <% } %>
         </div>
         <div class="flex gap-4">
-            <a href="/admin/users" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
+            <a href="/admin/users" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Annuler") %></a>
             <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                <%= userEdit ? 'Mettre à jour' : 'Créer' %>
+                <%= userEdit ? t('Mettre à jour') : t('Créer') %>
             </button>
         </div>
     </form>
@@ -117,35 +117,35 @@
 <% if (userEdit) { %>
     <% const emailVerified = !!userEdit.email_verified_at; %>
     <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">
-        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Vérification de l'adresse e-mail</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Vérification de l'adresse e-mail") %></h3>
         <div class="mb-6 p-4 border-border-width-thin border-on-surface flex flex-wrap justify-between items-center gap-3 <%= emailVerified ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container' %>">
-            <span class="font-label-sm text-label-sm uppercase font-bold">Statut</span>
-            <span class="font-label-sm text-label-sm uppercase font-bold"><%= emailVerified ? 'Vérifiée' : 'Non vérifiée' %></span>
+            <span class="font-label-sm text-label-sm uppercase font-bold"><%= t("Statut") %></span>
+            <span class="font-label-sm text-label-sm uppercase font-bold"><%= emailVerified ? t('Vérifiée') : t('Non vérifiée') %></span>
         </div>
         <p class="font-body-md text-body-md text-on-surface-variant mb-4 break-words">
-            Un compte non vérifié ne peut pas se connecter (les comptes staff et administrateur sont exemptés). Utilise ce contrôle comme porte de secours quand l'envoi d'e-mails est indisponible.
+            <%= t("Un compte non vérifié ne peut pas se connecter (les comptes staff et administrateur sont exemptés). Utilise ce contrôle comme porte de secours quand l'envoi d'e-mails est indisponible.") %>
         </p>
         <form action="/admin/users/<%= userEdit.id %>/verification" method="POST">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <input type="hidden" name="action" value="<%= emailVerified ? 'unverify' : 'verify' %>">
             <button type="submit" class="<%= emailVerified ? 'bg-surface-container-highest text-on-surface' : 'bg-primary text-on-primary' %> font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                <%= emailVerified ? 'Marquer comme non vérifiée' : 'Marquer comme vérifiée' %>
+                <%= emailVerified ? t('Marquer comme non vérifiée') : t('Marquer comme vérifiée') %>
             </button>
         </form>
     </div>
 <% } %>
 <% } else { %>
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">
-    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Informations (lecture seule)</h3>
+    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Informations (lecture seule)") %></h3>
     <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 font-body-md text-body-md">
-        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant">Nom</dt><dd class="font-bold"><%= values.name || '—' %></dd></div>
-        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant">Email</dt><dd class="font-bold"><%= values.email || '—' %></dd></div>
-        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant">Rôle</dt><dd class="font-bold uppercase"><%= values.role || '—' %></dd></div>
-        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant">Téléphone</dt><dd class="font-bold"><%= values.phone || '—' %></dd></div>
-        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant">Adresse</dt><dd class="font-bold"><%= values.address || '—' %></dd></div>
-        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant">Ville</dt><dd class="font-bold"><%= values.postal_code || '' %> <%= values.city || '—' %></dd></div>
-        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant">Pays</dt><dd class="font-bold"><%= values.country || '—' %></dd></div>
-        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant">Société</dt><dd class="font-bold"><%= values.company || '—' %></dd></div>
+        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Nom") %></dt><dd class="font-bold"><%= values.name || '—' %></dd></div>
+        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Email") %></dt><dd class="font-bold"><%= values.email || '—' %></dd></div>
+        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Rôle") %></dt><dd class="font-bold uppercase"><%= values.role || '—' %></dd></div>
+        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Téléphone") %></dt><dd class="font-bold"><%= values.phone || '—' %></dd></div>
+        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Adresse") %></dt><dd class="font-bold"><%= values.address || '—' %></dd></div>
+        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Ville") %></dt><dd class="font-bold"><%= values.postal_code || '' %> <%= values.city || '—' %></dd></div>
+        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Pays") %></dt><dd class="font-bold"><%= values.country || '—' %></dd></div>
+        <div><dt class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Société") %></dt><dd class="font-bold"><%= values.company || '—' %></dd></div>
     </dl>
 </div>
 <% } %>
@@ -157,10 +157,10 @@
 %>
 <% if (user.role === 'admin' && userEdit && typeof creditBalance !== 'undefined') { %>
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">
-    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Crédit</h3>
+    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Crédit") %></h3>
 
     <div class="mb-6 p-4 bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface flex flex-wrap justify-between items-center gap-3">
-        <span class="font-label-sm text-label-sm uppercase font-bold">Solde actuel</span>
+        <span class="font-label-sm text-label-sm uppercase font-bold"><%= t("Solde actuel") %></span>
         <span class="font-headline-md text-headline-md"><%= parseFloat(creditBalance).toFixed(2) %> <%= displayCurrency %></span>
     </div>
 
@@ -168,19 +168,19 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-                <label for="credit-amount" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Montant (<%= displayCurrency %>)</label>
+                <label for="credit-amount" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Montant") %> (<%= displayCurrency %>)</label>
                 <input type="number" id="credit-amount" name="amount" step="0.01" required placeholder="10 ou -10"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Négatif pour débiter.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Négatif pour débiter.") %></p>
             </div>
             <div class="md:col-span-2">
-                <label for="credit-description" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Motif</label>
-                <input type="text" id="credit-description" name="description" maxlength="255" placeholder="Geste commercial, correction…"
+                <label for="credit-description" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Motif") %></label>
+                <input type="text" id="credit-description" name="description" maxlength="255" placeholder="<%= t('Geste commercial, correction…') %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
             </div>
         </div>
         <button type="submit" class="self-start bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
-            Ajuster le solde
+            <%= t("Ajuster le solde") %>
         </button>
     </form>
 
@@ -189,10 +189,10 @@
             <table class="w-full text-left">
                 <thead>
                     <tr class="border-b-border-width-thin border-on-surface bg-surface-container">
-                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase">Date</th>
-                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase">Type</th>
-                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase">Détail</th>
-                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase text-right">Montant</th>
+                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase"><%= t("Date") %></th>
+                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase"><%= t("Type") %></th>
+                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase"><%= t("Détail") %></th>
+                        <th scope="col" class="p-3 font-label-sm text-label-sm uppercase text-right"><%= t("Montant") %></th>
                     </tr>
                 </thead>
                 <tbody class="font-body-md text-body-md">
@@ -210,28 +210,28 @@
             </table>
         </div>
     <% } else { %>
-        <p class="font-body-md text-body-md text-on-surface-variant">Aucun mouvement de crédit.</p>
+        <p class="font-body-md text-body-md text-on-surface-variant"><%= t("Aucun mouvement de crédit.") %></p>
     <% } %>
 </div>
 <% } %>
 
 <% if (user.role === 'admin' && userEdit && userEdit.role === 'client' && userEdit.active && typeof offers !== 'undefined' && offers.length > 0) { %>
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">
-    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Attribuer un serveur</h3>
+    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Attribuer un serveur") %></h3>
     <form action="/admin/users/<%= userEdit.id %>/assign-server" method="POST" class="flex flex-col gap-6">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Offre</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Offre") %></label>
                 <select name="offer_slug" required
                         class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     <% offers.forEach(offer => { %>
-                        <option value="<%= offer.slug %>"><%= offer.name %> — <%= parseFloat(offer.price).toFixed(2) %> <%= offer.currency %>/mois</option>
+                        <option value="<%= offer.slug %>"><%= offer.name %> — <%= parseFloat(offer.price).toFixed(2) %> <%= offer.currency %><%= t("/mois") %></option>
                     <% }) %>
                 </select>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Localisation</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Localisation") %></label>
                 <select name="location_id" required
                         class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     <% locations.forEach(loc => { %>
@@ -241,12 +241,12 @@
             </div>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom du serveur</label>
-            <input type="text" name="server_name" required placeholder="ex: serveur-client"
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom du serveur") %></label>
+            <input type="text" name="server_name" required placeholder="<%= t('ex: serveur-client') %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex justify-center items-center gap-2">
-            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">rocket_launch</span> Créer et attribuer
+            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">rocket_launch</span> <%= t("Créer et attribuer") %>
         </button>
     </form>
 </div>
@@ -254,16 +254,16 @@
 
 <% if (userEdit && servers.length > 0) { %>
 <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">
-    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Serveurs (<%= servers.length %>)</h3>
+    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Serveurs") %> (<%= servers.length %>)</h3>
     <div class="overflow-x-auto">
         <table class="w-full text-left whitespace-nowrap">
             <thead>
                 <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                    <th class="p-4 font-label-sm text-label-sm uppercase">Nom</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase">Offre</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase">Localisation</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase">Statut</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase text-right">Actions</th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase"><%= t("Nom") %></th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase"><%= t("Offre") %></th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase"><%= t("Localisation") %></th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase"><%= t("Statut") %></th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase text-right"><%= t("Actions") %></th>
                 </tr>
             </thead>
             <tbody class="font-body-md text-body-md">
@@ -275,10 +275,10 @@
                         <td class="p-4 uppercase font-label-sm text-label-sm"><%= s.status %></td>
                         <td class="p-4 text-right">
                             <% if (user.role === 'admin') { %>
-                                <form action="/admin/servers/<%= s.id %>/delete" method="POST" class="inline" data-confirm="Supprimer ce serveur ? Cette action est irréversible.">
+                                <form action="/admin/servers/<%= s.id %>/delete" method="POST" class="inline" data-confirm="<%= t('Supprimer ce serveur ? Cette action est irréversible.') %>">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                     <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
-                                        Supprimer
+                                        <%= t("Supprimer") %>
                                     </button>
                                 </form>
                             <% } else { %>
@@ -295,15 +295,15 @@
 
 <% if (userEdit && invoices.length > 0) { %>
 <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
-    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Factures (<%= invoices.length %>)</h3>
+    <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Factures") %> (<%= invoices.length %>)</h3>
     <div class="overflow-x-auto">
         <table class="w-full text-left whitespace-nowrap">
             <thead>
                 <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                    <th class="p-4 font-label-sm text-label-sm uppercase">Numéro</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase">Montant</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase">Statut</th>
-                    <th class="p-4 font-label-sm text-label-sm uppercase">Date</th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase"><%= t("Numéro") %></th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase"><%= t("Montant") %></th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase"><%= t("Statut") %></th>
+                    <th class="p-4 font-label-sm text-label-sm uppercase"><%= t("Date") %></th>
                 </tr>
             </thead>
             <tbody class="font-body-md text-body-md">

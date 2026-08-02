@@ -11,7 +11,7 @@
 
     <!-- Lien d'évitement : visible uniquement au clavier. -->
     <a href="#contenu" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[110] focus:bg-primary focus:text-on-primary focus:font-label-sm focus:text-label-sm focus:uppercase focus:px-4 focus:py-3 focus:border-border-width-thick focus:border-on-surface focus:shadow-[4px_4px_0px_0px_rgba(27,27,27,1)]">
-        Aller au contenu
+        <%= t("Aller au contenu") %>
     </a>
 
     <!-- Mobile Header -->
@@ -20,7 +20,7 @@
             <img src="/images/logo.png" alt="PinCloud" class="w-8 h-8 object-contain">
             <a href="/" class="text-headline-md font-headline-md font-black text-primary uppercase">PinCloud</a>
         </div>
-        <button id="mobile-menu-btn" class="text-on-surface p-2 -mr-2" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="mobile-menu">
+        <button id="mobile-menu-btn" class="text-on-surface p-2 -mr-2" aria-label="<%= t('Ouvrir le menu') %>" aria-expanded="false" aria-controls="mobile-menu">
             <span id="menu-icon" class="material-symbols-outlined text-[32px]">menu</span>
         </button>
     </div>
@@ -28,56 +28,56 @@
     <!-- Mobile Menu Overlay -->
     <div id="mobile-menu" class="md:hidden fixed inset-0 z-40 bg-surface-container p-4 pt-20 flex flex-col gap-2 hidden-menu">
         <a class="<%= linkClass('dashboard') %>" href="/admin">
-            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span> Dashboard
+            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span> <%= t("Dashboard") %>
         </a>
         <a class="<%= linkClass('tickets') %>" href="/admin/tickets">
-            <span class="material-symbols-outlined">confirmation_number</span> Tickets
+            <span class="material-symbols-outlined">confirmation_number</span> <%= t("Tickets") %>
         </a>
         <a class="<%= linkClass('users') %>" href="/admin/users">
-            <span class="material-symbols-outlined">group</span> Utilisateurs
+            <span class="material-symbols-outlined">group</span> <%= t("Utilisateurs") %>
         </a>
         <a class="<%= linkClass('servers') %>" href="/admin/servers">
-            <span class="material-symbols-outlined">dns</span> Serveurs
+            <span class="material-symbols-outlined">dns</span> <%= t("Serveurs") %>
         </a>
         <a class="<%= linkClass('invoices') %>" href="/admin/invoices">
-            <span class="material-symbols-outlined">receipt_long</span> Factures
+            <span class="material-symbols-outlined">receipt_long</span> <%= t("Factures") %>
         </a>
         <% if (isAdmin) { %>
             <a class="<%= linkClass('promo-codes') %>" href="/admin/promo-codes">
-                <span class="material-symbols-outlined">sell</span> Codes promo
+                <span class="material-symbols-outlined">sell</span> <%= t("Codes promo") %>
             </a>
             <a class="<%= linkClass('offers') %>" href="/admin/offers">
-                <span class="material-symbols-outlined">inventory_2</span> Offres
+                <span class="material-symbols-outlined">inventory_2</span> <%= t("Offres") %>
             </a>
             <a class="<%= linkClass('options') %>" href="/admin/options">
-                <span class="material-symbols-outlined">add_circle</span> Options
+                <span class="material-symbols-outlined">add_circle</span> <%= t("Options") %>
             </a>
             <a class="<%= linkClass('categories') %>" href="/admin/categories">
-                <span class="material-symbols-outlined">folder</span> Catégories
+                <span class="material-symbols-outlined">folder</span> <%= t("Catégories") %>
             </a>
             <a class="<%= linkClass('locations') %>" href="/admin/locations">
-                <span class="material-symbols-outlined">location_on</span> Localisations
+                <span class="material-symbols-outlined">location_on</span> <%= t("Localisations") %>
             </a>
             <a class="<%= linkClass('content') %>" href="/admin/content">
-                <span class="material-symbols-outlined">edit_note</span> Contenu
+                <span class="material-symbols-outlined">edit_note</span> <%= t("Contenu") %>
             </a>
             <a class="<%= linkClass('supervision') %>" href="/admin/supervision">
-                <span class="material-symbols-outlined">monitor_heart</span> Supervision
+                <span class="material-symbols-outlined">monitor_heart</span> <%= t("Supervision") %>
             </a>
             <a class="<%= linkClass('settings') %>" href="/admin/settings">
-                <span class="material-symbols-outlined">settings</span> Paramètres
+                <span class="material-symbols-outlined">settings</span> <%= t("Paramètres") %>
             </a>
             <a class="<%= linkClass('emails') %>" href="/admin/emails">
-                <span class="material-symbols-outlined">mail</span> E-mails
+                <span class="material-symbols-outlined">mail</span> <%= t("E-mails") %>
             </a>
             <a class="<%= linkClass('pdf-template') %>" href="/admin/pdf-template">
-                <span class="material-symbols-outlined">picture_as_pdf</span> Template PDF
+                <span class="material-symbols-outlined">picture_as_pdf</span> <%= t("Template PDF") %>
             </a>
         <% } %>
         <form action="/logout" method="POST" class="mt-auto">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="w-full flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase">
-                <span class="material-symbols-outlined">logout</span> Déconnexion
+                <span class="material-symbols-outlined">logout</span> <%= t("Déconnexion") %>
             </button>
         </form>
     </div>
@@ -92,62 +92,62 @@
             <div class="mt-4 border-border-width-thin border-on-surface p-3 bg-surface-container-lowest flex items-center gap-3 neo-shadow">
                 <div class="w-10 h-10 border-border-width-thin border-on-surface rounded-full bg-inverse-surface flex items-center justify-center text-on-primary font-label-sm text-label-sm"><%= user.name.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase() %></div>
                 <div>
-                    <div class="font-label-sm text-label-sm text-on-surface"><%= isAdmin ? 'Admin' : 'Staff' %></div>
+                    <div class="font-label-sm text-label-sm text-on-surface"><%= isAdmin ? t('Admin') : t('Staff') %></div>
                     <div class="font-body-md text-body-md text-on-surface-variant text-sm"><%= user.email %></div>
                 </div>
             </div>
         </div>
         <div class="flex-1 flex flex-col gap-2 font-label-sm text-label-sm uppercase overflow-y-auto">
             <a class="<%= sideLinkClass('dashboard') %>" href="/admin">
-                <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span> Dashboard
+                <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span> <%= t("Dashboard") %>
             </a>
             <a class="<%= sideLinkClass('tickets') %>" href="/admin/tickets">
-                <span class="material-symbols-outlined">confirmation_number</span> Tickets
+                <span class="material-symbols-outlined">confirmation_number</span> <%= t("Tickets") %>
             </a>
             <a class="<%= sideLinkClass('users') %>" href="/admin/users">
-                <span class="material-symbols-outlined">group</span> Utilisateurs
+                <span class="material-symbols-outlined">group</span> <%= t("Utilisateurs") %>
             </a>
             <a class="<%= sideLinkClass('servers') %>" href="/admin/servers">
-                <span class="material-symbols-outlined">dns</span> Serveurs
+                <span class="material-symbols-outlined">dns</span> <%= t("Serveurs") %>
             </a>
             <a class="<%= sideLinkClass('invoices') %>" href="/admin/invoices">
-                <span class="material-symbols-outlined">receipt_long</span> Factures
+                <span class="material-symbols-outlined">receipt_long</span> <%= t("Factures") %>
             </a>
             <% if (isAdmin) { %>
                 <a class="<%= sideLinkClass('promo-codes') %>" href="/admin/promo-codes">
-                    <span class="material-symbols-outlined">sell</span> Codes promo
+                    <span class="material-symbols-outlined">sell</span> <%= t("Codes promo") %>
                 </a>
                 <a class="<%= sideLinkClass('offers') %>" href="/admin/offers">
-                    <span class="material-symbols-outlined">inventory_2</span> Offres
+                    <span class="material-symbols-outlined">inventory_2</span> <%= t("Offres") %>
                 </a>
                 <a class="<%= sideLinkClass('options') %>" href="/admin/options">
-                    <span class="material-symbols-outlined">add_circle</span> Options
+                    <span class="material-symbols-outlined">add_circle</span> <%= t("Options") %>
                 </a>
                 <a class="<%= sideLinkClass('categories') %>" href="/admin/categories">
-                    <span class="material-symbols-outlined">folder</span> Catégories
+                    <span class="material-symbols-outlined">folder</span> <%= t("Catégories") %>
                 </a>
                 <a class="<%= sideLinkClass('locations') %>" href="/admin/locations">
-                    <span class="material-symbols-outlined">location_on</span> Localisations
+                    <span class="material-symbols-outlined">location_on</span> <%= t("Localisations") %>
                 </a>
                 <a class="<%= sideLinkClass('content') %>" href="/admin/content">
-                    <span class="material-symbols-outlined">edit_note</span> Contenu
+                    <span class="material-symbols-outlined">edit_note</span> <%= t("Contenu") %>
                 </a>
                 <a class="<%= sideLinkClass('supervision') %>" href="/admin/supervision">
-                    <span class="material-symbols-outlined">monitor_heart</span> Supervision
+                    <span class="material-symbols-outlined">monitor_heart</span> <%= t("Supervision") %>
                 </a>
                 <a class="<%= sideLinkClass('settings') %>" href="/admin/settings">
-                    <span class="material-symbols-outlined">settings</span> Paramètres
+                    <span class="material-symbols-outlined">settings</span> <%= t("Paramètres") %>
                 </a>
                 <a class="<%= sideLinkClass('emails') %>" href="/admin/emails">
-                    <span class="material-symbols-outlined">mail</span> E-mails
+                    <span class="material-symbols-outlined">mail</span> <%= t("E-mails") %>
                 </a>
                 <a class="<%= sideLinkClass('pdf-template') %>" href="/admin/pdf-template">
-                    <span class="material-symbols-outlined">picture_as_pdf</span> Template PDF
+                    <span class="material-symbols-outlined">picture_as_pdf</span> <%= t("Template PDF") %>
                 </a>
             <% } %>
         </div>
         <a href="/configurer" class="w-full text-center bg-primary text-on-primary border-border-width-thick border-on-surface py-3 font-label-sm text-label-sm uppercase neo-shadow neo-hover neo-active transition-all mb-4">
-            Nouveau serveur
+            <%= t("Nouveau serveur") %>
         </a>
         <%#
             Bascule de thème : le mode sombre fonctionne dans l'admin, mais le
@@ -156,14 +156,14 @@
             branche l'écouteur sur data-theme-toggle.
         %>
         <button type="button" data-theme-toggle aria-pressed="false"
-                aria-label="Basculer entre thème clair et sombre" title="Thème clair / sombre"
+                aria-label="<%= t('Basculer entre thème clair et sombre') %>" title="<%= t('Thème clair / sombre') %>"
                 class="w-full flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-surface-variant transition-all px-4 py-3 font-label-sm text-label-sm uppercase">
-            <span class="material-symbols-outlined" data-theme-icon>dark_mode</span> Thème
+            <span class="material-symbols-outlined" data-theme-icon>dark_mode</span> <%= t("Thème") %>
         </button>
         <form action="/logout" method="POST">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="w-full flex items-center gap-3 text-on-surface-variant border-border-width-thin border-transparent hover:bg-primary-fixed hover:text-on-primary-fixed transition-all active:translate-x-1 px-4 py-3 font-label-sm text-label-sm uppercase">
-                <span class="material-symbols-outlined">logout</span> Déconnexion
+                <span class="material-symbols-outlined">logout</span> <%= t("Déconnexion") %>
             </button>
         </form>
     </nav>

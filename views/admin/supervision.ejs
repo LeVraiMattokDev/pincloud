@@ -2,46 +2,46 @@
 
 <%
     const componentLabels = {
-        database: 'Base de données',
-        panel: 'Infrastructure de jeu',
-        mail: 'Envoi d\'e-mails',
-        payments: 'Paiements',
+        database: t('Base de données'),
+        panel: t('Infrastructure de jeu'),
+        mail: t("Envoi d'e-mails"),
+        payments: t('Paiements'),
     };
-    const statusLabels = { up: 'Opérationnel', degraded: 'Dégradé', down: 'En panne', unknown: 'Non configuré' };
+    const statusLabels = { up: t('Opérationnel'), degraded: t('Dégradé'), down: t('En panne'), unknown: t('Non configuré') };
     const statusClasses = {
         up: 'bg-secondary-container text-on-secondary-container',
         degraded: 'bg-tertiary-container text-on-tertiary-container',
         down: 'bg-error-container text-on-error-container',
         unknown: 'bg-surface-variant text-on-surface-variant',
     };
-    const severityLabels = { info: 'Information', maintenance: 'Maintenance', degraded: 'Service dégradé', outage: 'Panne' };
+    const severityLabels = { info: t('Information'), maintenance: t('Maintenance'), degraded: t('Service dégradé'), outage: t('Panne') };
     const openIncidents = incidents.filter(i => !i.resolved_at);
 %>
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Supervision</h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Erreurs applicatives, sondes de disponibilité et incidents publiés.</p>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Supervision") %></h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Erreurs applicatives, sondes de disponibilité et incidents publiés.") %></p>
     </div>
-    <a href="/status" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">Voir la page publique →</a>
+    <a href="/status" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors"><%= t("Voir la page publique →") %></a>
 </header>
 
 <%- include('../partials/flash') %>
 
 <section class="mb-gutter">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h3 class="font-headline-md text-headline-md uppercase">Composants</h3>
+        <h3 class="font-headline-md text-headline-md uppercase"><%= t("Composants") %></h3>
         <form action="/admin/supervision/probe" method="POST">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">
-                Relancer les sondes
+                <%= t("Relancer les sondes") %>
             </button>
         </form>
     </div>
 
     <% if (components.length === 0) { %>
         <div class="bg-surface-container-lowest border-border-width-thick border-on-surface neo-shadow p-6">
-            <p class="font-body-md text-body-md text-on-surface-variant">Aucun relevé. Les sondes tournent toutes les 5 minutes.</p>
+            <p class="font-body-md text-body-md text-on-surface-variant"><%= t("Aucun relevé. Les sondes tournent toutes les 5 minutes.") %></p>
         </div>
     <% } else { %>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -51,7 +51,7 @@
                         <span class="font-headline-md text-headline-md uppercase"><%= componentLabels[c.component] || c.component %></span>
                         <span class="block font-label-sm text-label-sm text-on-surface-variant">
                             <%= c.latency_ms !== null && c.latency_ms !== undefined ? c.latency_ms + ' ms · ' : '' %>
-                            <%= c.uptime24h !== null && c.uptime24h !== undefined ? c.uptime24h + ' % sur 24 h' : 'pas d\'historique' %>
+                            <%= c.uptime24h !== null && c.uptime24h !== undefined ? c.uptime24h + ' % ' + t('sur 24 h') : t("pas d'historique") %>
                         </span>
                         <% if (c.detail) { %><span class="block font-label-sm text-label-sm text-on-surface-variant break-words"><%= c.detail %></span><% } %>
                     </div>
@@ -65,19 +65,19 @@
 </section>
 
 <section class="mb-gutter">
-    <h3 class="font-headline-md text-headline-md uppercase mb-4">Incidents publiés</h3>
+    <h3 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Incidents publiés") %></h3>
 
     <div class="border-border-width-thick border-on-surface bg-surface p-5 neo-shadow mb-4">
         <form action="/admin/supervision/incidents" method="POST" class="flex flex-col gap-4">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div class="md:col-span-3">
-                    <label for="incident-title" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Titre</label>
-                    <input type="text" id="incident-title" name="title" required maxlength="255" placeholder="Maintenance du nœud Sierre"
+                    <label for="incident-title" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Titre") %></label>
+                    <input type="text" id="incident-title" name="title" required maxlength="255" placeholder="<%= t('Maintenance du nœud Sierre') %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                 </div>
                 <div>
-                    <label for="incident-severity" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Gravité</label>
+                    <label for="incident-severity" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Gravité") %></label>
                     <select id="incident-severity" name="severity"
                             class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                         <% Object.keys(severityLabels).forEach(key => { %>
@@ -87,18 +87,18 @@
                 </div>
             </div>
             <div>
-                <label for="incident-body" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Description (visible publiquement)</label>
+                <label for="incident-body" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Description (visible publiquement)") %></label>
                 <textarea id="incident-body" name="body" rows="3" maxlength="5000"
                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary"></textarea>
             </div>
             <button type="submit" class="self-start bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
-                Publier sur la page d'état
+                <%= t("Publier sur la page d'état") %>
             </button>
         </form>
     </div>
 
     <% if (incidents.length === 0) { %>
-        <p class="font-body-md text-body-md text-on-surface-variant">Aucun incident publié ces 7 derniers jours.</p>
+        <p class="font-body-md text-body-md text-on-surface-variant"><%= t("Aucun incident publié ces 7 derniers jours.") %></p>
     <% } else { %>
         <ul class="flex flex-col gap-3">
             <% incidents.forEach(incident => { %>
@@ -106,7 +106,7 @@
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2 mb-1">
                             <span class="font-label-sm text-label-sm uppercase border-border-width-thin border-on-surface px-2 py-0.5 <%= incident.resolved_at ? 'bg-surface-variant text-on-surface-variant' : 'bg-error-container text-on-error-container' %>">
-                                <%= incident.resolved_at ? 'Résolu' : 'En cours' %>
+                                <%= incident.resolved_at ? t('Résolu') : t('En cours') %>
                             </span>
                             <span class="font-label-sm text-label-sm text-on-surface-variant"><%= severityLabels[incident.severity] || incident.severity %></span>
                             <span class="font-label-sm text-label-sm text-on-surface-variant"><%= new Date(incident.started_at).toLocaleString('fr-CH') %></span>
@@ -120,12 +120,12 @@
                         <% if (!incident.resolved_at) { %>
                             <form action="/admin/supervision/incidents/<%= incident.id %>/resolve" method="POST">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase">Résoudre</button>
+                                <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase"><%= t("Résoudre") %></button>
                             </form>
                         <% } %>
-                        <form action="/admin/supervision/incidents/<%= incident.id %>/delete" method="POST" data-confirm="Supprimer cet incident ?">
+                        <form action="/admin/supervision/incidents/<%= incident.id %>/delete" method="POST" data-confirm="<%= t('Supprimer cet incident ?') %>">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                            <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">Supprimer</button>
+                            <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase"><%= t("Supprimer") %></button>
                         </form>
                     </div>
                 </li>
@@ -137,19 +137,19 @@
 <section>
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h3 class="font-headline-md text-headline-md uppercase">
-            Journal des erreurs
-            <span class="font-label-sm text-label-sm text-on-surface-variant normal-case"><%= errors.length %> entrée(s)</span>
+            <%= t("Journal des erreurs") %>
+            <span class="font-label-sm text-label-sm text-on-surface-variant normal-case"><%= errors.length %> <%= t("entrée(s)") %></span>
         </h3>
         <a href="/admin/supervision<%= includeResolved ? '' : '?tout=1' %>"
            class="font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface <%= includeResolved ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-lowest hover:bg-surface-variant' %> transition-all">
-            <%= includeResolved ? 'Masquer les traitées' : 'Afficher les traitées' %>
+            <%= includeResolved ? t('Masquer les traitées') : t('Afficher les traitées') %>
         </a>
     </div>
 
     <% if (errors.length === 0) { %>
         <div class="bg-surface-container-lowest border-border-width-thick border-on-surface neo-shadow p-6">
             <p class="font-body-md text-body-md text-on-surface-variant">
-                <%= includeResolved ? 'Aucune erreur enregistrée.' : 'Aucune erreur non traitée. Rien ne casse en ce moment.' %>
+                <%= includeResolved ? t('Aucune erreur enregistrée.') : t('Aucune erreur non traitée. Rien ne casse en ce moment.') %>
             </p>
         </div>
     <% } else { %>
@@ -169,33 +169,33 @@
                                     </span>
                                 <% } %>
                                 <% if (err.resolved_at) { %>
-                                    <span class="font-label-sm text-label-sm uppercase text-on-surface-variant">traitée</span>
+                                    <span class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("traitée") %></span>
                                 <% } %>
                             </div>
                             <p class="font-body-md text-body-md font-bold break-words"><%= err.message %></p>
                             <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">
-                                Première fois le <%= new Date(err.first_seen_at).toLocaleString('fr-CH') %>
-                                · dernière le <%= new Date(err.last_seen_at).toLocaleString('fr-CH') %>
-                                <% if (err.last_user_email) { %> · dernier compte touché : <%= err.last_user_email %><% } %>
+                                <%= t("Première fois le") %> <%= new Date(err.first_seen_at).toLocaleString('fr-CH') %>
+                                <%= t("· dernière le") %> <%= new Date(err.last_seen_at).toLocaleString('fr-CH') %>
+                                <% if (err.last_user_email) { %> <%= t("· dernier compte touché :") %> <%= err.last_user_email %><% } %>
                             </p>
                         </div>
                         <div class="flex gap-2 shrink-0">
                             <% if (!err.resolved_at) { %>
                                 <form action="/admin/supervision/errors/<%= err.id %>/resolve" method="POST">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                    <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase">Traitée</button>
+                                    <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase"><%= t("Traitée") %></button>
                                 </form>
                             <% } %>
-                            <form action="/admin/supervision/errors/<%= err.id %>/delete" method="POST" data-confirm="Supprimer cette entrée du journal ?">
+                            <form action="/admin/supervision/errors/<%= err.id %>/delete" method="POST" data-confirm="<%= t('Supprimer cette entrée du journal ?') %>">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">Supprimer</button>
+                                <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase"><%= t("Supprimer") %></button>
                             </form>
                         </div>
                     </div>
 
                     <% if (err.stack) { %>
                         <details class="mt-2">
-                            <summary class="font-label-sm text-label-sm uppercase cursor-pointer text-on-surface-variant hover:text-primary">Trace</summary>
+                            <summary class="font-label-sm text-label-sm uppercase cursor-pointer text-on-surface-variant hover:text-primary"><%= t("Trace") %></summary>
                             <pre class="mt-2 p-3 bg-surface-container-lowest border-border-width-thin border-outline-variant overflow-x-auto text-[12px] leading-snug whitespace-pre"><%= err.stack %></pre>
                         </details>
                     <% } %>

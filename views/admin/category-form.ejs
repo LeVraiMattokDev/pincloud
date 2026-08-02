@@ -1,8 +1,8 @@
 <% layout('admin/layout') %>
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
-    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= category ? 'Modifier la catégorie' : 'Nouvelle catégorie' %></h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis une catégorie d'offres.</p>
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= category ? t('Modifier la catégorie') : t('Nouvelle catégorie') %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Définis une catégorie d'offres.") %></p>
 </header>
 
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
@@ -16,43 +16,43 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Slug</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Slug") %></label>
                 <input type="text" name="slug" required value="<%= values.slug || '' %>" <%= category ? 'readonly' : '' %>
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all <%= category ? 'text-on-surface-variant' : '' %>">
                 <% if (!category) { %>
-                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Identifiant unique, non modifiable.</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Identifiant unique, non modifiable.") %></p>
                 <% } %>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom") %></label>
                 <input type="text" name="name" required value="<%= values.name || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Description</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Description") %></label>
             <textarea name="description" rows="3"
                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= values.description || '' %></textarea>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Icône</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Icône") %></label>
                 <input type="text" name="icon" value="<%= values.icon || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ordre d'affichage</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Ordre d'affichage") %></label>
                 <input type="number" name="order_index" value="<%= values.order_index || 0 %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <label class="flex items-center gap-3 cursor-pointer">
             <input type="checkbox" name="active" value="1" <%= values.active !== false ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
-            <span class="font-body-md text-body-md font-bold">Active</span>
+            <span class="font-body-md text-body-md font-bold"><%= t("Active") %></span>
         </label>
         <div class="flex gap-4">
-            <a href="/admin/categories" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
-            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Enregistrer</button>
+            <a href="/admin/categories" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Annuler") %></a>
+            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Enregistrer") %></button>
         </div>
     </form>
 </div>

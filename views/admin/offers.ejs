@@ -2,11 +2,11 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Offres</h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les offres affichées sur le site.</p>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Offres") %></h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Gère les offres affichées sur le site.") %></p>
     </div>
     <a href="/admin/offers/new" class="bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface px-6 py-3 font-label-sm text-label-sm uppercase flex items-center gap-2 neo-shadow neo-hover neo-active transition-all">
-        <span class="material-symbols-outlined">add</span> Nouvelle offre
+        <span class="material-symbols-outlined">add</span> <%= t("Nouvelle offre") %>
     </a>
 </header>
 
@@ -18,35 +18,35 @@
             <div class="flex justify-between items-start mb-2">
                 <div class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= offer.category_name %></div>
                 <% if (offer.featured) { %>
-                    <span class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-2 py-1 border-border-width-thin border-on-surface">Populaire</span>
+                    <span class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-2 py-1 border-border-width-thin border-on-surface"><%= t("Populaire") %></span>
                 <% } %>
             </div>
             <h3 class="font-headline-md text-headline-md uppercase mb-2"><%= offer.name %></h3>
-            <div class="text-[32px] font-headline-md font-black mb-4"><%= offer.price %> <%= offer.currency %><span class="text-[16px] text-on-surface-variant">/mois</span></div>
+            <div class="text-[32px] font-headline-md font-black mb-4"><%= offer.price %> <%= offer.currency %><span class="text-[16px] text-on-surface-variant"><%= t("/mois") %></span></div>
             <ul class="space-y-2 mb-4 flex-grow">
                 <% offer.features.forEach(f => { %>
                     <li class="flex items-center gap-2 font-body-md text-body-md"><span class="material-symbols-outlined text-primary text-[18px]">check_circle</span> <%= f %></li>
                 <% }) %>
             </ul>
             <div class="grid grid-cols-2 gap-2 mb-4 font-label-sm text-label-sm uppercase border-t border-b border-on-surface py-3">
-                <div class="text-on-surface-variant">RAM</div>
+                <div class="text-on-surface-variant"><%= t("RAM") %></div>
                 <div><%= offer.memory_mb %> Mo</div>
-                <div class="text-on-surface-variant">CPU</div>
+                <div class="text-on-surface-variant"><%= t("CPU") %></div>
                 <div><%= offer.cpu_limit %>%</div>
-                <div class="text-on-surface-variant">Disque</div>
+                <div class="text-on-surface-variant"><%= t("Disque") %></div>
                 <div><%= offer.disk_mb %> Mo</div>
-                <div class="text-on-surface-variant">Localisations</div>
+                <div class="text-on-surface-variant"><%= t("Localisations") %></div>
                 <div><%= offer.location_names && offer.location_names.length ? offer.location_names.join(', ') : '-' %></div>
             </div>
             <div class="flex gap-2 mt-auto">
-                <a href="/admin/offers/<%= offer.id %>/edit" class="flex-1 text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase py-3 border-border-width-thick border-on-surface neo-shadow neo-hover transition-all">Modifier</a>
-                <form action="/admin/offers/<%= offer.id %>/delete" method="POST" class="flex-1" data-confirm="Supprimer cette offre ?">
+                <a href="/admin/offers/<%= offer.id %>/edit" class="flex-1 text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase py-3 border-border-width-thick border-on-surface neo-shadow neo-hover transition-all"><%= t("Modifier") %></a>
+                <form action="/admin/offers/<%= offer.id %>/delete" method="POST" class="flex-1" data-confirm="<%= t('Supprimer cette offre ?') %>">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="w-full bg-error-container text-on-error-container font-label-sm text-label-sm uppercase py-3 border-border-width-thick border-error neo-shadow neo-hover transition-all">Supprimer</button>
+                    <button type="submit" class="w-full bg-error-container text-on-error-container font-label-sm text-label-sm uppercase py-3 border-border-width-thick border-error neo-shadow neo-hover transition-all"><%= t("Supprimer") %></button>
                 </form>
             </div>
             <% if (!offer.active) { %>
-                <div class="mt-4 text-center font-label-sm text-label-sm uppercase text-on-surface-variant">Inactive</div>
+                <div class="mt-4 text-center font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Inactive") %></div>
             <% } %>
         </div>
     <% }) %>

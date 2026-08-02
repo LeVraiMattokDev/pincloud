@@ -1,8 +1,8 @@
 <% layout('admin/layout') %>
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
-    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= promoCode ? 'Modifier le code promo' : 'Nouveau code promo' %></h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis un code de réduction pour les déploiements.</p>
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= promoCode ? t('Modifier le code promo') : t('Nouveau code promo') %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Définis un code de réduction pour les déploiements.") %></p>
 </header>
 
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
@@ -16,31 +16,31 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Code</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Code") %></label>
                 <input type="text" name="code" required value="<%= values.code || '' %>" <%= promoCode ? 'readonly' : '' %>
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md uppercase focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all <%= promoCode ? 'text-on-surface-variant' : '' %>">
                 <% if (!promoCode) { %>
-                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Identifiant unique, non modifiable (ex : BIENVENUE10).</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Identifiant unique, non modifiable (ex : BIENVENUE10).") %></p>
                 <% } %>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de réduction</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Type de réduction") %></label>
                 <select name="discount_type" required
                         class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                    <option value="percent" <%= values.discount_type === 'percent' ? 'selected' : '' %>>Pourcentage (%)</option>
-                    <option value="fixed" <%= values.discount_type === 'fixed' ? 'selected' : '' %>>Montant fixe (<%= displayCurrency %>)</option>
+                    <option value="percent" <%= values.discount_type === 'percent' ? 'selected' : '' %>><%= t("Pourcentage (%)") %></option>
+                    <option value="fixed" <%= values.discount_type === 'fixed' ? 'selected' : '' %>><%= t("Montant fixe") %> (<%= displayCurrency %>)</option>
                 </select>
             </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valeur</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Valeur") %></label>
                 <input type="number" name="discount_value" required min="0.01" step="0.01" value="<%= values.discount_value || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Ex : 10 pour -10% ou -10 <%= displayCurrency %> selon le type.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Ex : 10 pour -10% ou -10") %> <%= displayCurrency %> <%= t("selon le type.") %></p>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Utilisations max (optionnel)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Utilisations max (optionnel)") %></label>
                 <input type="number" name="max_uses" min="1" step="1" value="<%= values.max_uses || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
@@ -61,23 +61,23 @@
         %>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valide à partir du (optionnel)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Valide à partir du (optionnel)") %></label>
                 <input type="datetime-local" name="valid_from"
                        value="<%= toLocalInput(values.valid_from) %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valide jusqu'au (optionnel)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Valide jusqu'au (optionnel)") %></label>
                 <input type="datetime-local" name="valid_to"
                        value="<%= toLocalInput(values.valid_to) %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Offre applicable (optionnel)</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Offre applicable (optionnel)") %></label>
             <select name="applicable_offer_slug"
                     class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <option value="" <%= !values.applicable_offer_slug ? 'selected' : '' %>>Toutes les offres</option>
+                <option value="" <%= !values.applicable_offer_slug ? 'selected' : '' %>><%= t("Toutes les offres") %></option>
                 <% offers.forEach(offer => { %>
                     <option value="<%= offer.slug %>" <%= values.applicable_offer_slug === offer.slug ? 'selected' : '' %>><%= offer.name %> (<%= offer.slug %>)</option>
                 <% }) %>
@@ -90,17 +90,16 @@
             façon refusé au moment du crédit, dans lib/credits.js.
         %>
         <fieldset class="border-border-width-thin border-on-surface p-5">
-            <legend class="font-label-sm text-label-sm uppercase px-2">Parrainage (optionnel)</legend>
+            <legend class="font-label-sm text-label-sm uppercase px-2"><%= t("Parrainage (optionnel)") %></legend>
             <p class="font-body-md text-body-md text-on-surface-variant mb-4">
-                Attribue ce code à un client : à chaque commande payée avec, son solde de crédit augmente.
-                Laisse « Aucun » pour un code promo classique.
+                <%= t("Attribue ce code à un client : à chaque commande payée avec, son solde de crédit augmente. Laisse « Aucun » pour un code promo classique.") %>
             </p>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div class="md:col-span-3">
-                    <label for="owner_user_id" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Parrain</label>
+                    <label for="owner_user_id" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Parrain") %></label>
                     <select id="owner_user_id" name="owner_user_id"
                             class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                        <option value="">— Aucun (code promo classique) —</option>
+                        <option value=""><%= t("— Aucun (code promo classique) —") %></option>
                         <% sponsors.forEach(sponsor => { %>
                             <option value="<%= sponsor.id %>" <%= String(values.owner_user_id || '') === String(sponsor.id) ? 'selected' : '' %>>
                                 <%= sponsor.name %> — <%= sponsor.email %>
@@ -109,49 +108,47 @@
                     </select>
                 </div>
                 <div>
-                    <label for="reward_type" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de récompense</label>
+                    <label for="reward_type" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Type de récompense") %></label>
                     <select id="reward_type" name="reward_type"
                             class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                        <option value="fixed" <%= values.reward_type !== 'percent' ? 'selected' : '' %>>Montant fixe (<%= displayCurrency %>)</option>
-                        <option value="percent" <%= values.reward_type === 'percent' ? 'selected' : '' %>>Pourcentage (%)</option>
+                        <option value="fixed" <%= values.reward_type !== 'percent' ? 'selected' : '' %>><%= t("Montant fixe") %> (<%= displayCurrency %>)</option>
+                        <option value="percent" <%= values.reward_type === 'percent' ? 'selected' : '' %>><%= t("Pourcentage (%)") %></option>
                     </select>
                 </div>
                 <div>
-                    <label for="reward_value" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valeur de la récompense</label>
+                    <label for="reward_value" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Valeur de la récompense") %></label>
                     <input type="number" id="reward_value" name="reward_value" min="0" step="0.01" value="<%= values.reward_value || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label for="reward_basis" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Base du pourcentage</label>
+                    <label for="reward_basis" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Base du pourcentage") %></label>
                     <select id="reward_basis" name="reward_basis"
                             class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                        <option value="service" <%= values.reward_basis !== 'paid' ? 'selected' : '' %>>Valeur du service (avant remise)</option>
-                        <option value="paid" <%= values.reward_basis === 'paid' ? 'selected' : '' %>>Montant réellement payé</option>
+                        <option value="service" <%= values.reward_basis !== 'paid' ? 'selected' : '' %>><%= t("Valeur du service (avant remise)") %></option>
+                        <option value="paid" <%= values.reward_basis === 'paid' ? 'selected' : '' %>><%= t("Montant réellement payé") %></option>
                     </select>
                 </div>
             </div>
 
             <div class="mt-4 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md text-on-surface-variant">
-                <p class="mb-2"><strong class="text-on-surface uppercase font-label-sm text-label-sm">Base du pourcentage — à quoi ça change</strong></p>
+                <p class="mb-2"><strong class="text-on-surface uppercase font-label-sm text-label-sm"><%= t("Base du pourcentage — à quoi ça change") %></strong></p>
                 <p class="mb-2">
-                    <strong>Valeur du service</strong> : prix de l'offre et des options pour toute la période, avant la remise du code.
-                    Un code à -100 % rapporte quand même au parrain.
+                    <%- t("<strong>Valeur du service</strong> : prix de l'offre et des options pour toute la période, avant la remise du code. Un code à -100 % rapporte quand même au parrain.") %>
                 </p>
                 <p>
-                    <strong>Montant réellement payé</strong> : ce que le client a effectivement réglé, remises déduites.
-                    Attention&nbsp;: avec un code à -100 %, ce montant est nul, donc la récompense aussi.
+                    <%- t("<strong>Montant réellement payé</strong> : ce que le client a effectivement réglé, remises déduites. Attention&nbsp;: avec un code à -100 %, ce montant est nul, donc la récompense aussi.") %>
                 </p>
-                <p class="mt-2">Dans les deux cas, le crédit dépensé par le filleul ne réduit pas la part du parrain. Une récompense en montant fixe ignore ce réglage.</p>
+                <p class="mt-2"><%= t("Dans les deux cas, le crédit dépensé par le filleul ne réduit pas la part du parrain. Une récompense en montant fixe ignore ce réglage.") %></p>
             </div>
         </fieldset>
 
         <label class="flex items-center gap-3 cursor-pointer">
             <input type="checkbox" name="active" value="1" <%= values.active !== false ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
-            <span class="font-body-md text-body-md font-bold">Actif</span>
+            <span class="font-body-md text-body-md font-bold"><%= t("Actif") %></span>
         </label>
         <div class="flex gap-4">
-            <a href="/admin/promo-codes" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
-            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Enregistrer</button>
+            <a href="/admin/promo-codes" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Annuler") %></a>
+            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Enregistrer") %></button>
         </div>
     </form>
 </div>

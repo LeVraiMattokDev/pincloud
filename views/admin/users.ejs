@@ -2,12 +2,12 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Utilisateurs</h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les comptes clients et administrateurs.</p>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Utilisateurs") %></h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Gère les comptes clients et administrateurs.") %></p>
     </div>
     <% if (user.role === 'admin') { %>
         <a href="/admin/users/new" class="bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface px-6 py-3 font-label-sm text-label-sm uppercase flex items-center gap-2 neo-shadow neo-hover neo-active transition-all">
-            <span class="material-symbols-outlined">person_add</span> Ajouter
+            <span class="material-symbols-outlined">person_add</span> <%= t("Ajouter") %>
         </a>
     <% } %>
 </header>
@@ -18,14 +18,14 @@
     <table class="w-full text-left whitespace-nowrap">
         <thead>
             <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Nom</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Email</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Téléphone</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Ville</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Rôle</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">État</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Inscrit le</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Actions</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Nom") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Email") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Téléphone") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell"><%= t("Ville") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Rôle") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("État") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell"><%= t("Inscrit le") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right"><%= t("Actions") %></th>
             </tr>
         </thead>
         <tbody class="font-body-md text-body-md">
@@ -38,19 +38,19 @@
                     <td class="p-4 uppercase font-label-sm text-label-sm"><%= u.role %></td>
                     <td class="p-4">
                         <span class="inline-block border-border-width-thin border-on-surface <%= u.active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface' %> px-2 py-1 font-label-sm text-label-sm uppercase">
-                            <%= u.active ? 'Actif' : 'Suspendu' %>
+                            <%= u.active ? t('Actif') : t('Suspendu') %>
                         </span>
                     </td>
                     <td class="p-4 hidden md:table-cell"><%= new Date(u.created_at).toLocaleDateString('fr-CH') %></td>
                     <td class="p-4 text-right">
                         <a href="/admin/users/<%= u.id %>/edit" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase mr-2">
-                            <%= user.role === 'admin' ? 'Modifier' : 'Voir' %>
+                            <%= user.role === 'admin' ? t('Modifier') : t('Voir') %>
                         </a>
                         <% if (user.role === 'admin') { %>
                             <form action="/admin/users/<%= u.id %>/toggle" method="POST" class="inline">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
-                                    <%= u.active ? 'Suspendre' : 'Activer' %>
+                                    <%= u.active ? t('Suspendre') : t('Activer') %>
                                 </button>
                             </form>
                         <% } %>
