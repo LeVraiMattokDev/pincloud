@@ -33,7 +33,7 @@
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <div>
-                <a href="/dashboard" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au dashboard</a>
+                <a href="/dashboard" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← <%= t("Retour au dashboard") %></a>
                 <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight mt-2"><%= server.name %></h1>
 
                 <%#
@@ -55,18 +55,18 @@
                     // sur STATE_LABELS de public/js/console.js pour qu'aucun libellé
                     // ne change au moment où la console se connecte.
                     const stateLabels = {
-                        running: 'En marche',
-                        online: 'En marche',
-                        offline: 'Hors ligne',
-                        stopped: 'Hors ligne',
-                        suspended: 'Suspendu',
-                        starting: 'Démarrage',
-                        stopping: 'Arrêt en cours',
-                        installing: 'Installation',
-                        pending: 'En préparation',
+                        running: t('En marche'),
+                        online: t('En marche'),
+                        offline: t('Hors ligne'),
+                        stopped: t('Hors ligne'),
+                        suspended: t('Suspendu'),
+                        starting: t('Démarrage'),
+                        stopping: t('Arrêt en cours'),
+                        installing: t('Installation'),
+                        pending: t('En préparation'),
                     };
                     const rawState = (pteroStatus && pteroStatus.current_state) || server.status || '';
-                    const stateLabel = stateLabels[rawState] || rawState || 'État inconnu';
+                    const stateLabel = stateLabels[rawState] || rawState || t('État inconnu');
                 %>
                 <div class="mt-3 inline-flex items-center gap-2 border-2 border-on-surface bg-surface-variant px-3 py-2"
                      id="server-state" role="status" aria-live="polite">
@@ -74,13 +74,13 @@
                     <span id="server-state-text" class="font-label-sm text-label-sm uppercase"><%= stateLabel %></span>
                 </div>
 
-                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère ton serveur : console, fichiers et sauvegardes.</p>
+                <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Gère ton serveur : console, fichiers et sauvegardes.") %></p>
             </div>
             <div class="flex flex-col sm:flex-row gap-4">
                 <%# Bouton Fichiers masqué au collaborateur sans la permission « fichiers ». %>
                 <% if (serverRole === 'owner' || (typeof serverPerms !== 'undefined' && serverPerms && serverPerms.files)) { %>
                     <a href="/servers/<%= server.id %>/files" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                        <span class="material-symbols-outlined">folder</span> Fichiers
+                        <span class="material-symbols-outlined">folder</span> <%= t("Fichiers") %>
                     </a>
                 <% } %>
             </div>
@@ -97,11 +97,9 @@
             <div class="mb-6 p-4 border-border-width-thick border-on-surface bg-secondary-container text-on-secondary-container neo-shadow flex items-start gap-3">
                 <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">group</span>
                 <div>
-                    <div class="font-label-sm text-label-sm uppercase mb-1">Accès partagé</div>
+                    <div class="font-label-sm text-label-sm uppercase mb-1"><%= t("Accès partagé") %></div>
                     <p class="font-body-md text-body-md">
-                        Ce serveur ne t'appartient pas : son propriétaire t'a donné accès à la console, aux actions
-                        d'alimentation, aux fichiers et aux sauvegardes. La facturation, le renouvellement de
-                        l'abonnement, la réinstallation et la suppression restent de son ressort.
+                        <%= t("Ce serveur ne t'appartient pas : son propriétaire t'a donné accès à la console, aux actions d'alimentation, aux fichiers et aux sauvegardes. La facturation, le renouvellement de l'abonnement, la réinstallation et la suppression restent de son ressort.") %>
                     </p>
                 </div>
             </div>
@@ -111,7 +109,7 @@
 
         <% if (pteroError) { %>
             <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
-                Le serveur n'a pas pu être contacté. Réessaie dans un instant.
+                <%= t("Le serveur n'a pas pu être contacté. Réessaie dans un instant.") %>
             </div>
         <% } %>
 
@@ -151,41 +149,41 @@
             if (isOwner || perms.console) {
                 tabs.push({
                     id: 'console',
-                    label: consoleEnabled ? 'Console' : 'Actions',
+                    label: consoleEnabled ? t('Console') : t('Actions'),
                     icon: consoleEnabled ? 'terminal' : 'bolt',
                     anchors: consoleEnabled ? ['console'] : ['actions', 'console'],
                 });
             }
             if (consoleEnabled && (isOwner || perms.backups)) {
-                tabs.push({ id: 'sauvegardes', label: 'Sauvegardes', icon: 'database', anchors: ['sauvegardes'] });
+                tabs.push({ id: 'sauvegardes', label: t('Sauvegardes'), icon: 'database', anchors: ['sauvegardes'] });
             }
             if (hasStartup || hasEggs) {
                 tabs.push({
                     id: 'configuration',
-                    label: 'Configuration',
+                    label: t('Configuration'),
                     icon: 'tune',
                     anchors: hasStartup ? ['demarrage', 'egg'] : ['egg', 'demarrage'],
                 });
             }
             if (consoleEnabled && (isOwner || perms.schedules)) {
-                tabs.push({ id: 'taches', label: 'Tâches', icon: 'schedule', anchors: ['taches'] });
+                tabs.push({ id: 'taches', label: t('Tâches'), icon: 'schedule', anchors: ['taches'] });
             }
             // Les bases de données ne sont listées que pour le propriétaire :
             // leur mot de passe donne un accès direct aux données.
             if (consoleEnabled && isOwner) {
-                tabs.push({ id: 'bases', label: 'Bases de données', icon: 'storage', anchors: ['bases'] });
+                tabs.push({ id: 'bases', label: t('Bases de données'), icon: 'storage', anchors: ['bases'] });
             }
             if (isOwner) {
-                tabs.push({ id: 'acces', label: 'Accès', icon: 'key', anchors: ['sftp', 'collaborateurs'] });
+                tabs.push({ id: 'acces', label: t('Accès'), icon: 'key', anchors: ['sftp', 'collaborateurs'] });
             }
             if (hasBilling) {
                 // « offre » et « resiliation » sont ancrés sur le même onglet :
                 // ce sont des décisions d'abonnement, pas de configuration.
-                tabs.push({ id: 'abonnement', label: 'Abonnement', icon: 'receipt_long', anchors: ['abonnement', 'offre', 'resiliation'] });
+                tabs.push({ id: 'abonnement', label: t('Abonnement'), icon: 'receipt_long', anchors: ['abonnement', 'offre', 'resiliation'] });
             }
             const hasActivity = isOwner && typeof serverActivity !== 'undefined' && serverActivity.length > 0;
             if (hasActivity) {
-                tabs.push({ id: 'activite', label: 'Activité', icon: 'history', anchors: ['activite'] });
+                tabs.push({ id: 'activite', label: t('Activité'), icon: 'history', anchors: ['activite'] });
             }
         %>
 
@@ -196,40 +194,39 @@
                 ouvert (adresse, localisation, échéance).
             %>
             <div class="md:col-span-1 bg-surface brutal-border brutal-shadow p-6">
-                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">État</h2>
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2"><%= t("État") %></h2>
                 <%#
                     L'adresse est la première chose qu'un client vient chercher.
                     Elle n'était affichée que si elle existait : quand le panel
                     ne l'avait pas encore attribuée, la carte n'en disait rien
                     et le client ne savait pas si elle allait venir.
                 %>
-                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse de connexion</div>
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Adresse de connexion") %></div>
                 <% if (server.ip_address) { %>
                     <div class="mb-4 flex items-stretch gap-2">
                         <code class="flex-1 min-w-0 border-2 border-on-surface bg-surface-container-lowest px-3 py-2 font-mono text-body-lg break-all select-all"><%= server.ip_address %></code>
                         <button type="button" data-copy="<%= server.ip_address %>"
-                                title="Copier l'adresse" aria-label="Copier l'adresse de connexion"
+                                title="<%= t("Copier l'adresse") %>" aria-label="<%= t("Copier l'adresse de connexion") %>"
                                 class="shrink-0 px-3 border-2 border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-colors flex items-center">
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
                         </button>
                     </div>
                 <% } else { %>
                     <div class="mb-4 p-3 border-2 border-dashed border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface-variant">
-                        En cours d'attribution. Elle apparaîtra ici dans les minutes qui viennent,
-                        et tu recevras un e-mail dès qu'elle sera prête.
+                        <%= t("En cours d'attribution. Elle apparaîtra ici dans les minutes qui viennent, et tu recevras un e-mail dès qu'elle sera prête.") %>
                     </div>
                 <% } %>
-                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Localisation</div>
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Localisation") %></div>
                 <div class="font-headline-md text-headline-md mb-2"><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></div>
                 <div class="inline-flex items-center gap-2 border-2 border-on-surface bg-secondary-container text-on-secondary-container px-3 py-2 font-label-sm text-label-sm uppercase mb-4">
                     <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shield</span>
-                    Données en Suisse
+                    <%= t("Données en Suisse") %>
                 </div>
-                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Déployé le</div>
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Déployé le") %></div>
                 <div class="font-body-md text-body-md mb-4"><%= new Date(server.created_at).toLocaleDateString('fr-CH') %></div>
                 <%
                     // Échéance de l'abonnement et temps restant
-                    const expiry = server.expiry || { hasExpiry: false, level: 'none', label: 'Sans échéance', dateLabel: '—' };
+                    const expiry = server.expiry || { hasExpiry: false, level: 'none', label: t('Sans échéance'), dateLabel: '—' };
                     const expiryColors = {
                         expired: 'bg-error-container text-on-error-container border-error',
                         critical: 'bg-error-container text-on-error-container border-error',
@@ -238,14 +235,14 @@
                         none: 'bg-surface-variant text-on-surface border-on-surface',
                     };
                 %>
-                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Échéance</div>
-                <div class="font-headline-md text-headline-md mb-2"><%= expiry.hasExpiry ? expiry.dateLabel : 'Illimitée' %></div>
+                <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Échéance") %></div>
+                <div class="font-headline-md text-headline-md mb-2"><%= expiry.hasExpiry ? expiry.dateLabel : t('Illimitée') %></div>
                 <div class="inline-block border-2 <%= expiryColors[expiry.level] || expiryColors.none %> px-3 py-2 font-label-sm text-label-sm uppercase"><%= expiry.label %></div>
                 <%# La facture et le renouvellement vivent désormais dans
                     l'onglet « Abonnement » : la carte d'état reste factuelle. %>
                 <% if (hasBilling) { %>
                     <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-4">
-                        Facturation et renouvellement : onglet « Abonnement ».
+                        <%= t("Facturation et renouvellement : onglet « Abonnement ».") %>
                     </p>
                 <% } %>
             </div>
@@ -259,7 +256,7 @@
                     Le tabindex mobile (roving tabindex) est posé par le script :
                     en HTML servi, chaque onglet reste atteignable au clavier.
                 %>
-                <div role="tablist" aria-label="Sections du serveur" data-server-tablist
+                <div role="tablist" aria-label="<%= t("Sections du serveur") %>" data-server-tablist
                      class="flex flex-wrap gap-2">
                     <% tabs.forEach((tab, index) => { %>
                         <a role="tab"
@@ -290,7 +287,7 @@
                         %>
                         <% if (!consoleEnabled) { %>
                             <section id="actions" class="bg-surface brutal-border brutal-shadow p-6">
-                                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Actions</h2>
+                                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2"><%= t("Actions") %></h2>
                                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <%- include('partials/power-controls', { serverId: server.id, csrfToken, layout: 'grid' }) %>
                                 </div>
@@ -316,7 +313,7 @@
                                         <div>
                                             <div class="flex justify-between items-end mb-2">
                                                 <span class="font-label-sm text-label-sm uppercase text-on-surface">RAM</span>
-                                                <span class="font-headline-md text-headline-md text-primary"><%= ramUsed %> Mo / <%= ramLimit %> Mo</span>
+                                                <span class="font-headline-md text-headline-md text-primary"><%= ramUsed %> <%= t("Mo") %> / <%= ramLimit %> <%= t("Mo") %></span>
                                             </div>
                                             <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
                                                 <div class="h-full bg-primary brutal-border-r" style="width: <%= ramPercent %>%;"></div>
@@ -324,8 +321,8 @@
                                         </div>
                                         <div>
                                             <div class="flex justify-between items-end mb-2">
-                                                <span class="font-label-sm text-label-sm uppercase text-on-surface">Disque</span>
-                                                <span class="font-headline-md text-headline-md text-primary"><%= diskUsed %> Mo / <%= diskLimit %> Mo</span>
+                                                <span class="font-label-sm text-label-sm uppercase text-on-surface"><%= t("Disque") %></span>
+                                                <span class="font-headline-md text-headline-md text-primary"><%= diskUsed %> <%= t("Mo") %> / <%= diskLimit %> <%= t("Mo") %></span>
                                             </div>
                                             <div class="w-full h-6 bg-surface-container-highest brutal-border overflow-hidden">
                                                 <div class="h-full bg-primary brutal-border-r" style="width: <%= diskPercent %>%;"></div>
@@ -346,10 +343,10 @@
                             %>
                             <section id="console" class="bg-surface brutal-border brutal-shadow p-6" data-console data-server-id="<%= server.id %>">
                                 <div class="flex flex-wrap items-center justify-between gap-4 mb-4 border-b-2 border-on-surface pb-2">
-                                    <h2 class="font-headline-md text-headline-md uppercase">Console</h2>
+                                    <h2 class="font-headline-md text-headline-md uppercase"><%= t("Console") %></h2>
                                     <span id="console-state" class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
                                         <span id="console-dot" class="w-3 h-3 bg-outline"></span>
-                                        <span id="console-state-text">Connexion…</span>
+                                        <span id="console-state-text"><%= t("Connexion…") %></span>
                                     </span>
                                 </div>
 
@@ -366,7 +363,7 @@
                                 %>
                                 <% if (consoleError) { %>
                                     <div class="mb-4 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow">
-                                        <div class="font-label-sm text-label-sm uppercase mb-1">La console n'a pas pu être initialisée</div>
+                                        <div class="font-label-sm text-label-sm uppercase mb-1"><%= t("La console n'a pas pu être initialisée") %></div>
                                         <div class="font-body-md text-body-md break-words"><%= consoleError %></div>
                                     </div>
                                 <% } %>
@@ -383,7 +380,7 @@
                                      data-limit-memory="<%= offerLimits && offerLimits.memory_mb ? offerLimits.memory_mb : '' %>"
                                      data-limit-disk="<%= offerLimits && offerLimits.disk_mb ? offerLimits.disk_mb : '' %>"
                                      data-limit-cpu="<%= offerLimits && offerLimits.cpu_percent ? offerLimits.cpu_percent : '' %>">
-                                    <% const statTiles = [['CPU','cpu'],['Mémoire','ram'],['Disque','disk'],['Réseau','net']]; %>
+                                    <% const statTiles = [['CPU','cpu'],[t('Mémoire'),'ram'],[t('Disque'),'disk'],[t('Réseau'),'net']]; %>
                                     <% statTiles.forEach(([label, key]) => { %>
                                         <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
                                             <div class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= label %></div>
@@ -393,20 +390,20 @@
                                 </div>
 
                                 <!-- Sortie : fond sombre volontaire, c'est un terminal -->
-                                <div id="console-output" role="log" aria-live="polite" aria-label="Sortie de la console"
+                                <div id="console-output" role="log" aria-live="polite" aria-label="<%= t("Sortie de la console") %>"
                                      class="brutal-border-thick bg-[#1b1b1b] text-[#f1f1f1] font-label-sm text-[13px] leading-relaxed p-4 h-80 overflow-y-auto whitespace-pre-wrap break-words"></div>
 
                                 <form id="console-form" class="mt-4 flex flex-col sm:flex-row gap-3" autocomplete="off">
-                                    <label for="console-input" class="sr-only">Commande à envoyer au serveur</label>
-                                    <input type="text" id="console-input" placeholder="Tape une commande puis Entrée…" maxlength="500" disabled
+                                    <label for="console-input" class="sr-only"><%= t("Commande à envoyer au serveur") %></label>
+                                    <input type="text" id="console-input" placeholder="<%= t("Tape une commande puis Entrée…") %>" maxlength="500" disabled
                                            class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-label-sm text-[13px] focus:outline-none focus:border-primary neo-shadow-sm disabled:opacity-50">
                                     <button type="submit" id="console-send" disabled
                                             class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all disabled:opacity-50">
-                                        Envoyer
+                                        <%= t("Envoyer") %>
                                     </button>
                                 </form>
                                 <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
-                                    Les commandes ne sont acceptées que lorsque le serveur tourne.
+                                    <%= t("Les commandes ne sont acceptées que lorsque le serveur tourne.") %>
                                 </p>
                             </section>
                         <% } %>
@@ -419,7 +416,7 @@
                              aria-labelledby="server-tab-sauvegardes" class="flex flex-col gap-gutter">
                             <section id="sauvegardes" class="bg-surface brutal-border brutal-shadow p-6">
                                 <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
-                                    <h2 class="font-headline-md text-headline-md uppercase">Sauvegardes</h2>
+                                    <h2 class="font-headline-md text-headline-md uppercase"><%= t("Sauvegardes") %></h2>
                                     <% if (backupLimit !== null && backupLimit !== undefined) { %>
                                         <% const used = backups ? backups.length : 0; %>
                                         <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface px-3 py-2 <%= backupLimit > 0 && used >= backupLimit ? 'bg-error-container text-on-error-container border-error' : 'bg-surface-variant' %>">
@@ -435,9 +432,9 @@
                                     <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
                                         <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">schedule</span>
                                         <div>
-                                            Une sauvegarde automatique est créée toutes les <%= autoBackupHours %> heures.
+                                            <%= t("Une sauvegarde automatique est créée toutes les") %> <%= autoBackupHours %> <%= t("heures.") %>
                                             <% if (backupLimit !== null && backupLimit > 0) { %>
-                                                Quand les <%= backupLimit %> slot<%= backupLimit > 1 ? 's sont occupés' : ' est occupé' %>, la plus ancienne est supprimée pour laisser la place à la nouvelle.
+                                                <%= t("Quand les") %> <%= backupLimit %> slot<%= backupLimit > 1 ? t('s sont occupés') : t(' est occupé') %>, <%= t("la plus ancienne est supprimée pour laisser la place à la nouvelle.") %>
                                             <% } %>
                                         </div>
                                     </div>
@@ -445,35 +442,35 @@
 
                                 <% if (backupsError) { %>
                                     <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
-                                        Sauvegardes indisponibles : <%= backupsError %>
+                                        <%= t("Sauvegardes indisponibles :") %> <%= backupsError %>
                                     </div>
                                 <% } %>
 
                                 <form action="/servers/<%= server.id %>/backups" method="POST" class="flex flex-col sm:flex-row gap-3 mb-6">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                    <label for="backup-name" class="sr-only">Nom de la sauvegarde</label>
-                                    <input type="text" id="backup-name" name="name" maxlength="100" placeholder="Nom (optionnel)"
+                                    <label for="backup-name" class="sr-only"><%= t("Nom de la sauvegarde") %></label>
+                                    <input type="text" id="backup-name" name="name" maxlength="100" placeholder="<%= t("Nom (optionnel)") %>"
                                            class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
                                     <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
-                                        Créer une sauvegarde
+                                        <%= t("Créer une sauvegarde") %>
                                     </button>
                                 </form>
 
                                 <% if (!backups || backups.length === 0) { %>
                                     <div class="border-2 border-dashed border-outline-variant p-8 text-center">
-                                        <p class="font-body-md text-body-md text-on-surface-variant">Aucune sauvegarde pour l'instant.</p>
-                                        <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">Le nombre de sauvegardes dépend des slots inclus dans ton offre.</p>
+                                        <p class="font-body-md text-body-md text-on-surface-variant"><%= t("Aucune sauvegarde pour l'instant.") %></p>
+                                        <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2"><%= t("Le nombre de sauvegardes dépend des slots inclus dans ton offre.") %></p>
                                     </div>
                                 <% } else { %>
                                     <div class="overflow-x-auto">
                                         <table class="w-full border-collapse">
                                             <thead>
                                                 <tr class="border-b-2 border-on-surface text-left font-label-sm text-label-sm uppercase text-on-surface-variant">
-                                                    <th class="py-2 pr-4">Nom</th>
-                                                    <th class="py-2 pr-4">Taille</th>
-                                                    <th class="py-2 pr-4">Créée le</th>
-                                                    <th class="py-2 pr-4">État</th>
-                                                    <th class="py-2 text-right">Actions</th>
+                                                    <th class="py-2 pr-4"><%= t("Nom") %></th>
+                                                    <th class="py-2 pr-4"><%= t("Taille") %></th>
+                                                    <th class="py-2 pr-4"><%= t("Créée le") %></th>
+                                                    <th class="py-2 pr-4"><%= t("État") %></th>
+                                                    <th class="py-2 text-right"><%= t("Actions") %></th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -481,31 +478,31 @@
                                                     <% const done = Boolean(backup.completed_at); %>
                                                     <tr class="border-b border-outline-variant align-middle">
                                                         <td class="py-3 pr-4 font-body-md text-body-md break-all"><%= backup.name %></td>
-                                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= backup.bytes ? (backup.bytes / 1048576).toFixed(1) + ' Mo' : '—' %></td>
+                                                        <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= backup.bytes ? (backup.bytes / 1048576).toFixed(1) + ' ' + t('Mo') : '—' %></td>
                                                         <td class="py-3 pr-4 font-label-sm text-label-sm whitespace-nowrap"><%= new Date(backup.created_at).toLocaleString('fr-CH') %></td>
                                                         <td class="py-3 pr-4">
                                                             <span class="inline-block border-2 border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase <%= done ? (backup.is_successful ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container border-error') : 'bg-surface-variant' %>">
-                                                                <%= done ? (backup.is_successful ? 'Prête' : 'Échouée') : 'En cours' %>
+                                                                <%= done ? (backup.is_successful ? t('Prête') : t('Échouée')) : t('En cours') %>
                                                             </span>
                                                         </td>
                                                         <td class="py-3">
                                                             <div class="flex flex-wrap gap-2 justify-end">
                                                                 <% if (done && backup.is_successful) { %>
                                                                     <a href="/servers/<%= server.id %>/backups/<%= backup.uuid %>/download"
-                                                                       class="font-label-sm text-label-sm uppercase px-3 py-2 bg-surface border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Télécharger</a>
+                                                                       class="font-label-sm text-label-sm uppercase px-3 py-2 bg-surface border-2 border-on-surface brutal-shadow-sm brutal-button-hover"><%= t("Télécharger") %></a>
                                                                     <form action="/servers/<%= server.id %>/backups/<%= backup.uuid %>/restore" method="POST" class="inline"
-                                                                          data-confirm="Restaurer « <%= backup.name %> » ? Le contenu actuel du serveur sera remplacé.">
+                                                                          data-confirm="<%= t("Restaurer «") %> <%= backup.name %> <%= t("» ? Le contenu actuel du serveur sera remplacé.") %>">
                                                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-secondary-container text-on-secondary-container border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Restaurer</button>
+                                                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-secondary-container text-on-secondary-container border-2 border-on-surface brutal-shadow-sm brutal-button-hover"><%= t("Restaurer") %></button>
                                                                     </form>
                                                                 <% } %>
                                                                 <%# Pterodactyl refuse la suppression à un collaborateur :
                                                                     mieux vaut ne pas lui proposer le bouton. %>
                                                                 <% if (isOwner) { %>
                                                                     <form action="/servers/<%= server.id %>/backups/<%= backup.uuid %>/delete" method="POST" class="inline"
-                                                                          data-confirm="Supprimer la sauvegarde « <%= backup.name %> » ? Cette action est irréversible.">
+                                                                          data-confirm="<%= t("Supprimer la sauvegarde «") %> <%= backup.name %> <%= t("» ? Cette action est irréversible.") %>">
                                                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Supprimer</button>
+                                                                        <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover"><%= t("Supprimer") %></button>
                                                                     </form>
                                                                 <% } %>
                                                             </div>
@@ -534,13 +531,11 @@
                                 Sans elles le client ne peut rien regler de son serveur. %>
                             <% if (hasStartup) { %>
                                 <section id="demarrage" class="bg-surface brutal-border brutal-shadow p-6">
-                                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Configuration du serveur</h2>
+                                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2"><%= t("Configuration du serveur") %></h2>
                                     <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
                                         <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">info</span>
                                         <p>
-                                            Modifier une valeur ne l&#39;applique pas immediatement : le serveur continue de tourner avec
-                                            sa configuration actuelle. <strong>Une reinstallation est obligatoire</strong> pour qu&#39;un
-                                            changement de version ou de variante prenne effet.
+                                            <%- t("Modifier une valeur ne l&#39;applique pas immediatement : le serveur continue de tourner avec sa configuration actuelle. <strong>Une reinstallation est obligatoire</strong> pour qu&#39;un changement de version ou de variante prenne effet.") %>
                                         </p>
                                     </div>
                                     <form action="/servers/<%= server.id %>/startup" method="POST" class="flex flex-col gap-5">
@@ -555,12 +550,12 @@
                                                     <p class="font-body-md text-body-md text-on-surface-variant mt-1"><%= v.description %></p>
                                                 <% } %>
                                                 <% if (!v.editable) { %>
-                                                    <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-1">Imposé par le type de serveur, non modifiable.</p>
+                                                    <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-1"><%= t("Imposé par le type de serveur, non modifiable.") %></p>
                                                 <% } %>
                                             </div>
                                         <% }) %>
                                         <button type="submit" class="self-start font-label-sm text-label-sm uppercase px-6 py-4 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                                            Enregistrer la configuration
+                                            <%= t("Enregistrer la configuration") %>
                                         </button>
                                     </form>
                                 </section>
@@ -568,15 +563,15 @@
 
                             <% if (hasEggs) { %>
                                 <section id="egg" class="bg-surface brutal-border brutal-shadow p-6">
-                                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Changer d'egg / Réinstaller</h2>
+                                    <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2"><%= t("Changer d'egg / Réinstaller") %></h2>
                                     <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md flex items-start gap-3">
                                         <span class="material-symbols-outlined text-[24px]">warning</span>
-                                        <p><strong>La réinstallation ne supprime pas tout</strong>, mais <strong>des pertes de données sont possibles</strong> : le script d&#39;installation est rejoué et peut écraser les fichiers qu&#39;il gère, notamment la configuration et les fichiers du jeu. Fais une sauvegarde avant.<br>Elle est en revanche <strong>obligatoire</strong> après un changement de version ou de type de serveur : sans elle, la nouvelle configuration ne sera pas appliquée.</p>
+                                        <p><%- t("<strong>La réinstallation ne supprime pas tout</strong>, mais <strong>des pertes de données sont possibles</strong> : le script d&#39;installation est rejoué et peut écraser les fichiers qu&#39;il gère, notamment la configuration et les fichiers du jeu. Fais une sauvegarde avant.<br>Elle est en revanche <strong>obligatoire</strong> après un changement de version ou de type de serveur : sans elle, la nouvelle configuration ne sera pas appliquée.") %></p>
                                     </div>
-                                    <form action="/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end" data-confirm="Lancer la réinstallation ? Le script d’installation sera rejoué : des pertes de données sont possibles, notamment sur la configuration et les fichiers du jeu.">
+                                    <form action="/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end" data-confirm="<%= t("Lancer la réinstallation ? Le script d’installation sera rejoué : des pertes de données sont possibles, notamment sur la configuration et les fichiers du jeu.") %>">
                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                         <div class="flex-1 w-full">
-                                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de serveur</label>
+                                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Type de serveur") %></label>
                                             <select name="egg_id" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                                                 <% eggs.forEach(egg => { %>
                                                     <option value="<%= egg.pterodactyl_egg_id %>"><%= egg.name %></option>
@@ -584,11 +579,11 @@
                                             </select>
                                         </div>
                                         <button type="submit" class="w-full md:w-auto bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                                            <span class="material-symbols-outlined">restart_alt</span> Réinstaller
+                                            <span class="material-symbols-outlined">restart_alt</span> <%= t("Réinstaller") %>
                                         </button>
                                     </form>
                                     <% if (eggsError) { %>
-                                        <p class="mt-4 font-label-sm text-label-sm text-error uppercase">Erreur eggs : <%= eggsError %></p>
+                                        <p class="mt-4 font-label-sm text-label-sm text-error uppercase"><%= t("Erreur eggs :") %> <%= eggsError %></p>
                                     <% } %>
                                 </section>
                             <% } %>
@@ -603,20 +598,19 @@
                         <div data-tab-panel="taches" id="server-panel-taches" role="tabpanel"
                              aria-labelledby="server-tab-taches" class="flex flex-col gap-gutter">
                             <section id="taches" class="bg-surface brutal-border brutal-shadow p-6">
-                                <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2">Tâches planifiées</h2>
+                                <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2"><%= t("Tâches planifiées") %></h2>
                                 <p class="font-body-md text-body-md text-on-surface-variant mb-6">
-                                    Redémarrage nocturne, sauvegarde régulière, commande périodique.
-                                    Les horaires suivent la syntaxe cron&nbsp;: <code class="font-mono">*</code> signifie « chaque ».
+                                    <%- t("Redémarrage nocturne, sauvegarde régulière, commande périodique. Les horaires suivent la syntaxe cron&nbsp;:") %> <code class="font-mono">*</code> <%= t("signifie « chaque ».") %>
                                 </p>
 
                                 <% if (schedulesError) { %>
                                     <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-body-md text-body-md">
-                                        Tâches indisponibles : <%= schedulesError %>
+                                        <%= t("Tâches indisponibles :") %> <%= schedulesError %>
                                     </div>
                                 <% } %>
 
                                 <% if (schedules.length === 0) { %>
-                                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Aucune tâche planifiée.</p>
+                                    <p class="font-body-md text-body-md text-on-surface-variant mb-6"><%= t("Aucune tâche planifiée.") %></p>
                                 <% } else { %>
                                     <ul class="flex flex-col gap-3 mb-8">
                                         <% schedules.forEach(schedule => { %>
@@ -625,7 +619,7 @@
                                                     <div class="min-w-0">
                                                         <div class="flex flex-wrap items-center gap-2 mb-1">
                                                             <span class="inline-block border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm uppercase <%= schedule.is_active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface-variant' %>">
-                                                                <%= schedule.is_active ? 'Active' : 'En pause' %>
+                                                                <%= schedule.is_active ? t('Active') : t('En pause') %>
                                                             </span>
                                                             <span class="font-mono text-[13px] text-on-surface-variant">
                                                                 <%= schedule.cron.minute %> <%= schedule.cron.hour %> <%= schedule.cron.day_of_month %> <%= schedule.cron.month %> <%= schedule.cron.day_of_week %>
@@ -641,11 +635,11 @@
                                                                 <% }) %>
                                                             </ul>
                                                         <% } else { %>
-                                                            <p class="mt-2 font-label-sm text-label-sm text-on-surface-variant">Aucune action — cette tâche ne fait rien.</p>
+                                                            <p class="mt-2 font-label-sm text-label-sm text-on-surface-variant"><%= t("Aucune action — cette tâche ne fait rien.") %></p>
                                                         <% } %>
                                                         <% if (schedule.next_run_at) { %>
                                                             <p class="mt-2 font-label-sm text-label-sm text-on-surface-variant">
-                                                                Prochaine exécution : <%= new Date(schedule.next_run_at).toLocaleString('fr-CH') %>
+                                                                <%= t("Prochaine exécution :") %> <%= new Date(schedule.next_run_at).toLocaleString('fr-CH') %>
                                                             </p>
                                                         <% } %>
                                                     </div>
@@ -653,14 +647,14 @@
                                                         <form action="/servers/<%= server.id %>/schedules/<%= schedule.id %>/toggle" method="POST">
                                                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                             <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase">
-                                                                <%= schedule.is_active ? 'Mettre en pause' : 'Activer' %>
+                                                                <%= schedule.is_active ? t('Mettre en pause') : t('Activer') %>
                                                             </button>
                                                         </form>
                                                         <form action="/servers/<%= server.id %>/schedules/<%= schedule.id %>/delete" method="POST"
-                                                              data-confirm="Supprimer la tâche « <%= schedule.name %> » ?">
+                                                              data-confirm="<%= t("Supprimer la tâche «") %> <%= schedule.name %> <%= t("» ?") %>">
                                                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                             <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
-                                                                Supprimer
+                                                                <%= t("Supprimer") %>
                                                             </button>
                                                         </form>
                                                     </div>
@@ -670,54 +664,54 @@
                                     </ul>
                                 <% } %>
 
-                                <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-2 border-on-surface pb-2">Nouvelle tâche</h3>
+                                <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-2 border-on-surface pb-2"><%= t("Nouvelle tâche") %></h3>
                                 <form action="/servers/<%= server.id %>/schedules" method="POST" class="flex flex-col gap-4">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                     <div>
-                                        <label for="schedule-name" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
-                                        <input type="text" id="schedule-name" name="name" required maxlength="100" placeholder="Redémarrage nocturne"
+                                        <label for="schedule-name" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom") %></label>
+                                        <input type="text" id="schedule-name" name="name" required maxlength="100" placeholder="<%= t("Redémarrage nocturne") %>"
                                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                                     </div>
                                     <fieldset>
-                                        <legend class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Horaire (cron)</legend>
+                                        <legend class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Horaire (cron)") %></legend>
                                         <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
                                             <div>
-                                                <label for="cron-minute" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Minute</label>
+                                                <label for="cron-minute" class="block font-label-sm text-label-sm text-on-surface-variant mb-1"><%= t("Minute") %></label>
                                                 <input type="text" id="cron-minute" name="minute" value="0" required maxlength="40"
                                                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
                                             </div>
                                             <div>
-                                                <label for="cron-hour" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Heure</label>
+                                                <label for="cron-hour" class="block font-label-sm text-label-sm text-on-surface-variant mb-1"><%= t("Heure") %></label>
                                                 <input type="text" id="cron-hour" name="hour" value="4" required maxlength="40"
                                                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
                                             </div>
                                             <div>
-                                                <label for="cron-dom" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Jour du mois</label>
+                                                <label for="cron-dom" class="block font-label-sm text-label-sm text-on-surface-variant mb-1"><%= t("Jour du mois") %></label>
                                                 <input type="text" id="cron-dom" name="day_of_month" value="*" required maxlength="40"
                                                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
                                             </div>
                                             <div>
-                                                <label for="cron-month" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Mois</label>
+                                                <label for="cron-month" class="block font-label-sm text-label-sm text-on-surface-variant mb-1"><%= t("Mois") %></label>
                                                 <input type="text" id="cron-month" name="month" value="*" required maxlength="40"
                                                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
                                             </div>
                                             <div>
-                                                <label for="cron-dow" class="block font-label-sm text-label-sm text-on-surface-variant mb-1">Jour semaine</label>
+                                                <label for="cron-dow" class="block font-label-sm text-label-sm text-on-surface-variant mb-1"><%= t("Jour semaine") %></label>
                                                 <input type="text" id="cron-dow" name="day_of_week" value="*" required maxlength="40"
                                                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-2 font-mono text-body-md focus:outline-none focus:border-primary">
                                             </div>
                                         </div>
                                         <p class="font-label-sm text-label-sm text-on-surface-variant mt-2">
-                                            Tel quel : tous les jours à 4 h 00. <code class="font-mono">*/30</code> en minute = toutes les 30 minutes.
+                                            <%= t("Tel quel : tous les jours à 4 h 00.") %> <code class="font-mono">*/30</code> <%= t("en minute = toutes les 30 minutes.") %>
                                         </p>
                                     </fieldset>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label for="schedule-action" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Action</label>
+                                            <label for="schedule-action" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Action") %></label>
                                             <select id="schedule-action" name="action"
                                                     class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                                                <option value="power">Alimentation (démarrer, arrêter, redémarrer)</option>
-                                                <option value="command">Commande console</option>
+                                                <option value="power"><%= t("Alimentation (démarrer, arrêter, redémarrer)") %></option>
+                                                <option value="command"><%= t("Commande console") %></option>
                                             </select>
                                             <%#
                                                 Pas d'action « Sauvegarde » ici :
@@ -728,26 +722,24 @@
                                                 lib/pterodactyl.js.
                                             %>
                                             <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">
-                                                Les sauvegardes sont automatiques et gérées par l'équipe. Pour une sauvegarde
-                                                ponctuelle, passe par l'onglet <strong>Sauvegardes</strong>.
+                                                <%- t("Les sauvegardes sont automatiques et gérées par l'équipe. Pour une sauvegarde ponctuelle, passe par l'onglet <strong>Sauvegardes</strong>.") %>
                                             </p>
                                         </div>
                                         <div>
-                                            <label for="schedule-payload" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Valeur</label>
-                                            <input type="text" id="schedule-payload" name="payload" maxlength="2000" placeholder="restart, ou say Redémarrage dans 1 min"
+                                            <label for="schedule-payload" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Valeur") %></label>
+                                            <input type="text" id="schedule-payload" name="payload" maxlength="2000" placeholder="<%= t("restart, ou say Redémarrage dans 1 min") %>"
                                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                                             <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">
-                                                Alimentation : <code class="font-mono">start</code>, <code class="font-mono">stop</code> ou <code class="font-mono">restart</code>.
-                                                Commande : ce que tu taperais dans la console.
+                                                <%= t("Alimentation :") %> <code class="font-mono">start</code>, <code class="font-mono">stop</code> <%= t("ou") %> <code class="font-mono">restart</code>. <%= t("Commande : ce que tu taperais dans la console.") %>
                                             </p>
                                         </div>
                                     </div>
                                     <label class="flex items-center gap-3 font-label-sm text-label-sm uppercase cursor-pointer">
                                         <input type="checkbox" name="only_when_online" value="1" class="w-5 h-5 accent-primary">
-                                        Exécuter seulement si le serveur tourne
+                                        <%= t("Exécuter seulement si le serveur tourne") %>
                                     </label>
                                     <button type="submit" class="self-start bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">
-                                        Créer la tâche
+                                        <%= t("Créer la tâche") %>
                                     </button>
                                 </form>
                             </section>
@@ -762,15 +754,14 @@
                         <div data-tab-panel="bases" id="server-panel-bases" role="tabpanel"
                              aria-labelledby="server-tab-bases" class="flex flex-col gap-gutter">
                             <section id="bases" class="bg-surface brutal-border brutal-shadow p-6">
-                                <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2">Bases de données</h2>
+                                <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2"><%= t("Bases de données") %></h2>
                                 <p class="font-body-md text-body-md text-on-surface-variant mb-6">
-                                    Bases MySQL pour tes plugins (permissions, économie, journalisation).
-                                    Le mot de passe n'est affiché qu'à la création&nbsp;: PinCloud ne le conserve pas.
+                                    <%- t("Bases MySQL pour tes plugins (permissions, économie, journalisation). Le mot de passe n'est affiché qu'à la création&nbsp;: PinCloud ne le conserve pas.") %>
                                 </p>
 
                                 <% if (databasesError) { %>
                                     <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-body-md text-body-md">
-                                        Bases indisponibles : <%= databasesError %>
+                                        <%= t("Bases indisponibles :") %> <%= databasesError %>
                                     </div>
                                 <% } %>
 
@@ -778,42 +769,42 @@
                                 <% if (newDatabase && newDatabase.password) { %>
                                     <div class="mb-6 p-4 border-border-width-thick border-on-surface bg-secondary-container text-on-secondary-container neo-shadow">
                                         <p class="font-label-sm text-label-sm uppercase font-bold mb-3">
-                                            <%= newDatabase.rotated ? 'Nouveau mot de passe' : 'Identifiants de la nouvelle base' %> — note-les maintenant
+                                            <%= newDatabase.rotated ? t('Nouveau mot de passe') : t('Identifiants de la nouvelle base') %> — <%= t("note-les maintenant") %>
                                         </p>
                                         <dl class="font-mono text-[13px] flex flex-col gap-1 break-all">
-                                            <% if (newDatabase.name) { %><div><dt class="inline font-bold">Base :</dt> <dd class="inline"><%= newDatabase.name %></dd></div><% } %>
-                                            <% if (newDatabase.username) { %><div><dt class="inline font-bold">Utilisateur :</dt> <dd class="inline"><%= newDatabase.username %></dd></div><% } %>
-                                            <% if (newDatabase.host) { %><div><dt class="inline font-bold">Hôte :</dt> <dd class="inline"><%= newDatabase.host %></dd></div><% } %>
-                                            <div><dt class="inline font-bold">Mot de passe :</dt> <dd class="inline"><%= newDatabase.password %></dd></div>
+                                            <% if (newDatabase.name) { %><div><dt class="inline font-bold"><%= t("Base :") %></dt> <dd class="inline"><%= newDatabase.name %></dd></div><% } %>
+                                            <% if (newDatabase.username) { %><div><dt class="inline font-bold"><%= t("Utilisateur :") %></dt> <dd class="inline"><%= newDatabase.username %></dd></div><% } %>
+                                            <% if (newDatabase.host) { %><div><dt class="inline font-bold"><%= t("Hôte :") %></dt> <dd class="inline"><%= newDatabase.host %></dd></div><% } %>
+                                            <div><dt class="inline font-bold"><%= t("Mot de passe :") %></dt> <dd class="inline"><%= newDatabase.password %></dd></div>
                                         </dl>
                                     </div>
                                 <% } %>
 
                                 <% if (databases.length === 0) { %>
-                                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Aucune base de données.</p>
+                                    <p class="font-body-md text-body-md text-on-surface-variant mb-6"><%= t("Aucune base de données.") %></p>
                                 <% } else { %>
                                     <ul class="flex flex-col gap-3 mb-8">
                                         <% databases.forEach(database => { %>
                                             <li class="border-2 border-on-surface bg-surface-container-lowest p-4 flex flex-wrap items-start justify-between gap-3">
                                                 <div class="min-w-0 font-mono text-[13px] break-all">
                                                     <span class="font-body-md text-body-md font-bold font-sans block"><%= database.name %></span>
-                                                    <span class="block text-on-surface-variant">Utilisateur : <%= database.username %></span>
-                                                    <% if (database.host) { %><span class="block text-on-surface-variant">Hôte : <%= database.host %></span><% } %>
-                                                    <% if (database.connections_from) { %><span class="block text-on-surface-variant">Connexions depuis : <%= database.connections_from %></span><% } %>
+                                                    <span class="block text-on-surface-variant"><%= t("Utilisateur :") %> <%= database.username %></span>
+                                                    <% if (database.host) { %><span class="block text-on-surface-variant"><%= t("Hôte :") %> <%= database.host %></span><% } %>
+                                                    <% if (database.connections_from) { %><span class="block text-on-surface-variant"><%= t("Connexions depuis :") %> <%= database.connections_from %></span><% } %>
                                                 </div>
                                                 <div class="flex gap-2 shrink-0">
                                                     <form action="/servers/<%= server.id %>/databases/<%= encodeURIComponent(database.id) %>/rotate" method="POST"
-                                                          data-confirm="Régénérer le mot de passe ? Tes plugins ne pourront plus se connecter tant que tu ne les auras pas mis à jour.">
+                                                          data-confirm="<%= t("Régénérer le mot de passe ? Tes plugins ne pourront plus se connecter tant que tu ne les auras pas mis à jour.") %>">
                                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                         <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant font-label-sm text-label-sm uppercase">
-                                                            Nouveau mot de passe
+                                                            <%= t("Nouveau mot de passe") %>
                                                         </button>
                                                     </form>
                                                     <form action="/servers/<%= server.id %>/databases/<%= encodeURIComponent(database.id) %>/delete" method="POST"
-                                                          data-confirm="Supprimer la base « <%= database.name %> » ? Toutes ses données seront perdues définitivement.">
+                                                          data-confirm="<%= t("Supprimer la base «") %> <%= database.name %> <%= t("» ? Toutes ses données seront perdues définitivement.") %>">
                                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                         <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
-                                                            Supprimer
+                                                            <%= t("Supprimer") %>
                                                         </button>
                                                     </form>
                                                 </div>
@@ -822,23 +813,23 @@
                                     </ul>
                                 <% } %>
 
-                                <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-2 border-on-surface pb-2">Nouvelle base</h3>
+                                <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-2 border-on-surface pb-2"><%= t("Nouvelle base") %></h3>
                                 <form action="/servers/<%= server.id %>/databases" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                     <div class="flex-1 w-full">
-                                        <label for="db-name" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                                        <label for="db-name" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom") %></label>
                                         <input type="text" id="db-name" name="name" required maxlength="48" pattern="[A-Za-z0-9_]+" placeholder="plugins"
                                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Lettres, chiffres et tirets bas uniquement.</p>
+                                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Lettres, chiffres et tirets bas uniquement.") %></p>
                                     </div>
                                     <div class="flex-1 w-full">
-                                        <label for="db-remote" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Connexions autorisées depuis</label>
+                                        <label for="db-remote" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Connexions autorisées depuis") %></label>
                                         <input type="text" id="db-remote" name="remote" value="%" maxlength="15"
                                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><code class="font-mono">%</code> = partout, ou une adresse IPv4.</p>
+                                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><code class="font-mono">%</code> <%= t("= partout, ou une adresse IPv4.") %></p>
                                     </div>
                                     <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all whitespace-nowrap">
-                                        Créer la base
+                                        <%= t("Créer la base") %>
                                     </button>
                                 </form>
                             </section>
@@ -861,16 +852,16 @@
                             %>
                             <section id="sftp" class="bg-surface brutal-border brutal-shadow p-6">
                                 <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
-                                    <h2 class="font-headline-md text-headline-md uppercase">Accès SFTP</h2>
+                                    <h2 class="font-headline-md text-headline-md uppercase"><%= t("Accès SFTP") %></h2>
                                     <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
                                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">key</span>
-                                        Identifiants personnels
+                                        <%= t("Identifiants personnels") %>
                                     </span>
                                 </div>
 
                                 <% if (sftpError) { %>
                                     <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
-                                        Accès SFTP indisponible : <%= sftpError %>
+                                        <%= t("Accès SFTP indisponible :") %> <%= sftpError %>
                                     </div>
                                 <% } %>
 
@@ -882,13 +873,11 @@
                                     <div class="mb-6 p-4 border-border-width-thick border-primary bg-primary-container text-on-primary-container neo-shadow">
                                         <div class="font-label-sm text-label-sm uppercase mb-3 flex items-center gap-2">
                                             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">password</span>
-                                            Nouveau mot de passe SFTP
+                                            <%= t("Nouveau mot de passe SFTP") %>
                                         </div>
                                         <p class="select-all break-all bg-surface text-on-surface border-2 border-on-surface p-3 font-label-sm text-[16px] mb-3"><%= sftpPassword %></p>
                                         <p class="font-body-md text-body-md">
-                                            <strong>Copie-le maintenant.</strong> C'est la seule et unique fois qu'il s'affiche :
-                                            il ne sera plus jamais visible, ni ici ni ailleurs. Si tu le perds, il faudra en
-                                            régénérer un nouveau.
+                                            <%- t("<strong>Copie-le maintenant.</strong> C'est la seule et unique fois qu'il s'affiche : il ne sera plus jamais visible, ni ici ni ailleurs. Si tu le perds, il faudra en régénérer un nouveau.") %>
                                         </p>
                                     </div>
                                 <% } %>
@@ -896,34 +885,33 @@
                                 <% if (sftp) { %>
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                                         <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Hôte</div>
+                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%= t("Hôte") %></div>
                                             <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.host %></div>
                                         </div>
                                         <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Port</div>
+                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%= t("Port") %></div>
                                             <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.port %></div>
                                         </div>
                                         <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Utilisateur</div>
+                                            <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%= t("Utilisateur") %></div>
                                             <div class="font-label-sm text-[16px] break-all select-all"><%= sftp.username %></div>
                                         </div>
                                     </div>
                                 <% } else if (!sftpError) { %>
                                     <div class="border-2 border-dashed border-outline-variant p-8 text-center mb-6">
-                                        <p class="font-body-md text-body-md text-on-surface-variant">Les informations de connexion SFTP ne sont pas encore disponibles pour ce serveur.</p>
+                                        <p class="font-body-md text-body-md text-on-surface-variant"><%= t("Les informations de connexion SFTP ne sont pas encore disponibles pour ce serveur.") %></p>
                                     </div>
                                 <% } %>
 
                                 <form action="/servers/<%= server.id %>/sftp/password" method="POST"
-                                      data-confirm="Régénérer le mot de passe SFTP ? L'ancien mot de passe cessera immédiatement de fonctionner : tous les clients FTP et scripts qui l'utilisent seront déconnectés tant qu'ils n'auront pas le nouveau.">
+                                      data-confirm="<%= t("Régénérer le mot de passe SFTP ? L'ancien mot de passe cessera immédiatement de fonctionner : tous les clients FTP et scripts qui l'utilisent seront déconnectés tant qu'ils n'auront pas le nouveau.") %>">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                     <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                                        <span class="material-symbols-outlined">autorenew</span> Régénérer le mot de passe SFTP
+                                        <span class="material-symbols-outlined">autorenew</span> <%= t("Régénérer le mot de passe SFTP") %>
                                     </button>
                                 </form>
                                 <p class="font-body-md text-body-md text-on-surface-variant mt-4">
-                                    Le mot de passe SFTP n'est pas conservé en clair chez nous : il ne peut donc pas être réaffiché,
-                                    seulement remplacé par un nouveau.
+                                    <%= t("Le mot de passe SFTP n'est pas conservé en clair chez nous : il ne peut donc pas être réaffiché, seulement remplacé par un nouveau.") %>
                                 </p>
                             </section>
 
@@ -932,7 +920,7 @@
                             %>
                             <section id="collaborateurs" class="bg-surface brutal-border brutal-shadow p-6">
                                 <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b-2 border-on-surface pb-2">
-                                    <h2 class="font-headline-md text-headline-md uppercase">Collaborateurs</h2>
+                                    <h2 class="font-headline-md text-headline-md uppercase"><%= t("Collaborateurs") %></h2>
                                     <span class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
                                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
                                         <%= collaborators ? collaborators.length : 0 %>
@@ -941,60 +929,55 @@
 
                                 <% if (collaboratorsError) { %>
                                     <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md">
-                                        Collaborateurs indisponibles : <%= collaboratorsError %>
+                                        <%= t("Collaborateurs indisponibles :") %> <%= collaboratorsError %>
                                     </div>
                                 <% } %>
 
                                 <div class="mb-6 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md flex items-start gap-3">
                                     <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">info</span>
                                     <div>
-                                        Choisis les domaines que chaque collaborateur peut gérer : console et alimentation, fichiers et SFTP,
-                                        sauvegardes (création, téléchargement, restauration), tâches planifiées.
-                                        Restent réservés au propriétaire : la facturation, le renouvellement, le changement d'offre,
-                                        la réinstallation, la résiliation, la suppression d'une sauvegarde, les bases de données et la
-                                        gestion des collaborateurs.
+                                        <%= t("Choisis les domaines que chaque collaborateur peut gérer : console et alimentation, fichiers et SFTP, sauvegardes (création, téléchargement, restauration), tâches planifiées. Restent réservés au propriétaire : la facturation, le renouvellement, le changement d'offre, la réinstallation, la résiliation, la suppression d'une sauvegarde, les bases de données et la gestion des collaborateurs.") %>
                                     </div>
                                 </div>
 
                                 <form action="/servers/<%= server.id %>/collaborators" method="POST" class="mb-2 flex flex-col gap-3">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                     <div class="flex flex-col sm:flex-row gap-3">
-                                        <label for="collaborator-email" class="sr-only">Email du collaborateur</label>
+                                        <label for="collaborator-email" class="sr-only"><%= t("Email du collaborateur") %></label>
                                         <input type="email" id="collaborator-email" name="email" maxlength="255" required placeholder="email@exemple.ch"
                                                class="flex-1 bg-surface border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
                                         <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
-                                            Ajouter
+                                            <%= t("Ajouter") %>
                                         </button>
                                     </div>
                                     <fieldset class="flex flex-wrap gap-4">
-                                        <legend class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Permissions accordées</legend>
+                                        <legend class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Permissions accordées") %></legend>
                                         <% collabPermissions.forEach(key => { %>
                                             <label class="flex items-center gap-2 font-body-md text-body-md">
                                                 <input type="checkbox" name="perm_<%= key %>" value="1" checked class="w-5 h-5 accent-primary">
-                                                <%= collabPermissionLabels[key] %>
+                                                <%= t(collabPermissionLabels[key]) %>
                                             </label>
                                         <% }) %>
                                     </fieldset>
                                 </form>
                                 <p class="font-body-md text-body-md text-on-surface-variant mb-6">
-                                    La personne doit déjà avoir un compte PinCloud : saisis l'adresse email de ce compte.
-                                    Si elle n'en a pas encore, demande-lui d'en créer un avant de l'ajouter.
+                                    <%= t("La personne doit déjà avoir un compte PinCloud : saisis l'adresse email de ce compte. Si elle n'en a pas encore, demande-lui d'en créer un avant de l'ajouter.") %>
                                 </p>
 
                                 <% if (!collaborators || collaborators.length === 0) { %>
                                     <div class="border-2 border-dashed border-outline-variant p-8 text-center">
-                                        <p class="font-body-md text-body-md text-on-surface-variant">Aucun collaborateur pour l'instant.</p>
-                                        <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">Tu es la seule personne à gérer ce serveur.</p>
+                                        <p class="font-body-md text-body-md text-on-surface-variant"><%= t("Aucun collaborateur pour l'instant.") %></p>
+                                        <p class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2"><%= t("Tu es la seule personne à gérer ce serveur.") %></p>
                                     </div>
                                 <% } else { %>
                                     <div class="overflow-x-auto">
                                         <table class="w-full border-collapse">
                                             <thead>
                                                 <tr class="border-b-2 border-on-surface text-left font-label-sm text-label-sm uppercase text-on-surface-variant">
-                                                    <th class="py-2 pr-4">Nom</th>
-                                                    <th class="py-2 pr-4">Email</th>
-                                                    <th class="py-2 pr-4">Ajouté le</th>
-                                                    <th class="py-2 text-right">Actions</th>
+                                                    <th class="py-2 pr-4"><%= t("Nom") %></th>
+                                                    <th class="py-2 pr-4"><%= t("Email") %></th>
+                                                    <th class="py-2 pr-4"><%= t("Ajouté le") %></th>
+                                                    <th class="py-2 text-right"><%= t("Actions") %></th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -1005,29 +988,29 @@
                                                         <td class="py-3 pr-4 font-label-sm text-label-sm break-all">
                                                             <%= c.email %>
                                                             <div class="mt-1 text-on-surface-variant normal-case">
-                                                                Ajouté le <%= new Date(c.created_at).toLocaleDateString('fr-CH') %>
+                                                                <%= t("Ajouté le") %> <%= new Date(c.created_at).toLocaleDateString('fr-CH') %>
                                                             </div>
                                                         </td>
                                                         <td class="py-3 pr-4" colspan="2">
                                                             <form action="/servers/<%= server.id %>/collaborators/<%= c.user_id %>/permissions" method="POST" class="flex flex-col gap-3">
                                                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                                 <fieldset class="flex flex-wrap gap-3">
-                                                                    <legend class="sr-only">Permissions de <%= c.email %></legend>
+                                                                    <legend class="sr-only"><%= t("Permissions de") %> <%= c.email %></legend>
                                                                     <% collabPermissions.forEach(key => { %>
                                                                         <label class="flex items-center gap-2 font-label-sm text-label-sm">
                                                                             <input type="checkbox" name="perm_<%= key %>" value="1" <%= cperms[key] ? 'checked' : '' %> class="w-4 h-4 accent-primary">
-                                                                            <%= collabPermissionLabels[key] %>
+                                                                            <%= t(collabPermissionLabels[key]) %>
                                                                         </label>
                                                                     <% }) %>
                                                                 </fieldset>
                                                                 <div class="flex flex-wrap gap-2 justify-end">
-                                                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-secondary-container text-on-secondary-container border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Enregistrer</button>
+                                                                    <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-secondary-container text-on-secondary-container border-2 border-on-surface brutal-shadow-sm brutal-button-hover"><%= t("Enregistrer") %></button>
                                                                 </div>
                                                             </form>
                                                             <form action="/servers/<%= server.id %>/collaborators/<%= c.user_id %>/delete" method="POST" class="mt-2 text-right"
-                                                                  data-confirm="Retirer <%= c.email %> des collaborateurs ? Cette personne perdra immédiatement l'accès au serveur.">
+                                                                  data-confirm="<%= t("Retirer") %> <%= c.email %> <%= t("des collaborateurs ? Cette personne perdra immédiatement l'accès au serveur.") %>">
                                                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                                                <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Retirer l'accès</button>
+                                                                <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover"><%= t("Retirer l'accès") %></button>
                                                             </form>
                                                         </td>
                                                     </tr>
@@ -1051,19 +1034,19 @@
                              aria-labelledby="server-tab-abonnement" class="flex flex-col gap-gutter">
 
                             <section id="abonnement" class="bg-surface brutal-border brutal-shadow p-6">
-                                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Abonnement</h2>
+                                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2"><%= t("Abonnement") %></h2>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                                     <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Échéance</div>
-                                        <div class="font-body-md text-body-md"><%= expiry.hasExpiry ? expiry.dateLabel : 'Illimitée' %></div>
+                                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%= t("Échéance") %></div>
+                                        <div class="font-body-md text-body-md"><%= expiry.hasExpiry ? expiry.dateLabel : t('Illimitée') %></div>
                                     </div>
                                     <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Temps restant</div>
+                                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%= t("Temps restant") %></div>
                                         <div class="font-body-md text-body-md"><%= expiry.label %></div>
                                     </div>
                                     <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Dernière facture</div>
+                                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%= t("Dernière facture") %></div>
                                         <% if (invoice) { %>
                                             <a href="/invoices/<%= invoice.id %>" class="font-body-md text-body-md font-bold text-primary hover:underline break-all"><%= invoice.invoice_number %></a>
                                         <% } else { %>
@@ -1084,27 +1067,27 @@
                                     <div class="mb-6 p-4 border-border-width-thick border-on-surface <%= server.auto_renew ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-lowest' %> neo-shadow">
                                         <div class="flex flex-wrap items-start justify-between gap-4">
                                             <div class="min-w-0">
-                                                <h3 class="font-label-sm text-label-sm uppercase font-bold mb-1">Renouvellement automatique</h3>
+                                                <h3 class="font-label-sm text-label-sm uppercase font-bold mb-1"><%= t("Renouvellement automatique") %></h3>
                                                 <% if (server.auto_renew) { %>
                                                     <p class="font-body-md text-body-md">
-                                                        Activé. Ta carte
+                                                        <%= t("Activé. Ta carte") %>
                                                         <% if (paymentMethod) { %><strong><%= paymentMethod.brand %> •••• <%= paymentMethod.last4 %></strong><% } %>
-                                                        sera débitée <strong><%= (typeof autoRenewLeadDays !== 'undefined' && autoRenewLeadDays > 0) ? autoRenewLeadDays + ' jour' + (autoRenewLeadDays > 1 ? 's' : '') : 'quelques jours' %></strong> avant le <strong><%= expiry.dateLabel %></strong>.
+                                                        <%= t("sera débitée") %> <strong><%= (typeof autoRenewLeadDays !== 'undefined' && autoRenewLeadDays > 0) ? autoRenewLeadDays + ' ' + t('jour') + (autoRenewLeadDays > 1 ? t('s') : '') : t('quelques jours') %></strong> <%= t("avant le") %> <strong><%= expiry.dateLabel %></strong>.
                                                     </p>
                                                 <% } else if (paymentMethod) { %>
                                                     <p class="font-body-md text-body-md text-on-surface-variant">
-                                                        Désactivé. Tu dois renouveler à la main avant l'échéance, sous peine de suspension.
+                                                        <%= t("Désactivé. Tu dois renouveler à la main avant l'échéance, sous peine de suspension.") %>
                                                     </p>
                                                 <% } else { %>
                                                     <p class="font-body-md text-body-md text-on-surface-variant">
-                                                        Aucune carte enregistrée.
-                                                        <a href="/profile#paiement" class="text-primary underline">Enregistre-en une</a>
-                                                        pour ne plus penser aux échéances.
+                                                        <%= t("Aucune carte enregistrée.") %>
+                                                        <a href="/profile#paiement" class="text-primary underline"><%= t("Enregistre-en une") %></a>
+                                                        <%= t("pour ne plus penser aux échéances.") %>
                                                     </p>
                                                 <% } %>
                                                 <% if (server.auto_renew_last_error) { %>
                                                     <p class="mt-2 p-2 border-border-width-thin border-error bg-error-container text-on-error-container font-label-sm text-label-sm">
-                                                        Dernière tentative en échec : <%= server.auto_renew_last_error %>
+                                                        <%= t("Dernière tentative en échec :") %> <%= server.auto_renew_last_error %>
                                                     </p>
                                                 <% } %>
                                             </div>
@@ -1113,12 +1096,12 @@
                                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                     <% if (server.auto_renew) { %>
                                                         <button type="submit" class="font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">
-                                                            Désactiver
+                                                            <%= t("Désactiver") %>
                                                         </button>
                                                     <% } else { %>
                                                         <input type="hidden" name="enable" value="1">
                                                         <button type="submit" class="font-label-sm text-label-sm uppercase px-4 py-3 bg-primary text-on-primary border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
-                                                            Activer
+                                                            <%= t("Activer") %>
                                                         </button>
                                                     <% } %>
                                                 </form>
@@ -1128,22 +1111,22 @@
                                 <% } %>
 
                                 <% if (hasRenewal) { %>
-                                    <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-2 border-on-surface pb-2">Renouveler l'abonnement</h3>
+                                    <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-2 border-on-surface pb-2"><%= t("Renouveler l'abonnement") %></h3>
                                     <% if (expiry.expired) { %>
                                         <div class="mb-6 p-4 border-border-width-thick bg-error-container text-on-error-container border-error neo-shadow font-body-md text-body-md flex items-start gap-3">
                                             <span class="material-symbols-outlined text-[24px]">warning</span>
-                                            <p><strong>Abonnement échu.</strong> Ce serveur est suspendu et sera supprimé définitivement si l'abonnement n'est pas renouvelé.</p>
+                                            <p><%- t("<strong>Abonnement échu.</strong> Ce serveur est suspendu et sera supprimé définitivement si l'abonnement n'est pas renouvelé.") %></p>
                                         </div>
                                     <% } else if (expiry.level === 'critical' || expiry.level === 'soon') { %>
                                         <div class="mb-6 p-4 border-border-width-thick bg-primary-container text-on-primary-container border-on-surface neo-shadow font-body-md text-body-md flex items-start gap-3">
                                             <span class="material-symbols-outlined text-[24px]">schedule</span>
-                                            <p>Ton abonnement se termine le <strong><%= expiry.dateLabel %></strong> (<%= expiry.label %>). Renouvelle-le pour éviter la suspension du serveur.</p>
+                                            <p><%= t("Ton abonnement se termine le") %> <strong><%= expiry.dateLabel %></strong> (<%= expiry.label %>). <%= t("Renouvelle-le pour éviter la suspension du serveur.") %></p>
                                         </div>
                                     <% } %>
                                     <form action="/servers/<%= server.id %>/renew" method="POST" class="flex flex-col md:flex-row gap-4 items-start md:items-end">
                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                         <div class="flex-1 w-full">
-                                            <label for="renew-months" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Durée à ajouter</label>
+                                            <label for="renew-months" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Durée à ajouter") %></label>
                                             <select id="renew-months" name="months" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                                                 <% billingPeriods.forEach(period => { %>
                                                     <option value="<%= period.months %>" <%= parseInt(server.months || 1, 10) === period.months ? 'selected' : '' %>>
@@ -1153,15 +1136,15 @@
                                             </select>
                                         </div>
                                         <button type="submit" class="w-full md:w-auto bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                                            <span class="material-symbols-outlined">autorenew</span> Renouveler
+                                            <span class="material-symbols-outlined">autorenew</span> <%= t("Renouveler") %>
                                         </button>
                                     </form>
                                     <p class="font-label-sm text-label-sm text-on-surface-variant mt-4 uppercase">
-                                        Une facture est générée puis réglée en ligne. La durée choisie s'ajoute au temps restant<% if (expiry.hasExpiry) { %>, à partir du <%= expiry.dateLabel %><% } %>.
+                                        <%= t("Une facture est générée puis réglée en ligne. La durée choisie s'ajoute au temps restant") %><% if (expiry.hasExpiry) { %><%= t(", à partir du") %> <%= expiry.dateLabel %><% } %>.
                                     </p>
                                     <% if (typeof creditBalance !== 'undefined' && parseFloat(creditBalance) > 0) { %>
                                         <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
-                                            Tu as <strong><%= parseFloat(creditBalance).toFixed(2) %></strong> de crédit : il te sera proposé au paiement de la facture.
+                                            <%= t("Tu as") %> <strong><%= parseFloat(creditBalance).toFixed(2) %></strong> <%= t("de crédit : il te sera proposé au paiement de la facture.") %>
                                         </p>
                                     <% } %>
                                 <% } %>
@@ -1177,31 +1160,31 @@
                             %>
                             <% if (isOwner && typeof offerChoices !== 'undefined' && offerChoices.length > 0) { %>
                                 <section id="offre" class="bg-surface brutal-border brutal-shadow p-6 mt-gutter">
-                                    <h3 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2">Changer d'offre</h3>
+                                    <h3 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2"><%= t("Changer d'offre") %></h3>
                                     <p class="font-body-md text-body-md text-on-surface-variant mb-6">
                                         <% if (currentOffer) { %>
-                                            Offre actuelle : <strong class="text-on-surface"><%= currentOffer.name %></strong> — <%= parseFloat(currentOffer.price).toFixed(2) %> <%= currentOffer.currency %> par mois.
+                                            <%= t("Offre actuelle :") %> <strong class="text-on-surface"><%= currentOffer.name %></strong> — <%= parseFloat(currentOffer.price).toFixed(2) %> <%= currentOffer.currency %> <%= t("par mois.") %>
                                         <% } %>
                                     </p>
 
                                     <% if (pendingOfferChange) { %>
                                         <div class="mb-6 p-4 border-border-width-thick border-on-surface bg-primary-container text-on-primary-container neo-shadow">
                                             <p class="font-body-md text-body-md">
-                                                <strong>Changement en attente de paiement.</strong>
-                                                Passage à <strong><%= pendingOfferChange.to_offer_name || pendingOfferChange.to_offer_slug %></strong>
-                                                pour <strong><%= parseFloat(pendingOfferChange.amount).toFixed(2) %> <%= pendingOfferChange.currency %></strong>.
-                                                La nouvelle offre s'applique dès que la facture est réglée.
+                                                <strong><%= t("Changement en attente de paiement.") %></strong>
+                                                <%= t("Passage à") %> <strong><%= pendingOfferChange.to_offer_name || pendingOfferChange.to_offer_slug %></strong>
+                                                <%= t("pour") %> <strong><%= parseFloat(pendingOfferChange.amount).toFixed(2) %> <%= pendingOfferChange.currency %></strong>.
+                                                <%= t("La nouvelle offre s'applique dès que la facture est réglée.") %>
                                             </p>
                                             <div class="flex flex-wrap gap-3 mt-4">
                                                 <% if (pendingOfferChange.invoice_id) { %>
                                                     <a href="/invoices/<%= pendingOfferChange.invoice_id %>" class="font-label-sm text-label-sm uppercase px-4 py-3 bg-primary text-on-primary border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
-                                                        Payer la facture <%= pendingOfferChange.invoice_number %>
+                                                        <%= t("Payer la facture") %> <%= pendingOfferChange.invoice_number %>
                                                     </a>
                                                 <% } %>
                                                 <form action="/servers/<%= server.id %>/change-offer/cancel" method="POST">
                                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                     <button type="submit" class="font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">
-                                                        Annuler la demande
+                                                        <%= t("Annuler la demande") %>
                                                     </button>
                                                 </form>
                                             </div>
@@ -1216,31 +1199,31 @@
                                                     <h4 class="font-headline-md text-[20px] leading-tight uppercase"><%= choice.offer.name %></h4>
                                                     <% if (q.ok) { %>
                                                         <span class="shrink-0 inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase whitespace-nowrap <%= q.kind === 'upgrade' ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface' %>">
-                                                            <%= q.kind === 'upgrade' ? 'Supérieure' : 'Inférieure' %>
+                                                            <%= q.kind === 'upgrade' ? t('Supérieure') : t('Inférieure') %>
                                                         </span>
                                                     <% } %>
                                                 </div>
                                                 <p class="font-body-md text-body-md text-on-surface-variant mb-3">
-                                                    <strong class="text-on-surface"><%= parseFloat(choice.offer.price).toFixed(2) %> <%= choice.offer.currency %></strong> par mois
-                                                    <% if (choice.offer.ram_gb) { %> — <%= choice.offer.ram_gb %> Go de RAM<% } %>
+                                                    <strong class="text-on-surface"><%= parseFloat(choice.offer.price).toFixed(2) %> <%= choice.offer.currency %></strong> <%= t("par mois") %>
+                                                    <% if (choice.offer.ram_gb) { %> — <%= choice.offer.ram_gb %> <%= t("Go de RAM") %><% } %>
                                                     <% if (choice.offer.vcpu) { %>, <%= choice.offer.vcpu %> vCPU<% } %>
-                                                    <% if (choice.offer.storage_gb) { %>, <%= choice.offer.storage_gb %> Go de disque<% } %>
+                                                    <% if (choice.offer.storage_gb) { %>, <%= choice.offer.storage_gb %> <%= t("Go de disque") %><% } %>
                                                 </p>
 
                                                 <% if (!q.ok) { %>
                                                     <p class="font-label-sm text-label-sm text-on-surface-variant uppercase mt-auto"><%= q.error %></p>
                                                 <% } else if (q.kind === 'upgrade') { %>
                                                     <p class="font-body-md text-body-md mb-4">
-                                                        À payer maintenant : <strong><%= q.amount.toFixed(2) %> <%= q.currency %></strong>
+                                                        <%= t("À payer maintenant :") %> <strong><%= q.amount.toFixed(2) %> <%= q.currency %></strong>
                                                         <span class="block font-label-sm text-label-sm text-on-surface-variant uppercase mt-1">
-                                                            Différence de <%= q.monthlyDelta.toFixed(2) %> <%= q.currency %> par mois, au prorata des <%= q.days %> jour(s) qu'il te reste. Ton échéance ne bouge pas.
+                                                            <%= t("Différence de") %> <%= q.monthlyDelta.toFixed(2) %> <%= q.currency %> <%= t("par mois, au prorata des") %> <%= q.days %> <%= t("jour(s) qu'il te reste. Ton échéance ne bouge pas.") %>
                                                         </span>
                                                     </p>
                                                 <% } else { %>
                                                     <p class="font-body-md text-body-md mb-4">
-                                                        Gratuit, effet immédiat.
+                                                        <%= t("Gratuit, effet immédiat.") %>
                                                         <span class="block font-label-sm text-label-sm text-on-surface-variant uppercase mt-1">
-                                                            La période déjà réglée n'est ni remboursée ni créditée. Ton prochain renouvellement passe à <%= q.monthlyAfter.toFixed(2) %> <%= q.currency %> par mois.
+                                                            <%= t("La période déjà réglée n'est ni remboursée ni créditée. Ton prochain renouvellement passe à") %> <%= q.monthlyAfter.toFixed(2) %> <%= q.currency %> <%= t("par mois.") %>
                                                         </span>
                                                     </p>
                                                 <% } %>
@@ -1250,7 +1233,7 @@
                                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                         <input type="hidden" name="offer_slug" value="<%= choice.offer.slug %>">
                                                         <button type="submit" class="w-full font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thick border-on-surface transition-all <%= q.kind === 'upgrade' ? 'bg-primary text-on-primary neo-shadow neo-hover neo-active' : 'bg-surface-container-lowest hover:bg-surface-variant' %>">
-                                                            <%= q.kind === 'upgrade' ? 'Passer à cette offre' : 'Redescendre à cette offre' %>
+                                                            <%= q.kind === 'upgrade' ? t('Passer à cette offre') : t('Redescendre à cette offre') %>
                                                         </button>
                                                     </form>
                                                 <% } %>
@@ -1259,7 +1242,7 @@
                                     </div>
 
                                     <p class="font-label-sm text-label-sm text-on-surface-variant mt-6 uppercase">
-                                        Le changement conserve ton serveur, ses fichiers et son adresse. Seules les ressources allouées et le prix changent. Les options supplémentaires que tu paies déjà sont conservées.
+                                        <%= t("Le changement conserve ton serveur, ses fichiers et son adresse. Seules les ressources allouées et le prix changent. Les options supplémentaires que tu paies déjà sont conservées.") %>
                                     </p>
                                 </section>
                             <% } %>
@@ -1270,30 +1253,30 @@
                                 donc friction volontaire : ressaisie du nom exact.
                             %>
                             <section id="resiliation" class="bg-surface brutal-border border-error brutal-shadow p-6 mt-gutter">
-                                <h3 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-error pb-2 text-error">Résilier ce serveur</h3>
+                                <h3 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-error pb-2 text-error"><%= t("Résilier ce serveur") %></h3>
                                 <p class="font-body-md text-body-md text-on-surface-variant mb-2">
-                                    La résiliation <strong>supprime immédiatement et définitivement</strong> ce serveur, ses fichiers, ses bases de données et ses sauvegardes. Rien ne peut être restauré ensuite.
+                                    <%- t("La résiliation <strong>supprime immédiatement et définitivement</strong> ce serveur, ses fichiers, ses bases de données et ses sauvegardes. Rien ne peut être restauré ensuite.") %>
                                 </p>
                                 <p class="font-body-md text-body-md text-on-surface-variant mb-4">
                                     <% if (expiry.hasExpiry && !expiry.expired) { %>
-                                        Ton abonnement est payé jusqu'au <strong><%= expiry.dateLabel %></strong> : cette période ne sera pas remboursée.
+                                        <%= t("Ton abonnement est payé jusqu'au") %> <strong><%= expiry.dateLabel %></strong> <%= t(": cette période ne sera pas remboursée.") %>
                                     <% } %>
-                                    Toute facture impayée liée à ce serveur sera annulée<% if (typeof creditBalance !== 'undefined' && parseFloat(creditBalance) >= 0) { %> et le crédit éventuellement déduit te sera rendu<% } %>.
+                                    <%= t("Toute facture impayée liée à ce serveur sera annulée") %><% if (typeof creditBalance !== 'undefined' && parseFloat(creditBalance) >= 0) { %> <%= t("et le crédit éventuellement déduit te sera rendu") %><% } %>.
                                 </p>
                                 <details class="group">
                                     <summary class="cursor-pointer inline-block font-label-sm text-label-sm uppercase px-4 py-3 border-border-width-thin border-error text-error bg-surface-container-lowest hover:bg-error-container hover:text-on-error-container transition-all">
-                                        Je veux résilier ce serveur
+                                        <%= t("Je veux résilier ce serveur") %>
                                     </summary>
                                     <form action="/servers/<%= server.id %>/cancel" method="POST" class="mt-4 flex flex-col gap-3 max-w-md">
                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                         <label for="confirm_name" class="font-label-sm text-label-sm uppercase text-on-surface-variant">
-                                            Pour confirmer, ressaisis le nom du serveur : <strong class="text-on-surface"><%= server.name %></strong>
+                                            <%= t("Pour confirmer, ressaisis le nom du serveur :") %> <strong class="text-on-surface"><%= server.name %></strong>
                                         </label>
                                         <input type="text" id="confirm_name" name="confirm_name" required autocomplete="off"
                                                placeholder="<%= server.name %>"
                                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-error">
                                         <button type="submit" class="self-start bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all">
-                                            Résilier et supprimer définitivement
+                                            <%= t("Résilier et supprimer définitivement") %>
                                         </button>
                                     </form>
                                 </details>
@@ -1305,17 +1288,17 @@
                         <div data-tab-panel="activite" id="server-panel-activite" role="tabpanel"
                              aria-labelledby="server-tab-activite" class="flex flex-col gap-gutter">
                             <section id="activite" class="bg-surface brutal-border brutal-shadow p-6">
-                                <h3 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2">Activité récente</h3>
-                                <p class="font-body-md text-body-md text-on-surface-variant mb-6">Les actions conséquentes effectuées sur ce serveur, les plus récentes en premier.</p>
+                                <h3 class="font-headline-md text-headline-md uppercase mb-2 border-b-2 border-on-surface pb-2"><%= t("Activité récente") %></h3>
+                                <p class="font-body-md text-body-md text-on-surface-variant mb-6"><%= t("Les actions conséquentes effectuées sur ce serveur, les plus récentes en premier.") %></p>
                                 <ul class="space-y-2 font-body-md text-body-md">
                                     <% serverActivity.forEach(a => { %>
                                         <li class="border-border-width-thin border-on-surface p-3 bg-surface-container-lowest">
                                             <div class="flex flex-wrap items-baseline justify-between gap-2">
-                                                <span class="font-bold"><%= activityLabel(a.action) %></span>
+                                                <span class="font-bold"><%= t(activityLabel(a.action)) %></span>
                                                 <time datetime="<%= new Date(a.created_at).toISOString() %>" class="font-label-sm text-label-sm text-on-surface-variant whitespace-nowrap"><%= new Date(a.created_at).toLocaleString('fr-CH') %></time>
                                             </div>
                                             <div class="font-label-sm text-label-sm text-on-surface-variant mt-1">
-                                                <%= a.actor_name || 'Compte supprimé' %><% if (a.detail) { %> — <%= a.detail %><% } %>
+                                                <%= a.actor_name || t('Compte supprimé') %><% if (a.detail) { %> — <%= a.detail %><% } %>
                                             </div>
                                         </li>
                                     <% }) %>
