@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<%= locale %>">
 <head>
     <%- include('partials/head') %>
 </head>
@@ -13,7 +13,7 @@
             <span class="material-symbols-outlined text-[64px] text-error mb-4">error</span>
             <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4"><%= title %></h1>
             <p class="font-body-lg text-body-lg text-on-surface-variant mb-8"><%= message %></p>
-            <a href="/" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Retour à l'accueil</a>
+            <a href="/" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Retour à l'accueil") %></a>
         </div>
     </main>
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<%= locale %>">
 <head>
     <%- include('partials/head') %>
 </head>
@@ -11,41 +11,39 @@
         <div class="w-full max-w-md border-border-width-thick border-on-surface bg-surface p-8 neo-shadow-lg">
             <%- include('partials/logo') %>
             <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-2">
-                <% if (reason === 'expired') { %>Lien expiré<% } else { %>Lien invalide<% } %>
+                <% if (reason === 'expired') { %><%= t("Lien expiré") %><% } else { %><%= t("Lien invalide") %><% } %>
             </h1>
 
             <div class="mb-8 p-4 border-border-width-thin border-error bg-error-container text-on-error-container">
                 <% if (reason === 'expired') { %>
                     <p class="font-body-md text-body-md break-words">
-                        Ce lien de vérification a dépassé sa durée de validité de 24 heures. Il n'est plus utilisable.
-                        Demande un nouveau lien ci-dessous : le précédent sera remplacé.
+                        <%= t("Ce lien de vérification a dépassé sa durée de validité de 24 heures. Il n'est plus utilisable. Demande un nouveau lien ci-dessous : le précédent sera remplacé.") %>
                     </p>
                 <% } else { %>
                     <p class="font-body-md text-body-md break-words">
-                        Ce lien de vérification est invalide ou a déjà été utilisé. Il se peut aussi qu'il ait été tronqué
-                        par ton logiciel de messagerie. Demande un nouveau lien ci-dessous.
+                        <%= t("Ce lien de vérification est invalide ou a déjà été utilisé. Il se peut aussi qu'il ait été tronqué par ton logiciel de messagerie. Demande un nouveau lien ci-dessous.") %>
                     </p>
                 <% } %>
             </div>
 
             <p class="font-body-md text-body-md text-on-surface-variant mb-6 break-words">
-                Indique l'adresse utilisée à l'inscription, un nouveau lien de confirmation te sera envoyé.
+                <%= t("Indique l'adresse utilisée à l'inscription, un nouveau lien de confirmation te sera envoyé.") %>
             </p>
 
             <form action="/verification/renvoyer" method="POST" class="flex flex-col gap-6">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <div>
-                    <label for="resend-email" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Email</label>
+                    <label for="resend-email" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Email") %></label>
                     <input type="email" id="resend-email" name="email" required
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                    Renvoyer le lien
+                    <%= t("Renvoyer le lien") %>
                 </button>
             </form>
 
             <div class="mt-6 text-center font-body-md text-body-md text-on-surface-variant">
-                <a href="/login" class="text-primary font-bold hover:underline">Retour à la connexion</a>
+                <a href="/login" class="text-primary font-bold hover:underline"><%= t("Retour à la connexion") %></a>
             </div>
         </div>
     </main>

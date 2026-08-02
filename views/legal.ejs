@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<%= locale %>">
 <head>
     <%- include('partials/head') %>
 </head>
@@ -10,7 +10,7 @@
     <main id="contenu" tabindex="-1" class="max-w-[900px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6">
             <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight"><%= title %></h1>
-            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Dernière mise à jour : <%= updatedAt %></p>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Dernière mise à jour :") %> <%= updatedAt %></p>
         </header>
 
         <div class="bg-surface brutal-border brutal-shadow p-6 md:p-8 space-y-8 font-body-md text-body-md leading-relaxed">
@@ -19,7 +19,7 @@
 
         <div class="mt-8 text-center">
             <a href="/" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                ← Retour à l'accueil
+                ← <%= t("Retour à l'accueil") %>
             </a>
         </div>
     </main>

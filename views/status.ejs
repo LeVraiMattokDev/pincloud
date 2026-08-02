@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<%= locale %>">
 <head>
     <%- include('partials/head') %>
 </head>
@@ -40,43 +40,43 @@
 
     <main id="contenu" tabindex="-1" class="max-w-[900px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <header class="mb-8 border-b-border-width-thick border-on-surface pb-6">
-            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">État des services</h1>
-            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Disponibilité en temps réel de l'infrastructure PinCloud.</p>
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight"><%= t("État des services") %></h1>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Disponibilité en temps réel de l'infrastructure PinCloud.") %></p>
         </header>
 
         <div class="mb-gutter p-6 brutal-border-thick brutal-shadow <%= statusClasses[worst] %>">
             <p class="font-headline-md text-headline-md uppercase">
                 <% if (openIncidents.length > 0) { %>
-                    Incident en cours
+                    <%= t("Incident en cours") %>
                 <% } else if (worst === 'up') { %>
-                    Tous les systèmes sont opérationnels
+                    <%= t("Tous les systèmes sont opérationnels") %>
                 <% } else if (worst === 'degraded') { %>
-                    Service partiellement dégradé
+                    <%= t("Service partiellement dégradé") %>
                 <% } else if (worst === 'down') { %>
-                    Panne en cours
+                    <%= t("Panne en cours") %>
                 <% } else { %>
-                    Aucun relevé disponible
+                    <%= t("Aucun relevé disponible") %>
                 <% } %>
             </p>
             <% if (components.length > 0 && components[0].checked_at) { %>
                 <p class="font-label-sm text-label-sm uppercase mt-2">
-                    Dernier relevé : <time datetime="<%= new Date(components[0].checked_at).toISOString() %>"><%= new Date(components[0].checked_at).toLocaleString('fr-CH') %></time>
+                    <%= t("Dernier relevé :") %> <time datetime="<%= new Date(components[0].checked_at).toISOString() %>"><%= new Date(components[0].checked_at).toLocaleString(locale === 'en' ? 'en-CH' : 'fr-CH') %></time>
                 </p>
             <% } %>
         </div>
 
         <% if (openIncidents.length > 0) { %>
             <section class="mb-gutter">
-                <h2 class="font-headline-md text-headline-md uppercase mb-4">Incidents en cours</h2>
+                <h2 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Incidents en cours") %></h2>
                 <div class="flex flex-col gap-4">
                     <% openIncidents.forEach(incident => { %>
                         <article class="bg-surface brutal-border brutal-shadow p-5">
                             <div class="flex flex-wrap items-center gap-2 mb-2">
                                 <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase <%= severityClasses[incident.severity] || '' %>">
-                                    <%= severityLabels[incident.severity] || incident.severity %>
+                                    <%= t(severityLabels[incident.severity] || incident.severity) %>
                                 </span>
                                 <time class="font-label-sm text-label-sm text-on-surface-variant" datetime="<%= new Date(incident.started_at).toISOString() %>">
-                                    depuis le <%= new Date(incident.started_at).toLocaleString('fr-CH') %>
+                                    <%= t("depuis le") %> <%= new Date(incident.started_at).toLocaleString(locale === 'en' ? 'en-CH' : 'fr-CH') %>
                                 </time>
                             </div>
                             <h3 class="font-headline-md text-headline-md uppercase break-words"><%= incident.title %></h3>
@@ -90,12 +90,11 @@
         <% } %>
 
         <section class="mb-gutter">
-            <h2 class="font-headline-md text-headline-md uppercase mb-4">Composants</h2>
+            <h2 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Composants") %></h2>
             <% if (components.length === 0) { %>
                 <div class="bg-surface brutal-border brutal-shadow p-6">
                     <p class="font-body-md text-body-md text-on-surface-variant">
-                        Aucun relevé pour l'instant. Les sondes tournent avec la passe de maintenance&nbsp;;
-                        le premier relevé apparaîtra sous peu.
+                        <%- t("Aucun relevé pour l'instant. Les sondes tournent avec la passe de maintenance&nbsp;; le premier relevé apparaîtra sous peu.") %>
                     </p>
                 </div>
             <% } else { %>
@@ -110,20 +109,20 @@
                     <% components.filter(c => c.status !== 'unknown').forEach(component => { %>
                         <li class="bg-surface brutal-border brutal-shadow p-5 flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <span class="font-headline-md text-headline-md uppercase"><%= labels[component.component] || component.component %></span>
+                                <span class="font-headline-md text-headline-md uppercase"><%= t(labels[component.component] || component.component) %></span>
                                 <% if (component.detail) { %>
                                     <span class="block font-label-sm text-label-sm text-on-surface-variant"><%= component.detail %></span>
                                 <% } %>
                             </div>
                             <div class="flex items-center gap-3">
                                 <% if (component.uptime24h !== null && component.uptime24h !== undefined) { %>
-                                    <span class="font-label-sm text-label-sm text-on-surface-variant"><%= component.uptime24h %> % sur 24 h</span>
+                                    <span class="font-label-sm text-label-sm text-on-surface-variant"><%= component.uptime24h %> % <%= t("sur 24 h") %></span>
                                 <% } %>
                                 <% if (component.latency_ms !== null && component.latency_ms !== undefined) { %>
                                     <span class="font-label-sm text-label-sm text-on-surface-variant"><%= component.latency_ms %> ms</span>
                                 <% } %>
                                 <span class="inline-block brutal-border px-3 py-1 font-label-sm text-label-sm uppercase <%= statusClasses[component.status] || '' %>">
-                                    <%= statusLabels[component.status] || component.status %>
+                                    <%= t(statusLabels[component.status] || component.status) %>
                                 </span>
                             </div>
                         </li>
@@ -137,14 +136,14 @@
         %>
         <% if (past.length > 0) { %>
             <section>
-                <h2 class="font-headline-md text-headline-md uppercase mb-4">Incidents des 7 derniers jours</h2>
+                <h2 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Incidents des 7 derniers jours") %></h2>
                 <ul class="flex flex-col gap-3">
                     <% past.forEach(incident => { %>
                         <li class="bg-surface brutal-border p-4">
                             <div class="flex flex-wrap items-baseline justify-between gap-2">
                                 <span class="font-body-md text-body-md font-bold"><%= incident.title %></span>
                                 <span class="font-label-sm text-label-sm text-on-surface-variant">
-                                    Résolu le <%= new Date(incident.resolved_at).toLocaleString('fr-CH') %>
+                                    <%= t("Résolu le") %> <%= new Date(incident.resolved_at).toLocaleString(locale === 'en' ? 'en-CH' : 'fr-CH') %>
                                 </span>
                             </div>
                             <% if (incident.body) { %>
@@ -157,7 +156,7 @@
         <% } %>
 
         <p class="mt-gutter font-label-sm text-label-sm text-on-surface-variant uppercase">
-            Un problème qui n'apparaît pas ici ? <a href="/support/new" class="text-primary underline">Ouvre un ticket</a>.
+            <%= t("Un problème qui n'apparaît pas ici ?") %> <a href="/support/new" class="text-primary underline"><%= t("Ouvre un ticket") %></a>.
         </p>
     </main>
 

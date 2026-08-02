@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<%= locale %>">
 <head>
     <%- include('partials/head') %>
     <meta name="pincloud-currency" content="<%= displayCurrency || 'EUR' %>">
@@ -10,8 +10,8 @@
 
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6">
-            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight"><%= content['configurer.header.title'] %></h1>
-            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2 max-w-2xl"><%= content['configurer.header.subtitle'] %></p>
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight"><%= t(content['configurer.header.title']) %></h1>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2 max-w-2xl"><%= t(content['configurer.header.subtitle']) %></p>
         </header>
 
         <%- include('partials/flash') %>
@@ -24,7 +24,7 @@
                     
                     <!-- Section: Plan Selection -->
                     <section>
-                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">1. Choisir une offre</h2>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4"><%= t("1. Choisir une offre") %></h2>
                         <%
                             let defaultOffer = null;
                             for (const category of categories) {
@@ -48,7 +48,7 @@
                                                        class="relative block bg-surface border-border-width-thin border-on-surface p-5 md:p-6 neo-shadow neo-hover cursor-pointer group transition-all <%= defaultOffer && defaultOffer.slug === offer.slug ? 'selected-plan' : '' %>">
                                                     <input type="radio" name="offer_slug" value="<%= offer.slug %>" class="sr-only peer" <%= defaultOffer && defaultOffer.slug === offer.slug ? 'checked' : '' %>>
                                                     <% if (offer.featured) { %>
-                                                        <div class="absolute -top-3 md:-top-4 right-3 md:right-4 bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-3 py-1 border-border-width-thin border-on-surface">Populaire</div>
+                                                        <div class="absolute -top-3 md:-top-4 right-3 md:right-4 bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-3 py-1 border-border-width-thin border-on-surface"><%= t("Populaire") %></div>
                                                     <% } %>
                                                     <%#
                                                         Le nom de l'offre, pas celui de la catégorie : le <h3> juste
@@ -58,7 +58,7 @@
                                                         conservée : scripts.js la recolore selon la sélection.
                                                     %>
                                                     <div class="plan-category font-label-sm text-label-sm uppercase mb-2"><%= offer.name %></div>
-                                                    <div class="font-headline-lg text-headline-lg mb-4"><%= offer.display_price %><span class="plan-price-suffix font-body-md text-body-md">/mois</span></div>
+                                                    <div class="font-headline-lg text-headline-lg mb-4"><%= offer.display_price %><span class="plan-price-suffix font-body-md text-body-md"><%= t("/mois") %></span></div>
                                                     <ul class="space-y-3 font-body-md text-body-md">
                                                         <% offer.features.forEach(feature => { %>
                                                             <li class="flex items-center gap-2"><span class="plan-check material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span> <%= feature %></li>
@@ -75,7 +75,7 @@
 
                     <!-- Section: Location -->
                     <section>
-                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">2. Choisir la localisation</h2>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4"><%= t("2. Choisir la localisation") %></h2>
                         <div id="location-options" class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                             <% categories.forEach(category => { %>
                                 <% category.offers.forEach(offer => { %>
@@ -97,14 +97,14 @@
 
                     <!-- Section: Server Name -->
                     <section>
-                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">3. Nom du serveur</h2>
-                        <input type="text" name="server_name" required placeholder="ex: mon-serveur-minecraft" 
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4"><%= t("3. Nom du serveur") %></h2>
+                        <input type="text" name="server_name" required placeholder="<%= t('ex: mon-serveur-minecraft') %>"
                                class="w-full bg-surface border-border-width-thin border-on-surface p-4 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm">
                     </section>
 
                     <!-- Section: Billing Period -->
                     <section>
-                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">4. Durée</h2>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4"><%= t("4. Durée") %></h2>
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
                             <% (billingPeriods || []).forEach((period, pIndex) => { %>
                                 <label class="relative flex flex-col items-center p-4 md:p-5 border-border-width-thin border-on-surface bg-surface neo-shadow cursor-pointer hover:bg-surface-variant transition-colors has-[:checked]:bg-primary-container has-[:checked]:border-border-width-thick">
@@ -115,7 +115,7 @@
                                     <% if (parseFloat(period.discount_percent) > 0) { %>
                                         <span class="mt-2 font-label-sm text-label-sm uppercase font-bold bg-secondary-container text-on-secondary-container border-border-width-thin border-on-surface px-2 py-1">-<%= parseFloat(period.discount_percent) %>%</span>
                                     <% } else { %>
-                                        <span class="mt-2 font-label-sm text-label-sm uppercase text-on-surface-variant">Sans réduction</span>
+                                        <span class="mt-2 font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Sans réduction") %></span>
                                     <% } %>
                                 </label>
                             <% }) %>
@@ -124,7 +124,7 @@
 
                     <!-- Section: Extras -->
                     <section>
-                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">5. Options supplémentaires</h2>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4"><%= t("5. Options supplémentaires") %></h2>
                         <%
                             // Libellé de l'unité d'une option-slider (RAM/stockage en Go)
                             function optionUnitLabel(type, v) {
@@ -181,24 +181,24 @@
 
                     <!-- Section: Promo Code -->
                     <section>
-                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4">6. Code promo</h2>
+                        <h2 class="font-headline-md text-headline-md mb-4 md:mb-6 uppercase border-l-border-width-thick border-primary pl-4"><%= t("6. Code promo") %></h2>
                         <div class="flex flex-col sm:flex-row gap-3">
-                            <input type="text" name="promo_code" id="promo-code" placeholder="ex: BIENVENUE10 (optionnel)" maxlength="50"
+                            <input type="text" name="promo_code" id="promo-code" placeholder="<%= t('ex: BIENVENUE10 (optionnel)') %>" maxlength="50"
                                    class="flex-1 bg-surface border-border-width-thin border-on-surface p-4 font-body-md text-body-md uppercase focus:outline-none focus:border-primary neo-shadow-sm">
                             <button type="button" id="promo-apply"
                                     class="font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container neo-shadow-sm neo-hover active:scale-[0.98] transition-all whitespace-nowrap">
-                                Valider
+                                <%= t("Valider") %>
                             </button>
                         </div>
                         <p id="promo-status" class="hidden font-label-sm text-label-sm mt-2 uppercase"></p>
-                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">La réduction s'affiche dans le récapitulatif dès que le code est validé.</p>
+                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("La réduction s'affiche dans le récapitulatif dès que le code est validé.") %></p>
                     </section>
                 </div>
 
                 <!-- Right Column: Order Summary -->
                 <div class="lg:col-span-4">
                     <div class="sticky top-24 md:top-28 border-border-width-thick border-on-surface bg-surface p-5 md:p-6 neo-shadow-lg">
-                        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Récapitulatif</h3>
+                        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Récapitulatif") %></h3>
                         <div class="space-y-4 mb-8 font-body-md text-body-md">
                             <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
                                 <div>
@@ -209,7 +209,7 @@
                             </div>
                             <div id="summary-plan-features" class="border-b-2 border-dashed border-outline-variant pb-2">
                                 <% if (defaultOffer && defaultOffer.features && defaultOffer.features.length > 0) { %>
-                                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Inclus dans l'offre :</div>
+                                    <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Inclus dans l'offre :") %></div>
                                     <ul class="space-y-1">
                                         <% defaultOffer.features.forEach(feature => { %>
                                             <li class="flex items-center gap-2 font-body-md text-body-md">
@@ -222,7 +222,7 @@
                             </div>
                             <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
                                 <div>
-                                    <span class="font-bold block">Localisation</span>
+                                    <span class="font-bold block"><%= t("Localisation") %></span>
                                     <span id="summary-location" class="font-label-sm text-label-sm text-on-surface-variant uppercase"><%= defaultOffer && defaultOffer.locations[0] ? defaultOffer.locations[0].name : '—' %></span>
                                 </div>
                                 <span>-</span>
@@ -232,15 +232,15 @@
                                 <span id="summary-extras-price">0.00</span>
                             </div>
                             <div class="flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2">
-                                <span class="font-bold">Durée</span>
+                                <span class="font-bold"><%= t("Durée") %></span>
                                 <span id="summary-duration" class="font-label-sm text-label-sm uppercase">1 mois</span>
                             </div>
                             <div id="summary-discount-row" class="hidden flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-secondary">
-                                <span class="font-bold">Réduction durée</span>
+                                <span class="font-bold"><%= t("Réduction durée") %></span>
                                 <span id="summary-discount">-0.00</span>
                             </div>
                             <div id="summary-promo-row" class="hidden flex justify-between items-end border-b-2 border-dashed border-outline-variant pb-2 text-secondary">
-                                <span class="font-bold">Code promo <span id="summary-promo-code" class="font-label-sm text-label-sm uppercase"></span></span>
+                                <span class="font-bold"><%= t("Code promo") %> <span id="summary-promo-code" class="font-label-sm text-label-sm uppercase"></span></span>
                                 <span id="summary-promo-discount">-0.00</span>
                             </div>
                         </div>
@@ -254,10 +254,10 @@
                             <label class="flex items-start gap-3 mb-4 p-3 border-border-width-thin border-on-surface bg-surface-container-lowest cursor-pointer">
                                 <input type="checkbox" name="use_credit" value="1" checked class="w-5 h-5 accent-primary mt-0.5">
                                 <span class="font-body-md text-body-md">
-                                    <strong class="uppercase font-label-sm text-label-sm">Utiliser mon crédit</strong>
+                                    <strong class="uppercase font-label-sm text-label-sm"><%= t("Utiliser mon crédit") %></strong>
                                     <span class="block text-on-surface-variant">
-                                        Solde disponible : <strong><%= parseFloat(creditBalance).toFixed(2) %> <%= displayCurrency %></strong>.
-                                        Déduit du montant à payer, dans la limite du total.
+                                        <%= t("Solde disponible :") %> <strong><%= parseFloat(creditBalance).toFixed(2) %> <%= displayCurrency %></strong>.
+                                        <%= t("Déduit du montant à payer, dans la limite du total.") %>
                                     </span>
                                 </span>
                             </label>
@@ -273,23 +273,22 @@
                             <label class="flex items-start gap-3 mb-4 p-3 border-border-width-thin border-on-surface bg-surface-container-lowest cursor-pointer">
                                 <input type="checkbox" name="auto_renew" value="1" class="w-5 h-5 accent-primary mt-0.5">
                                 <span class="font-body-md text-body-md">
-                                    <strong class="uppercase font-label-sm text-label-sm">Renouveler automatiquement</strong>
+                                    <strong class="uppercase font-label-sm text-label-sm"><%= t("Renouveler automatiquement") %></strong>
                                     <span class="block text-on-surface-variant">
-                                        Ta carte est enregistrée et débitée quelques jours avant chaque échéance.
-                                        Résiliable à tout moment depuis la fiche du serveur.
+                                        <%= t("Ta carte est enregistrée et débitée quelques jours avant chaque échéance. Résiliable à tout moment depuis la fiche du serveur.") %>
                                     </span>
                                 </span>
                             </label>
                         <% } %>
 
                         <div class="bg-secondary-container text-on-secondary-container p-4 border-border-width-thin border-on-surface mb-6 flex justify-between items-center">
-                            <span class="font-label-sm text-label-sm uppercase font-bold">Total</span>
+                            <span class="font-label-sm text-label-sm uppercase font-bold"><%= t("Total") %></span>
                             <span id="summary-total" class="font-headline-lg text-headline-lg"><%= defaultOffer ? defaultOffer.display_price : '0.00' %></span>
                         </div>
                         <button id="deploy-btn" type="submit" class="w-full font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface bg-primary text-on-primary neo-shadow neo-hover active:scale-[0.98] transition-all flex justify-center items-center gap-2">
-                            Déployer le serveur <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">rocket_launch</span>
+                            <%= t("Déployer le serveur") %> <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">rocket_launch</span>
                         </button>
-                        <p class="text-center font-label-sm text-label-sm text-on-surface-variant mt-4 uppercase">En déployant, tu acceptes nos CGV.</p>
+                        <p class="text-center font-label-sm text-label-sm text-on-surface-variant mt-4 uppercase"><%= t("En déployant, tu acceptes nos CGV.") %></p>
                     </div>
                 </div>
             </div>

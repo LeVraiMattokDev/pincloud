@@ -12,7 +12,7 @@
             <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true"><%= isError ? 'error' : 'check_circle' %></span>
             <span class="font-body-md text-body-md"><%= flash.message %></span>
         </div>
-        <button type="button" class="js-flash-close absolute top-3 right-3 p-1 leading-none opacity-70 hover:opacity-100 transition-opacity" aria-label="Fermer le message">
+        <button type="button" class="js-flash-close absolute top-3 right-3 p-1 leading-none opacity-70 hover:opacity-100 transition-opacity" aria-label="<%= t('Fermer le message') %>">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
         </button>
     </div>
