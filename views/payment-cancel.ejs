@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<%= locale %>">
 <head>
     <%- include('partials/head') %>
 </head>
@@ -10,13 +10,13 @@
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-16 md:py-24 flex flex-col items-center text-center">
         <div class="border-border-width-thick border-on-surface bg-surface p-8 md:p-12 neo-shadow-lg max-w-xl">
             <span class="material-symbols-outlined text-[64px] text-error mb-4">cancel</span>
-            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4">Paiement annulé</h1>
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4"><%= t("Paiement annulé") %></h1>
             <p class="font-body-lg text-body-lg text-on-surface-variant mb-8">
-                Le paiement de la facture <span class="font-bold text-on-surface"><%= invoice.invoice_number %></span> a été annulé. Aucun montant n'a été débité.
+                <%= t("Le paiement de la facture") %> <span class="font-bold text-on-surface"><%= invoice.invoice_number %></span> <%= t("a été annulé. Aucun montant n'a été débité.") %>
             </p>
             <div class="flex flex-col md:flex-row gap-4 justify-center">
-                <a href="/invoices/<%= invoice.id %>" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Retour à la facture</a>
-                <a href="/invoices" class="inline-block bg-surface text-on-surface font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Mes factures</a>
+                <a href="/invoices/<%= invoice.id %>" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Retour à la facture") %></a>
+                <a href="/invoices" class="inline-block bg-surface text-on-surface font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Mes factures") %></a>
             </div>
         </div>
     </main>

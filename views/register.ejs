@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<%= locale %>">
 <head>
     <%- include('partials/head') %>
 </head>
@@ -10,8 +10,8 @@
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-16 md:py-24 flex justify-center">
         <div class="w-full max-w-md border-border-width-thick border-on-surface bg-surface p-8 neo-shadow-lg">
             <%- include('partials/logo') %>
-            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-2">Inscription</h1>
-            <p class="font-body-md text-body-md text-on-surface-variant mb-8">Crée ton compte client PinCloud.</p>
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-2"><%= t("Inscription") %></h1>
+            <p class="font-body-md text-body-md text-on-surface-variant mb-8"><%= t("Crée ton compte client PinCloud.") %></p>
 
             <% if (error) { %>
                 <div class="mb-6 p-4 border-border-width-thin border-error bg-error-container text-on-error-container font-label-sm text-label-sm uppercase">
@@ -22,62 +22,62 @@
             <form action="/register" method="POST" class="flex flex-col gap-6">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom") %></label>
                     <input type="text" name="name" required value="<%= values.name || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Téléphone</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Téléphone") %></label>
                     <input type="tel" name="phone" required value="<%= values.phone || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Adresse") %></label>
                     <input type="text" name="address" required value="<%= values.address || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ville</label>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Ville") %></label>
                         <input type="text" name="city" required value="<%= values.city || '' %>"
                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     </div>
                     <div>
-                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Code postal</label>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Code postal") %></label>
                         <input type="text" name="postal_code" required value="<%= values.postal_code || '' %>"
                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     </div>
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Pays</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Pays") %></label>
                     <input type="text" name="country" required value="<%= values.country || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Société (optionnel)</label>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Société (optionnel)") %></label>
                         <input type="text" name="company" value="<%= values.company || '' %>"
                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     </div>
                     <div>
-                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">N° TVA (optionnel)</label>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("N° TVA (optionnel)") %></label>
                         <input type="text" name="vat_number" value="<%= values.vat_number || '' %>"
                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     </div>
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Email</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Email") %></label>
                     <input type="email" name="email" required value="<%= values.email || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Mot de passe") %></label>
                     <input type="password" name="password" required minlength="8"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Minimum 8 caractères.</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Minimum 8 caractères.") %></p>
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Confirmer le mot de passe</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Confirmer le mot de passe") %></label>
                     <input type="password" name="password_confirm" required minlength="8"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
@@ -88,7 +88,7 @@
                 %>
                 <% const selectedLanguage = (values && values.language) || locale; %>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Langue / Language</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Langue / Language") %></label>
                     <select name="language"
                             class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         <option value="fr" <%= selectedLanguage === 'en' ? '' : 'selected' %>>Français</option>
@@ -96,7 +96,7 @@
                     </select>
                 </div>
                 <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                    Créer mon compte
+                    <%= t("Créer mon compte") %>
                 </button>
             </form>
 
@@ -107,11 +107,11 @@
                 d'accès immédiat.
             %>
             <p class="mt-6 font-body-md text-body-md text-on-surface-variant break-words">
-                Après l'inscription, un e-mail de confirmation te sera envoyé : le compte devra être confirmé avant de pouvoir être utilisé.
+                <%= t("Après l'inscription, un e-mail de confirmation te sera envoyé : le compte devra être confirmé avant de pouvoir être utilisé.") %>
             </p>
 
             <div class="mt-6 text-center font-body-md text-body-md text-on-surface-variant">
-                Déjà un compte ? <a href="/login" class="text-primary font-bold hover:underline">Se connecter</a>
+                <%= t("Déjà un compte ?") %> <a href="/login" class="text-primary font-bold hover:underline"><%= t("Se connecter") %></a>
             </div>
         </div>
     </main>
