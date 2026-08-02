@@ -12,24 +12,24 @@
         const membreDepuis = account.created_at
             ? new Date(account.created_at).toLocaleDateString('fr-CH', { month: 'long', year: 'numeric' })
             : null;
-        const roleLabels = { client: 'Client', staff: 'Équipe support', admin: 'Administrateur' };
+        const roleLabels = { client: t('Client'), staff: t('Équipe support'), admin: t('Administrateur') };
         const estEquipe = account.role === 'admin' || account.role === 'staff';
 
         // Sommaire : uniquement les sections réellement rendues plus bas, sinon
         // un lien mènerait à une ancre inexistante.
         const sections = [
-            { id: 'informations', label: 'Informations', icon: 'badge' },
-            { id: 'securite', label: 'Sécurité', icon: 'shield' },
-            { id: 'paiement', label: 'Paiement', icon: 'credit_card' },
-            { id: 'api', label: 'Jetons API', icon: 'key' },
+            { id: 'informations', label: t('Informations'), icon: 'badge' },
+            { id: 'securite', label: t('Sécurité'), icon: 'shield' },
+            { id: 'paiement', label: t('Paiement'), icon: 'credit_card' },
+            { id: 'api', label: t('Jetons API'), icon: 'key' },
         ];
-        if (estEquipe) sections.push({ id: 'signature', label: 'Signature support', icon: 'draw' });
+        if (estEquipe) sections.push({ id: 'signature', label: t('Signature support'), icon: 'draw' });
     %>
 
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
         <header class="mb-8 border-b-border-width-thick border-on-surface pb-6">
-            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight">Mon profil</h1>
-            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Tes informations, ta sécurité et ton moyen de paiement.</p>
+            <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight"><%= t("Mon profil") %></h1>
+            <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Tes informations, ta sécurité et ton moyen de paiement.") %></p>
         </header>
 
         <% if (error) { %>
@@ -63,7 +63,7 @@
                             <%= roleLabels[account.role] || account.role %>
                         </span>
                         <% if (membreDepuis) { %>
-                            <span class="font-label-sm text-label-sm text-on-surface-variant">Membre depuis <%= membreDepuis %></span>
+                            <span class="font-label-sm text-label-sm text-on-surface-variant"><%= t("Membre depuis") %> <%= membreDepuis %></span>
                         <% } %>
                     </div>
                 </div>
@@ -71,11 +71,11 @@
 
             <dl class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                    <dt class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Serveurs</dt>
+                    <dt class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%= t("Serveurs") %></dt>
                     <dd class="font-headline-md text-headline-md"><%= stats.servers %></dd>
                 </div>
                 <div class="border-2 border-on-surface px-3 py-2 <%= stats.unpaid_invoices > 0 ? 'bg-error-container text-on-error-container' : 'bg-surface-container-lowest' %>">
-                    <dt class="font-label-sm text-label-sm uppercase <%= stats.unpaid_invoices > 0 ? '' : 'text-on-surface-variant' %> mb-1">Factures à payer</dt>
+                    <dt class="font-label-sm text-label-sm uppercase <%= stats.unpaid_invoices > 0 ? '' : 'text-on-surface-variant' %> mb-1"><%= t("Factures à payer") %></dt>
                     <dd class="font-headline-md text-headline-md">
                         <% if (stats.unpaid_invoices > 0) { %>
                             <a href="/invoices" class="underline"><%= stats.unpaid_invoices %></a>
@@ -83,13 +83,13 @@
                     </dd>
                 </div>
                 <div class="border-2 border-on-surface px-3 py-2 <%= creditBalance > 0 ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-lowest' %>">
-                    <dt class="font-label-sm text-label-sm uppercase <%= creditBalance > 0 ? '' : 'text-on-surface-variant' %> mb-1">Crédit</dt>
+                    <dt class="font-label-sm text-label-sm uppercase <%= creditBalance > 0 ? '' : 'text-on-surface-variant' %> mb-1"><%= t("Crédit") %></dt>
                     <dd class="font-body-lg text-body-lg font-bold">
                         <a href="/parrainage" class="<%= creditBalance > 0 ? 'underline' : '' %>"><%= money(creditBalance) %></a>
                     </dd>
                 </div>
                 <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
-                    <dt class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Tickets ouverts</dt>
+                    <dt class="font-label-sm text-label-sm uppercase text-on-surface-variant mb-1"><%= t("Tickets ouverts") %></dt>
                     <dd class="font-headline-md text-headline-md">
                         <% if (stats.open_tickets > 0) { %>
                             <a href="/support" class="underline"><%= stats.open_tickets %></a>
@@ -106,8 +106,8 @@
             <% if (!account.totp_enabled) { %>
                 <p class="mt-4 p-3 border-border-width-thin border-on-surface bg-surface-container-lowest font-body-md text-body-md">
                     <span class="material-symbols-outlined text-[18px] align-text-bottom" aria-hidden="true">shield</span>
-                    La double authentification n'est pas active.
-                    <a href="#securite" class="text-primary underline">L'activer</a> protège l'accès à tes fichiers et à tes identifiants SFTP.
+                    <%= t("La double authentification n'est pas active.") %>
+                    <a href="#securite" class="text-primary underline"><%= t("L'activer") %></a> <%= t("protège l'accès à tes fichiers et à tes identifiants SFTP.") %>
                 </p>
             <% } %>
         </section>
@@ -130,118 +130,118 @@
                 <% }) %>
                 <a href="/dashboard"
                    class="shrink-0 flex items-center gap-2 px-4 py-3 font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors whitespace-nowrap">
-                    ← Tableau de bord
+                    ← <%= t("Tableau de bord") %>
                 </a>
             </nav>
 
             <div class="flex flex-col gap-gutter min-w-0">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
                 <section id="informations" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
-                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Informations</h2>
-                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Adresse de facturation : elle figure sur tes factures et tes PDF.</p>
+                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Informations") %></h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6"><%= t("Adresse de facturation : elle figure sur tes factures et tes PDF.") %></p>
                 <form action="/profile" method="POST" class="flex flex-col gap-6">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom") %></label>
                             <input type="text" disabled value="<%= account.name %>"
                                    class="w-full bg-surface-container-highest border-border-width-thin border-on-surface p-3 font-body-md text-body-md text-on-surface-variant cursor-not-allowed">
                         </div>
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de compte</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Type de compte") %></label>
                             <input type="text" disabled value="<%= account.role %>"
                                    class="w-full bg-surface-container-highest border-border-width-thin border-on-surface p-3 font-body-md text-body-md text-on-surface-variant cursor-not-allowed uppercase">
                         </div>
                     </div>
                     <div>
-                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Téléphone</label>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Téléphone") %></label>
                         <input type="tel" name="phone" required value="<%= account.phone || '' %>"
                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     </div>
                     <div>
-                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse</label>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Adresse") %></label>
                         <input type="text" name="address" required value="<%= account.address || '' %>"
                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     </div>
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ville</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Ville") %></label>
                             <input type="text" name="city" required value="<%= account.city || '' %>"
                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         </div>
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Code postal</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Code postal") %></label>
                             <input type="text" name="postal_code" required value="<%= account.postal_code || '' %>"
                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         </div>
                     </div>
                     <div>
-                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Pays</label>
+                        <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Pays") %></label>
                         <input type="text" name="country" required value="<%= account.country || '' %>"
                                class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Société (optionnel)</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Société (optionnel)") %></label>
                             <input type="text" name="company" value="<%= account.company || '' %>"
                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         </div>
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">N° TVA (optionnel)</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("N° TVA (optionnel)") %></label>
                             <input type="text" name="vat_number" value="<%= account.vat_number || '' %>"
                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         </div>
                     </div>
                     <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                        Mettre à jour le profil
+                        <%= t("Mettre à jour le profil") %>
                     </button>
                 </form>
                 </section>
 
                 <section id="securite" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
-                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Sécurité</h2>
-                    <p class="font-body-md text-body-md text-on-surface-variant mb-6">Adresse de connexion, mot de passe et double authentification.</p>
+                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Sécurité") %></h2>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-6"><%= t("Adresse de connexion, mot de passe et double authentification.") %></p>
 
-                    <h3 class="font-headline-sm text-headline-sm uppercase mb-4">Changer l'email</h3>
+                    <h3 class="font-headline-sm text-headline-sm uppercase mb-4"><%= t("Changer l'email") %></h3>
                     <form action="/profile/email" method="POST" class="flex flex-col gap-6">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nouvel email</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nouvel email") %></label>
                             <input type="email" name="email" required value="<%= account.email %>"
                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         </div>
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe actuel</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Mot de passe actuel") %></label>
                             <input type="password" name="password" required
                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         </div>
                         <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                            Mettre à jour l'email
+                            <%= t("Mettre à jour l'email") %>
                         </button>
                     </form>
                 </div>
 
                 <div class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
-                    <h3 class="font-headline-sm text-headline-sm uppercase mb-4 pt-6 mt-6 border-t-2 border-dashed border-outline-variant">Changer le mot de passe</h3>
+                    <h3 class="font-headline-sm text-headline-sm uppercase mb-4 pt-6 mt-6 border-t-2 border-dashed border-outline-variant"><%= t("Changer le mot de passe") %></h3>
                     <form action="/profile/password" method="POST" class="flex flex-col gap-6">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe actuel</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Mot de passe actuel") %></label>
                             <input type="password" name="current_password" required
                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         </div>
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nouveau mot de passe</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nouveau mot de passe") %></label>
                             <input type="password" name="new_password" required minlength="8"
                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         </div>
                         <div>
-                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Confirmer le nouveau mot de passe</label>
+                            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Confirmer le nouveau mot de passe") %></label>
                             <input type="password" name="new_password_confirm" required minlength="8"
                                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                         </div>
                         <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                            Mettre à jour le mot de passe
+                            <%= t("Mettre à jour le mot de passe") %>
                         </button>
                     </form>
 
@@ -251,19 +251,18 @@
                         dans l'historique, les journaux du proxy et le Referer.
                     %>
                     <h3 class="font-headline-sm text-headline-sm uppercase mb-4 pt-6 mt-6 border-t-2 border-dashed border-outline-variant">
-                        Double authentification
+                        <%= t("Double authentification") %>
                         <span class="ml-2 inline-block border-border-width-thin border-on-surface px-2 py-0.5 font-label-sm text-label-sm <%= account.totp_enabled ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface-variant' %>">
-                            <%= account.totp_enabled ? 'Active' : 'Inactive' %>
+                            <%= account.totp_enabled ? t('Active') : t('Inactive') %>
                         </span>
                     </h3>
 
                     <%# Codes de secours : affichés une seule fois, ils sont hachés en base. %>
                     <% if (recoveryCodes && recoveryCodes.length > 0) { %>
                         <div class="mb-6 p-4 border-border-width-thick border-on-surface bg-secondary-container text-on-secondary-container neo-shadow">
-                            <p class="font-label-sm text-label-sm uppercase font-bold mb-3">Codes de secours — note-les maintenant</p>
+                            <p class="font-label-sm text-label-sm uppercase font-bold mb-3"><%= t("Codes de secours — note-les maintenant") %></p>
                             <p class="font-body-md text-body-md mb-3">
-                                Chacun ne sert qu'une fois. Ils sont ta seule issue si tu perds ton téléphone&nbsp;;
-                                ils ne seront plus jamais affichés.
+                                <%- t("Chacun ne sert qu'une fois. Ils sont ta seule issue si tu perds ton téléphone&nbsp;; ils ne seront plus jamais affichés.") %>
                             </p>
                             <ul class="grid grid-cols-2 gap-2 font-mono text-body-md">
                                 <% recoveryCodes.forEach(code => { %>
@@ -275,46 +274,45 @@
 
                     <% if (account.totp_enabled) { %>
                         <p class="font-body-md text-body-md text-on-surface-variant mb-4">
-                            Un code de ton application est demandé à chaque connexion.
-                            Il te reste <strong><%= recoveryCodesLeft %></strong> code(s) de secours.
+                            <%= t("Un code de ton application est demandé à chaque connexion.") %>
+                            <%= t("Il te reste") %> <strong><%= recoveryCodesLeft %></strong> <%= t("code(s) de secours.") %>
                         </p>
 
                         <form action="/profile/2fa/recovery-codes" method="POST" class="flex flex-col gap-4 mb-6 pb-6 border-b-2 border-dashed border-outline-variant">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <div>
-                                <label for="rc-password" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe actuel</label>
+                                <label for="rc-password" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Mot de passe actuel") %></label>
                                 <input type="password" id="rc-password" name="password" required autocomplete="current-password"
                                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                             </div>
                             <button type="submit" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                                Régénérer les codes de secours
+                                <%= t("Régénérer les codes de secours") %>
                             </button>
                         </form>
 
                         <form action="/profile/2fa/disable" method="POST" class="flex flex-col gap-4"
-                              data-confirm="Désactiver la double authentification ? Ton compte ne sera plus protégé que par son mot de passe.">
+                              data-confirm="<%= t("Désactiver la double authentification ? Ton compte ne sera plus protégé que par son mot de passe.") %>">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <div>
-                                <label for="d2fa-password" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe actuel</label>
+                                <label for="d2fa-password" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Mot de passe actuel") %></label>
                                 <input type="password" id="d2fa-password" name="password" required autocomplete="current-password"
                                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                             </div>
                             <button type="submit" class="bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all">
-                                Désactiver
+                                <%= t("Désactiver") %>
                             </button>
                         </form>
 
                     <% } else if (totpSetup) { %>
                         <p class="font-body-md text-body-md text-on-surface-variant mb-4">
-                            Scanne ce code avec ton application d'authentification (Google Authenticator, Aegis, 1Password…),
-                            puis saisis le code à 6 chiffres qu'elle affiche.
+                            <%= t("Scanne ce code avec ton application d'authentification (Google Authenticator, Aegis, 1Password…), puis saisis le code à 6 chiffres qu'elle affiche.") %>
                         </p>
                         <div class="mb-4 flex flex-col items-center gap-3">
-                            <img src="<%= totpSetup.qr %>" alt="QR code de configuration" width="240" height="240"
+                            <img src="<%= totpSetup.qr %>" alt="<%= t("QR code de configuration") %>" width="240" height="240"
                                  class="border-border-width-thick border-on-surface bg-surface-container-lowest">
                             <details class="w-full">
                                 <summary class="font-label-sm text-label-sm uppercase cursor-pointer text-on-surface-variant hover:text-primary text-center">
-                                    Impossible de scanner ? Saisie manuelle
+                                    <%= t("Impossible de scanner ? Saisie manuelle") %>
                                 </summary>
                                 <p class="mt-2 p-3 bg-surface-container-lowest border-border-width-thin border-outline-variant font-mono text-body-md break-all text-center"><%= totpSetup.secret %></p>
                             </details>
@@ -322,25 +320,24 @@
                         <form action="/profile/2fa/confirm" method="POST" class="flex flex-col gap-4">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <div>
-                                <label for="totp-token" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Code à 6 chiffres</label>
+                                <label for="totp-token" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Code à 6 chiffres") %></label>
                                 <input type="text" id="totp-token" name="token" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000"
                                        autocomplete="one-time-code"
                                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-mono text-body-md tracking-[0.3em] text-center focus:outline-none focus:border-primary">
                             </div>
                             <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                                Activer
+                                <%= t("Activer") %>
                             </button>
                         </form>
 
                     <% } else { %>
                         <p class="font-body-md text-body-md text-on-surface-variant mb-6">
-                            Un code à usage unique en plus du mot de passe. Ton compte donne accès aux fichiers de tes serveurs,
-                            à tes identifiants SFTP et à ta facturation&nbsp;: le mot de passe seul en est aujourd'hui la seule protection.
+                            <%- t("Un code à usage unique en plus du mot de passe. Ton compte donne accès aux fichiers de tes serveurs, à tes identifiants SFTP et à ta facturation&nbsp;: le mot de passe seul en est aujourd'hui la seule protection.") %>
                         </p>
                         <form action="/profile/2fa/setup" method="POST">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                                Activer la double authentification
+                                <%= t("Activer la double authentification") %>
                             </button>
                         </form>
                     <% } %>
@@ -355,10 +352,9 @@
                     client reconnaisse sa carte.
                 %>
                 <section id="paiement" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
-                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Moyen de paiement</h2>
+                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Moyen de paiement") %></h2>
                     <p class="font-body-md text-body-md text-on-surface-variant mb-6">
-                        Enregistre une carte pour activer le renouvellement automatique de tes serveurs.
-                        La saisie se fait chez Stripe&nbsp;; PinCloud ne voit ni ne conserve ton numéro de carte.
+                        <%- t("Enregistre une carte pour activer le renouvellement automatique de tes serveurs. La saisie se fait chez Stripe&nbsp;; PinCloud ne voit ni ne conserve ton numéro de carte.") %>
                     </p>
 
                     <% if (paymentMethod) { %>
@@ -367,7 +363,7 @@
                                 <strong class="uppercase"><%= paymentMethod.brand %></strong>
                                 •••• <%= paymentMethod.last4 %>
                                 <% if (paymentMethod.exp) { %>
-                                    <span class="text-on-surface-variant">— expire <%= paymentMethod.exp %></span>
+                                    <span class="text-on-surface-variant">— <%= t("expire") %> <%= paymentMethod.exp %></span>
                                 <% } %>
                             </span>
                         </div>
@@ -375,25 +371,25 @@
                             <form action="/profile/payment-method" method="POST" class="flex-1">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                                    Remplacer la carte
+                                    <%= t("Remplacer la carte") %>
                                 </button>
                             </form>
                             <form action="/profile/payment-method/delete" method="POST" class="flex-1"
-                                  data-confirm="Retirer cette carte ? Le renouvellement automatique sera désactivé sur tous tes serveurs.">
+                                  data-confirm="<%= t("Retirer cette carte ? Le renouvellement automatique sera désactivé sur tous tes serveurs.") %>">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="w-full bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-error neo-shadow neo-hover neo-active transition-all">
-                                    Retirer
+                                    <%= t("Retirer") %>
                                 </button>
                             </form>
                         </div>
                         <p class="font-label-sm text-label-sm text-on-surface-variant mt-4">
-                            Le renouvellement s'active serveur par serveur, depuis l'onglet « Abonnement » de chaque serveur.
+                            <%= t("Le renouvellement s'active serveur par serveur, depuis l'onglet « Abonnement » de chaque serveur.") %>
                         </p>
                     <% } else { %>
                         <form action="/profile/payment-method" method="POST">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                                Enregistrer une carte
+                                <%= t("Enregistrer une carte") %>
                             </button>
                         </form>
                     <% } %>
@@ -401,58 +397,58 @@
 
                 <%# Jetons d'API : pour scripter son parc via /api. %>
                 <section id="api" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
-                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Jetons API</h2>
+                    <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Jetons API") %></h2>
                     <p class="font-body-md text-body-md text-on-surface-variant mb-6">
-                        Un jeton permet de piloter tes serveurs en ligne de commande ou depuis un script, sans navigateur.
-                        Il s'authentifie comme toi sur <code class="font-mono">/api</code>, en en-tête <code class="font-mono">Authorization: Bearer &lt;jeton&gt;</code>,
-                        et ne donne jamais plus de droits que ton compte.
+                        <%= t("Un jeton permet de piloter tes serveurs en ligne de commande ou depuis un script, sans navigateur.") %>
+                        <%= t("Il s'authentifie comme toi sur") %> <code class="font-mono">/api</code>, <%= t("en en-tête") %> <code class="font-mono">Authorization: Bearer &lt;jeton&gt;</code>,
+                        <%= t("et ne donne jamais plus de droits que ton compte.") %>
                     </p>
 
                     <% if (typeof newApiToken !== 'undefined' && newApiToken) { %>
                         <div class="mb-6 p-4 border-border-width-thick border-primary bg-primary-container text-on-primary-container neo-shadow">
-                            <p class="font-label-sm text-label-sm uppercase mb-2">Ton nouveau jeton « <%= newApiToken.name %> » — copie-le maintenant, il ne sera plus affiché</p>
+                            <p class="font-label-sm text-label-sm uppercase mb-2"><%= t("Ton nouveau jeton") %> « <%= newApiToken.name %> » — <%= t("copie-le maintenant, il ne sera plus affiché") %></p>
                             <code class="block break-all font-mono text-body-md bg-surface text-on-surface p-3 border-border-width-thin border-on-surface select-all"><%= newApiToken.token %></code>
                         </div>
                     <% } %>
 
                     <form action="/profile/api-tokens" method="POST" class="flex flex-col sm:flex-row gap-3 mb-6">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <label for="api-token-name" class="sr-only">Nom du jeton</label>
-                        <input type="text" id="api-token-name" name="name" maxlength="100" placeholder="Nom (ex. « script de sauvegarde »)"
+                        <label for="api-token-name" class="sr-only"><%= t("Nom du jeton") %></label>
+                        <input type="text" id="api-token-name" name="name" maxlength="100" placeholder="<%= t("Nom (ex. « script de sauvegarde »)") %>"
                                class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                         <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-primary text-on-primary border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
-                            Créer un jeton
+                            <%= t("Créer un jeton") %>
                         </button>
                     </form>
 
                     <% const activeTokens = (apiTokens || []).filter(t => !t.revoked_at); %>
                     <% if (!apiTokens || apiTokens.length === 0) { %>
                         <div class="border-2 border-dashed border-outline-variant p-6 text-center">
-                            <p class="font-body-md text-body-md text-on-surface-variant">Aucun jeton pour l'instant.</p>
+                            <p class="font-body-md text-body-md text-on-surface-variant"><%= t("Aucun jeton pour l'instant.") %></p>
                         </div>
                     <% } else { %>
                         <ul class="space-y-3">
-                            <% apiTokens.forEach(t => { %>
-                                <li class="flex flex-wrap items-center justify-between gap-3 p-3 border-border-width-thin border-on-surface <%= t.revoked_at ? 'bg-surface-variant opacity-70' : 'bg-surface-container-lowest' %>">
+                            <% apiTokens.forEach(token => { %>
+                                <li class="flex flex-wrap items-center justify-between gap-3 p-3 border-border-width-thin border-on-surface <%= token.revoked_at ? 'bg-surface-variant opacity-70' : 'bg-surface-container-lowest' %>">
                                     <div>
-                                        <div class="font-bold"><%= t.name %> <span class="font-mono font-normal text-on-surface-variant"><%= t.token_prefix %>…</span></div>
+                                        <div class="font-bold"><%= token.name %> <span class="font-mono font-normal text-on-surface-variant"><%= token.token_prefix %>…</span></div>
                                         <div class="font-label-sm text-label-sm text-on-surface-variant mt-1">
-                                            Créé le <%= new Date(t.created_at).toLocaleDateString('fr-CH') %>
-                                            · <%= t.last_used_at ? 'dernier usage le ' + new Date(t.last_used_at).toLocaleDateString('fr-CH') : 'jamais utilisé' %>
-                                            <% if (t.revoked_at) { %> · <span class="text-error">révoqué</span><% } %>
+                                            <%= t("Créé le") %> <%= new Date(token.created_at).toLocaleDateString('fr-CH') %>
+                                            · <%= token.last_used_at ? t('dernier usage le') + ' ' + new Date(token.last_used_at).toLocaleDateString('fr-CH') : t('jamais utilisé') %>
+                                            <% if (token.revoked_at) { %> · <span class="text-error"><%= t("révoqué") %></span><% } %>
                                         </div>
                                     </div>
-                                    <% if (!t.revoked_at) { %>
-                                        <form action="/profile/api-tokens/<%= t.id %>/revoke" method="POST"
-                                              data-confirm="Révoquer ce jeton ? Tout script qui l'utilise cessera immédiatement de fonctionner.">
+                                    <% if (!token.revoked_at) { %>
+                                        <form action="/profile/api-tokens/<%= token.id %>/revoke" method="POST"
+                                              data-confirm="<%= t("Révoquer ce jeton ? Tout script qui l'utilise cessera immédiatement de fonctionner.") %>">
                                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                            <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover">Révoquer</button>
+                                            <button type="submit" class="font-label-sm text-label-sm uppercase px-3 py-2 bg-error text-on-error border-2 border-on-surface brutal-shadow-sm brutal-button-hover"><%= t("Révoquer") %></button>
                                         </form>
                                     <% } %>
                                 </li>
                             <% }) %>
                         </ul>
-                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-3 uppercase"><%= activeTokens.length %> / <%= apiTokenMax %> jetons actifs</p>
+                        <p class="font-label-sm text-label-sm text-on-surface-variant mt-3 uppercase"><%= activeTokens.length %> / <%= apiTokenMax %> <%= t("jetons actifs") %></p>
                     <% } %>
                 </section>
 
@@ -463,22 +459,21 @@
                 %>
                 <% if (account.role === 'admin' || account.role === 'staff') { %>
                     <section id="signature" class="border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg scroll-mt-28">
-                        <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4">Signature support</h2>
+                        <h2 class="font-headline-md text-headline-md uppercase mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Signature support") %></h2>
                         <p class="font-body-md text-body-md text-on-surface-variant mb-6">
-                            Ajoutée sous tes réponses aux tickets, séparée du corps du message. Elle est figée à l'envoi&nbsp;:
-                            la modifier ici ne change pas les messages déjà envoyés. Les notes internes n'en portent jamais.
+                            <%- t("Ajoutée sous tes réponses aux tickets, séparée du corps du message. Elle est figée à l'envoi&nbsp;: la modifier ici ne change pas les messages déjà envoyés. Les notes internes n'en portent jamais.") %>
                         </p>
                         <form action="/profile/signature" method="POST" class="flex flex-col gap-6">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <div>
-                                <label for="support_signature" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ta signature</label>
+                                <label for="support_signature" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Ta signature") %></label>
                                 <textarea id="support_signature" name="support_signature" rows="5" maxlength="1000"
                                           placeholder="Marc — Équipe support PinCloud&#10;support@pincloud.ch"
                                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= account.support_signature || '' %></textarea>
-                                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2">1000 caractères maximum. Laisse vide pour ne rien signer.</p>
+                                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2"><%= t("1000 caractères maximum. Laisse vide pour ne rien signer.") %></p>
                             </div>
                             <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                                Enregistrer la signature
+                                <%= t("Enregistrer la signature") %>
                             </button>
                         </form>
                     </section>

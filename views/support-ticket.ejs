@@ -8,22 +8,22 @@
     <%- include('partials/nav', { active: 'support' }) %>
 
     <main id="contenu" tabindex="-1" class="max-w-[900px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
-        <a href="/support<%= ticket.status === 'closed' ? '?vue=archives' : '' %>" class="inline-block mb-4 font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour au support</a>
+        <a href="/support<%= ticket.status === 'closed' ? '?vue=archives' : '' %>" class="inline-block mb-4 font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← <%= t("Retour au support") %></a>
 
         <header class="mb-8 border-b-border-width-thick border-on-surface pb-6">
             <div class="flex flex-wrap items-center gap-2 mb-2">
-                <span class="font-label-sm text-label-sm text-on-surface-variant">Ticket #<%= ticket.id %></span>
+                <span class="font-label-sm text-label-sm text-on-surface-variant"><%= t("Ticket") %> #<%= ticket.id %></span>
                 <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.statusClass(ticket.status) %>">
                     <%= ticketUi.statusLabel(ticket.status) %>
                 </span>
                 <span class="inline-block brutal-border px-2 py-0.5 font-label-sm text-label-sm uppercase <%= ticketUi.priorityClass(ticket.priority) %>">
-                    Priorité <%= ticketUi.priorityLabel(ticket.priority) %>
+                    <%= t("Priorité") %> <%= ticketUi.priorityLabel(ticket.priority) %>
                 </span>
             </div>
             <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight break-words"><%= ticket.subject %></h1>
             <p class="font-label-sm text-label-sm text-on-surface-variant mt-3">
-                Ouvert le <%= ticketUi.fullDate(ticket.created_at) %>
-                <% if (ticket.assigned_to_name) { %> — pris en charge par <strong class="text-on-surface"><%= ticket.assigned_to_name %></strong><% } %>
+                <%= t("Ouvert le") %> <%= ticketUi.fullDate(ticket.created_at) %>
+                <% if (ticket.assigned_to_name) { %> — <%= t("pris en charge par") %> <strong class="text-on-surface"><%= ticket.assigned_to_name %></strong><% } %>
             </p>
         </header>
 
@@ -33,8 +33,8 @@
             <div class="mb-6 p-4 brutal-border brutal-shadow bg-secondary-container text-on-secondary-container flex items-start gap-3">
                 <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">task_alt</span>
                 <p class="font-body-md text-body-md">
-                    <strong>L'équipe a marqué ce ticket comme résolu.</strong>
-                    Si le problème persiste, réponds ci-dessous&nbsp;: le ticket se rouvrira automatiquement.
+                    <strong><%= t("L'équipe a marqué ce ticket comme résolu.") %></strong>
+                    <%- t("Si le problème persiste, réponds ci-dessous&nbsp;: le ticket se rouvrira automatiquement.") %>
                 </p>
             </div>
         <% } %>
@@ -57,12 +57,12 @@
                         <div class="flex flex-wrap justify-between items-baseline gap-2 mb-3 border-b-2 border-dashed border-outline-variant pb-2">
                             <span class="font-label-sm text-label-sm uppercase font-bold">
                                 <% if (isStaff) { %>
-                                    <%= message.user_name %> <span class="text-on-primary-fixed">— Équipe PinCloud</span>
+                                    <%= message.user_name %> <span class="text-on-primary-fixed">— <%= t("Équipe PinCloud") %></span>
                                 <% } else { %>
                                     <%= message.user_name %>
                                 <% } %>
                                 <% if (isFirst) { %>
-                                    <span class="ml-1 font-normal text-on-surface-variant">· demande initiale</span>
+                                    <span class="ml-1 font-normal text-on-surface-variant">· <%= t("demande initiale") %></span>
                                 <% } %>
                             </span>
                             <time datetime="<%= ticketUi.isoDate(message.created_at) %>" title="<%= ticketUi.fullDate(message.created_at) %>"
@@ -88,14 +88,14 @@
 
         <% if (ticket.status !== 'closed') { %>
             <div id="repondre" class="bg-surface brutal-border-thick brutal-shadow p-6">
-                <h2 class="font-headline-md text-headline-md uppercase mb-4">Répondre</h2>
+                <h2 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Répondre") %></h2>
                 <form action="/support/<%= ticket.id %>/messages" method="POST" class="flex flex-col gap-4">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <label for="message" class="sr-only">Ton message</label>
-                    <textarea id="message" name="message" required rows="5" placeholder="Décris ton problème le plus précisément possible : nom du serveur, message d'erreur, heure de l'incident..."
+                    <label for="message" class="sr-only"><%= t("Ton message") %></label>
+                    <textarea id="message" name="message" required rows="5" placeholder="<%= t("Décris ton problème le plus précisément possible : nom du serveur, message d'erreur, heure de l'incident...") %>"
                               class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary neo-shadow-sm"></textarea>
                     <button type="submit" class="self-end bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">
-                        Envoyer
+                        <%= t("Envoyer") %>
                     </button>
                 </form>
             </div>
@@ -104,13 +104,13 @@
             <form action="/support/<%= ticket.id %>/close" method="POST" class="mt-4 text-center">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">
-                    Marquer comme réglé et fermer
+                    <%= t("Marquer comme réglé et fermer") %>
                 </button>
             </form>
         <% } else { %>
             <div class="bg-surface-variant brutal-border brutal-shadow p-6 text-center">
-                <p class="font-label-sm text-label-sm uppercase mb-3">Ce ticket est fermé et archivé.</p>
-                <a href="/support/new" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all">Créer un nouveau ticket</a>
+                <p class="font-label-sm text-label-sm uppercase mb-3"><%= t("Ce ticket est fermé et archivé.") %></p>
+                <a href="/support/new" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 brutal-border brutal-shadow brutal-button-hover transition-all"><%= t("Créer un nouveau ticket") %></a>
             </div>
         <% } %>
     </main>

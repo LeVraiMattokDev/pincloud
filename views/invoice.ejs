@@ -18,69 +18,69 @@
         <%- include('partials/flash') %>
         <header class="mb-8 md:mb-12 border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <div>
-                <a href="/invoices" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour aux factures</a>
-                <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight mt-2">Facture <%= invoice.invoice_number %></h1>
+                <a href="/invoices" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← <%= t("Retour aux factures") %></a>
+                <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase tracking-tight mt-2"><%= t("Facture") %> <%= invoice.invoice_number %></h1>
             </div>
             <div class="flex flex-col items-start md:items-end gap-3">
                 <%# Même vocabulaire que la liste : « En retard » n'est pas un statut en base, c'est une facture impayée dont l'échéance est passée. %>
                 <span class="inline-block border-border-width-thin border-on-surface px-3 py-2 font-label-sm text-label-sm uppercase
                     <%= invoice.is_overdue ? 'bg-error-container text-on-error-container' : invoice.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : invoice.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-tertiary-container text-on-tertiary-container' %>">
-                    <%= invoice.is_overdue ? 'En retard' : invoice.status === 'paid' ? 'Payée' : invoice.status === 'cancelled' ? 'Annulée' : 'À payer' %>
+                    <%= invoice.is_overdue ? t('En retard') : invoice.status === 'paid' ? t('Payée') : invoice.status === 'cancelled' ? t('Annulée') : t('À payer') %>
                 </span>
                 <a href="/invoices/<%= invoice.id %>/pdf" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 brutal-border brutal-shadow brutal-button-hover transition-all">
-                    Télécharger PDF
+                    <%= t("Télécharger PDF") %>
                 </a>
             </div>
         </header>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
             <div class="lg:col-span-2 bg-surface brutal-border brutal-shadow p-6 md:p-8">
-                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Détails</h2>
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2"><%= t("Détails") %></h2>
                 <div class="space-y-4 font-body-md text-body-md">
                     <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                        <span class="text-on-surface-variant">Numéro</span>
+                        <span class="text-on-surface-variant"><%= t("Numéro") %></span>
                         <span class="font-bold"><%= invoice.invoice_number %></span>
                     </div>
                     <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                        <span class="text-on-surface-variant">Description</span>
+                        <span class="text-on-surface-variant"><%= t("Description") %></span>
                         <span class="font-bold"><%= invoice.description || '—' %></span>
                     </div>
                     <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                        <span class="text-on-surface-variant">Date d'émission</span>
+                        <span class="text-on-surface-variant"><%= t("Date d'émission") %></span>
                         <span class="font-bold"><%= new Date(invoice.created_at).toLocaleDateString('fr-CH') %></span>
                     </div>
                     <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                        <span class="text-on-surface-variant">Date d'échéance</span>
+                        <span class="text-on-surface-variant"><%= t("Date d'échéance") %></span>
                         <span class="font-bold">
                             <%= new Date(invoice.due_date).toLocaleDateString('fr-CH') %>
                             <% if (invoice.status === 'unpaid') { %>
                                 <span class="font-label-sm text-label-sm uppercase <%= invoice.is_overdue ? 'text-error' : 'text-on-surface-variant' %>">
-                                    (<%= invoice.is_overdue ? `dépassée de ${Math.abs(invoice.days_to_due)} j` : invoice.days_to_due === 0 ? "aujourd'hui" : `dans ${invoice.days_to_due} j` %>)
+                                    (<%= invoice.is_overdue ? t("dépassée de") + ' ' + Math.abs(invoice.days_to_due) + ' ' + t("j") : invoice.days_to_due === 0 ? t("aujourd'hui") : t("dans") + ' ' + invoice.days_to_due + ' ' + t("j") %>)
                                 </span>
                             <% } %>
                         </span>
                     </div>
                     <% if (invoice.server_name) { %>
                         <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                            <span class="text-on-surface-variant">Serveur concerné</span>
+                            <span class="text-on-surface-variant"><%= t("Serveur concerné") %></span>
                             <span class="font-bold"><%= invoice.server_name %></span>
                         </div>
                     <% } %>
                     <% if (invoice.paid_at) { %>
                         <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                            <span class="text-on-surface-variant">Payée le</span>
+                            <span class="text-on-surface-variant"><%= t("Payée le") %></span>
                             <span class="font-bold"><%= new Date(invoice.paid_at).toLocaleDateString('fr-CH') %></span>
                         </div>
                     <% } %>
                 </div>
 
-                <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-4 border-b-2 border-on-surface pb-2">Articles</h3>
+                <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-4 border-b-2 border-on-surface pb-2"><%= t("Articles") %></h3>
                 <div class="bg-surface-container-lowest brutal-border brutal-shadow-sm overflow-x-auto">
                     <table class="w-full text-left">
                         <thead>
                             <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                                <th class="p-4 font-label-sm text-label-sm uppercase">Description</th>
-                                <th class="p-4 font-label-sm text-label-sm uppercase text-right">Prix</th>
+                                <th class="p-4 font-label-sm text-label-sm uppercase"><%= t("Description") %></th>
+                                <th class="p-4 font-label-sm text-label-sm uppercase text-right"><%= t("Prix") %></th>
                             </tr>
                         </thead>
                         <tbody class="font-body-md text-body-md">
@@ -96,7 +96,7 @@
             </div>
 
             <div class="bg-surface brutal-border brutal-shadow p-6 md:p-8 h-fit">
-                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2">Total</h2>
+                <h2 class="font-headline-md text-headline-md uppercase mb-6 border-b-2 border-on-surface pb-2"><%= t("Total") %></h2>
                 <%
                     // « par mois » était écrit en dur : une facture de 12 mois à
                     // 306.00 EUR s'affichait « 306.00 EUR / par mois ». Le montant
@@ -112,7 +112,7 @@
                 <div class="text-center py-8">
                     <div class="font-headline-lg text-headline-lg text-primary"><%= parseFloat(invoice.amount).toFixed(2) %> <%= invoice.currency %></div>
                     <% if (totalMonths) { %>
-                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2">pour <%= totalMonths %> mois</div>
+                        <div class="font-label-sm text-label-sm uppercase text-on-surface-variant mt-2"><%= t("pour") %> <%= totalMonths %> <%= t("mois") %></div>
                     <% } %>
                 </div>
                 <% if (invoice.status === 'unpaid') { %>
@@ -129,19 +129,19 @@
                             <label class="flex items-start gap-3 mb-4 p-3 border-border-width-thin border-on-surface bg-surface-container-lowest cursor-pointer text-left">
                                 <input type="checkbox" name="use_credit" value="1" checked class="w-5 h-5 accent-primary mt-0.5">
                                 <span class="font-body-md text-body-md">
-                                    <strong class="uppercase font-label-sm text-label-sm">Utiliser mon crédit</strong>
+                                    <strong class="uppercase font-label-sm text-label-sm"><%= t("Utiliser mon crédit") %></strong>
                                     <span class="block text-on-surface-variant">
-                                        Solde : <strong><%= parseFloat(creditBalance).toFixed(2) %> <%= invoice.currency %></strong>
+                                        <%= t("Solde :") %> <strong><%= parseFloat(creditBalance).toFixed(2) %> <%= invoice.currency %></strong>
                                     </span>
                                 </span>
                             </label>
                         <% } %>
                         <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-4 brutal-border brutal-shadow brutal-button-hover transition-all">
-                            Payer par carte
+                            <%= t("Payer par carte") %>
                         </button>
                     </form>
                     <div class="mt-4 p-4 border-border-width-thin border-on-surface bg-surface-container-lowest text-center font-label-sm text-label-sm uppercase text-on-surface-variant">
-                        Paiement sécurisé par carte via Stripe
+                        <%= t("Paiement sécurisé par carte via Stripe") %>
                     </div>
 
                     <%#
@@ -153,12 +153,12 @@
                     <% if (typeof bankDetails !== 'undefined' && bankDetails) { %>
                         <details class="mt-4 border-border-width-thin border-on-surface bg-surface-container-lowest">
                             <summary class="cursor-pointer p-4 font-label-sm text-label-sm uppercase text-on-surface hover:bg-surface-variant transition-colors">
-                                Payer par virement bancaire
+                                <%= t("Payer par virement bancaire") %>
                             </summary>
                             <div class="p-4 pt-0 font-body-md text-body-md text-on-surface-variant">
-                                <p class="mb-3">Indique le numéro de facture <strong class="text-on-surface"><%= invoice.invoice_number %></strong> en référence, pour un rapprochement rapide.</p>
+                                <p class="mb-3"><%= t("Indique le numéro de facture") %> <strong class="text-on-surface"><%= invoice.invoice_number %></strong> <%= t("en référence, pour un rapprochement rapide.") %></p>
                                 <pre class="whitespace-pre-wrap break-words font-body-md text-body-md text-on-surface bg-surface p-3 border-border-width-thin border-on-surface"><%= bankDetails %></pre>
-                                <p class="mt-3 font-label-sm text-label-sm uppercase">Le règlement peut prendre 1 à 3 jours ouvrés à nous parvenir. Le serveur reste actif jusqu'à l'échéance de la facture.</p>
+                                <p class="mt-3 font-label-sm text-label-sm uppercase"><%= t("Le règlement peut prendre 1 à 3 jours ouvrés à nous parvenir. Le serveur reste actif jusqu'à l'échéance de la facture.") %></p>
                             </div>
                         </details>
                     <% } %>
