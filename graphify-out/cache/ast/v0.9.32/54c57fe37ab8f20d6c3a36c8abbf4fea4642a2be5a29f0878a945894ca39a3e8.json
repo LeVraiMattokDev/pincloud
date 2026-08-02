@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_db_add_server_resources_sql", "label": "add-server-resources.sql", "file_type": "code", "source_file": "db/add-server-resources.sql", "source_location": null}, {"id": "servers", "label": "servers", "file_type": "code", "source_file": "", "source_location": "", "origin_file": "$graphify-root$/db/add-server-resources.sql"}], "edges": []}

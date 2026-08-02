@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_db_add_pending_deployment_sql", "label": "add-pending-deployment.sql", "file_type": "code", "source_file": "db/add-pending-deployment.sql", "source_location": null}, {"id": "invoices", "label": "invoices", "file_type": "code", "source_file": "", "source_location": "", "origin_file": "$graphify-root$/db/add-pending-deployment.sql"}], "edges": []}
