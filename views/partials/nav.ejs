@@ -1,7 +1,7 @@
 <!-- Lien d'évitement : premier élément focusable de la page, visible uniquement
      au clavier. Évite de retraverser toute la navigation à chaque page. -->
 <a href="#contenu" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[110] focus:bg-primary focus:text-on-primary focus:font-label-sm focus:text-label-sm focus:uppercase focus:px-4 focus:py-3 focus:border-border-width-thick focus:border-on-surface focus:shadow-[4px_4px_0px_0px_rgba(27,27,27,1)]">
-    Aller au contenu
+    <%= t("Aller au contenu") %>
 </a>
 
 <!-- TopNavBar -->
@@ -13,17 +13,17 @@
         </a>
         
         <div class="hidden md:flex items-center gap-gutter">
-            <a class="<%= active === 'home' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/">Accueil</a>
-            <a class="<%= active === 'configurer' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/configurer">Configurer</a>
-            <a class="<%= active === 'docs' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/docs">Docs</a>
+            <a class="<%= active === 'home' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/"><%= t("Accueil") %></a>
+            <a class="<%= active === 'configurer' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/configurer"><%= t("Configurer") %></a>
+            <a class="<%= active === 'docs' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/docs"><%= t("Docs") %></a>
             <% if (user) { %>
                 <% if (user.role === 'admin' || user.role === 'staff') { %>
-                    <a class="<%= active === 'admin' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/admin">Admin</a>
+                    <a class="<%= active === 'admin' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/admin"><%= t("Admin") %></a>
                 <% } else { %>
-                    <a class="<%= active === 'dashboard' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/dashboard">Espace Client</a>
-                    <a class="<%= active === 'invoices' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/invoices">Factures</a>
-                    <a class="<%= active === 'parrainage' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/parrainage">Parrainage</a>
-                    <a class="<%= active === 'support' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors flex items-center gap-2" href="/support">Support
+                    <a class="<%= active === 'dashboard' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/dashboard"><%= t("Espace Client") %></a>
+                    <a class="<%= active === 'invoices' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/invoices"><%= t("Factures") %></a>
+                    <a class="<%= active === 'parrainage' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors" href="/parrainage"><%= t("Parrainage") %></a>
+                    <a class="<%= active === 'support' ? 'text-primary font-black border-b-border-width-thin border-primary' : 'text-on-surface-variant font-bold hover:text-primary' %> uppercase font-body-md text-body-md tracking-wider transition-colors flex items-center gap-2" href="/support"><%= t("Support") %>
                         <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
                             <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface font-label-sm text-label-sm"><%= openTicketsCount %></span>
                         <% } %>
@@ -33,6 +33,20 @@
         </div>
 
         <div class="hidden md:flex items-center gap-4">
+            <%#
+                Bascule de langue FR / EN. Simples liens GET (aucun JS, aucune
+                dépendance à la CSP) : la route /language/:locale pose le cookie
+                et la session, met à jour users.language si connecté, puis renvoie
+                sur la page courante. La langue active est mise en évidence.
+            %>
+            <div class="flex items-center border-border-width-thin border-on-surface" role="group" aria-label="Langue">
+                <a href="/language/fr" aria-label="<%= t('Changer la langue en français') %>"
+                   <%- locale === 'fr' ? 'aria-current="true"' : '' %>
+                   class="px-3 py-2 font-label-sm text-label-sm uppercase transition-colors <%= locale === 'fr' ? 'bg-primary text-on-primary font-black' : 'text-on-surface-variant hover:text-primary' %>">FR</a>
+                <a href="/language/en" aria-label="<%= t('Changer la langue en anglais') %>"
+                   <%- locale === 'en' ? 'aria-current="true"' : '' %>
+                   class="px-3 py-2 font-label-sm text-label-sm uppercase transition-colors <%= locale === 'en' ? 'bg-primary text-on-primary font-black' : 'text-on-surface-variant hover:text-primary' %>">EN</a>
+            </div>
             <%#
                 Bascule de thème. Pas de gestionnaire inline (scriptSrcAttr est
                 à 'none') : scripts.js branche l'écouteur sur data-theme-toggle.
@@ -60,12 +74,12 @@
                 </a>
                 <form action="/logout" method="POST" class="inline">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="font-label-sm text-label-sm uppercase text-on-surface hover:text-primary transition-colors px-3 py-2">Déconnexion</button>
+                    <button type="submit" class="font-label-sm text-label-sm uppercase text-on-surface hover:text-primary transition-colors px-3 py-2"><%= t("Déconnexion") %></button>
                 </form>
             <% } else { %>
-                <a href="/login" class="font-label-sm text-label-sm uppercase text-on-surface hover:text-primary transition-colors px-3 py-2">Connexion</a>
+                <a href="/login" class="font-label-sm text-label-sm uppercase text-on-surface hover:text-primary transition-colors px-3 py-2"><%= t("Connexion") %></a>
                 <a href="/register" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                    <span class="material-symbols-outlined text-[18px]">person_add</span> S'enregistrer
+                    <span class="material-symbols-outlined text-[18px]">person_add</span> <%= t("S'enregistrer") %>
                 </a>
             <% } %>
         </div>
@@ -77,17 +91,17 @@
 
     <!-- Mobile Menu -->
     <div id="mobile-menu" class="hidden-menu md:hidden absolute top-full left-0 w-full bg-surface-container border-b-border-width-thick border-on-surface shadow-[4px_4px_0px_0px_rgba(27,27,27,1)] px-margin-mobile py-4 flex flex-col gap-3">
-        <a class="<%= active === 'home' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/">Accueil</a>
-        <a class="<%= active === 'configurer' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/configurer">Configurer</a>
-        <a class="<%= active === 'docs' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/docs">Docs</a>
+        <a class="<%= active === 'home' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/"><%= t("Accueil") %></a>
+        <a class="<%= active === 'configurer' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/configurer"><%= t("Configurer") %></a>
+        <a class="<%= active === 'docs' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/docs"><%= t("Docs") %></a>
         <% if (user) { %>
             <% if (user.role === 'admin' || user.role === 'staff') { %>
-                <a class="<%= active === 'admin' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/admin">Admin</a>
+                <a class="<%= active === 'admin' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/admin"><%= t("Admin") %></a>
             <% } else { %>
-                <a class="<%= active === 'dashboard' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/dashboard">Espace Client</a>
-                <a class="<%= active === 'invoices' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/invoices">Factures</a>
-                <a class="<%= active === 'parrainage' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/parrainage">Parrainage</a>
-                <a class="<%= active === 'support' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2 flex items-center gap-2" href="/support">Support
+                <a class="<%= active === 'dashboard' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/dashboard"><%= t("Espace Client") %></a>
+                <a class="<%= active === 'invoices' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/invoices"><%= t("Factures") %></a>
+                <a class="<%= active === 'parrainage' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2" href="/parrainage"><%= t("Parrainage") %></a>
+                <a class="<%= active === 'support' ? 'text-primary font-black' : 'text-on-surface-variant font-bold' %> uppercase font-body-md text-body-md tracking-wider border-b border-on-surface pb-2 flex items-center gap-2" href="/support"><%= t("Support") %>
                     <% if (typeof openTicketsCount !== 'undefined' && openTicketsCount > 0) { %>
                         <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-primary text-on-primary border-border-width-thin border-on-surface font-label-sm text-label-sm"><%= openTicketsCount %></span>
                     <% } %>
@@ -100,10 +114,19 @@
                 <span aria-hidden="true" class="w-6 h-6 shrink-0 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container flex items-center justify-center text-[10px] font-bold">
                     <%= ticketUi.initials(user.name) %>
                 </span>
-                Mon profil
+                <%= t("Mon profil") %>
             </a>
         <% } %>
         <div class="flex flex-col gap-2 mt-2">
+            <%# Bascule de langue FR / EN, comme en bureau. %>
+            <div class="flex items-stretch border-border-width-thin border-on-surface" role="group" aria-label="Langue">
+                <a href="/language/fr" aria-label="<%= t('Changer la langue en français') %>"
+                   <%- locale === 'fr' ? 'aria-current="true"' : '' %>
+                   class="flex-1 text-center px-3 py-3 font-label-sm text-label-sm uppercase transition-colors <%= locale === 'fr' ? 'bg-primary text-on-primary font-black' : 'text-on-surface hover:text-primary' %>">Français</a>
+                <a href="/language/en" aria-label="<%= t('Changer la langue en anglais') %>"
+                   <%- locale === 'en' ? 'aria-current="true"' : '' %>
+                   class="flex-1 text-center px-3 py-3 font-label-sm text-label-sm uppercase transition-colors <%= locale === 'en' ? 'bg-primary text-on-primary font-black' : 'text-on-surface hover:text-primary' %>">English</a>
+            </div>
             <%# Même bascule qu'en bureau : sur mobile aussi le thème doit se choisir. %>
             <button type="button" data-theme-toggle aria-pressed="false"
                     class="w-full text-center font-label-sm text-label-sm uppercase text-on-surface border-border-width-thin border-on-surface bg-surface py-3 neo-shadow flex items-center justify-center gap-2">
@@ -113,13 +136,13 @@
             <% if (user) { %>
                 <form action="/logout" method="POST" class="w-full">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="w-full text-center font-label-sm text-label-sm uppercase text-on-surface border-border-width-thin border-on-surface bg-surface py-3 neo-shadow">Déconnexion</button>
+                    <button type="submit" class="w-full text-center font-label-sm text-label-sm uppercase text-on-surface border-border-width-thin border-on-surface bg-surface py-3 neo-shadow"><%= t("Déconnexion") %></button>
                 </form>
             <% } else { %>
-                <a href="/login" class="w-full text-center font-label-sm text-label-sm uppercase text-on-surface border-border-width-thin border-on-surface bg-surface py-3 neo-shadow">Connexion</a>
+                <a href="/login" class="w-full text-center font-label-sm text-label-sm uppercase text-on-surface border-border-width-thin border-on-surface bg-surface py-3 neo-shadow"><%= t("Connexion") %></a>
             <% } %>
             <a href="/register" class="w-full text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow flex items-center justify-center gap-2">
-                <span class="material-symbols-outlined text-[18px]">person_add</span> S'enregistrer
+                <span class="material-symbols-outlined text-[18px]">person_add</span> <%= t("S'enregistrer") %>
             </a>
         </div>
     </div>

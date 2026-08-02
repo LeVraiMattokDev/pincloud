@@ -1678,6 +1678,50 @@ router.post(
     }
 );
 
+// POST /admin/users/:id/verification
+//
+// Bascule le statut de vérification de l'adresse e-mail (email_verified_at).
+// Réservé aux administrateurs : la garde globale en tête de ce routeur bloque
+// déjà le staff sur toute requête mutante de /users. C'est la porte de secours
+// quand l'envoi d'e-mails est coupé — un admin valide alors le compte à la main.
+router.post(
+    "/users/:id/verification",
+    ...validateId("/admin/users", "Utilisateur introuvable."),
+    [body("action").isIn(["verify", "unverify"]).withMessage("Action invalide.")],
+    async (req, res, next) => {
+        const id = parseInt(req.params.id, 10);
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/users/${id}/edit`);
+        }
+
+        try {
+            const exists = await query("SELECT id FROM users WHERE id = $1", [id]);
+            if (exists.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Utilisateur introuvable." };
+                return res.redirect("/admin/users");
+            }
+
+            if (req.body.action === "verify") {
+                // COALESCE : ne réécrit pas l'horodatage d'un compte déjà vérifié.
+                await query(
+                    "UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = $1",
+                    [id]
+                );
+                req.session.flash = { type: "success", message: "Adresse marquée comme vérifiée." };
+            } else {
+                await query("UPDATE users SET email_verified_at = NULL WHERE id = $1", [id]);
+                req.session.flash = { type: "success", message: "Vérification retirée : le compte devra reconfirmer son adresse." };
+            }
+
+            res.redirect(`/admin/users/${id}/edit`);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
 // ---------------------- OFFERS ----------------------
 
 // GET /admin/offers

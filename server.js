@@ -10,6 +10,7 @@ const engine = require("ejs-mate");
 const { pool } = require("./config/database");
 const { setUser } = require("./middleware/auth");
 const { csrfProtection } = require("./middleware/csrf");
+const { localeMiddleware } = require("./lib/i18n");
 
 const authRoutes = require("./routes/auth");
 const publicRoutes = require("./routes/public");
@@ -147,6 +148,11 @@ app.use((req, res, next) => {
 // Set current user in locals
 app.use(setUser);
 
+// Internationalisation : résout la locale (utilisateur connecté -> session ->
+// cookie -> 'fr') et expose res.locals.locale et res.locals.t à tous les
+// rendus. Monté APRÈS setUser, dont il lit res.locals.user.language.
+app.use(localeMiddleware);
+
 // Rate limiting
 // Les limiteurs ne comptent que les requêtes mutantes : charger le formulaire
 // (GET) ne doit pas consommer le quota de tentatives.
@@ -265,6 +271,11 @@ app.use((err, req, res, next) => {
     res.locals.csrfToken = res.locals.csrfToken || "";
     res.locals.openTicketsCount = res.locals.openTicketsCount || 0;
     res.locals.flash = res.locals.flash || null;
+    // Une erreur survenue avant localeMiddleware laisse t/locale absents : les
+    // partials (nav, footer) les utilisent, on pose donc un repli neutre (texte
+    // renvoyé tel quel) plutôt que de casser le rendu de la page d'erreur.
+    res.locals.locale = res.locals.locale || "fr";
+    res.locals.t = res.locals.t || ((text) => text);
 
     res.status(status);
 

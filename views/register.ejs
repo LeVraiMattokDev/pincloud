@@ -81,20 +81,34 @@
                     <input type="password" name="password_confirm" required minlength="8"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
+                <%#
+                    Langue de l'interface, pré-remplie sur la locale courante
+                    (choix de bascule ou cookie). Réaffiche la valeur soumise si
+                    le formulaire revient en erreur.
+                %>
+                <% const selectedLanguage = (values && values.language) || locale; %>
+                <div>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Langue / Language</label>
+                    <select name="language"
+                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
+                        <option value="fr" <%= selectedLanguage === 'en' ? '' : 'selected' %>>Français</option>
+                        <option value="en" <%= selectedLanguage === 'en' ? 'selected' : '' %>>English</option>
+                    </select>
+                </div>
                 <button type="submit" class="w-full bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
                     Créer mon compte
                 </button>
             </form>
 
-            <% if (typeof emailVerification === 'undefined' || emailVerification) { %>
-                <p class="mt-6 font-body-md text-body-md text-on-surface-variant break-words">
-                    Après l'inscription, un e-mail de confirmation te sera envoyé : le compte devra être confirmé avant de pouvoir être utilisé.
-                </p>
-            <% } else { %>
-                <p class="mt-6 font-body-md text-body-md text-on-surface-variant break-words">
-                    Ton compte est actif immédiatement après l'inscription : tu accèdes à ton espace client sans étape de confirmation.
-                </p>
-            <% } %>
+            <%#
+                La confirmation d'adresse est désormais TOUJOURS obligatoire : le
+                compte est créé en attente et la connexion reste refusée tant que
+                l'adresse n'est pas confirmée. Le message ne promet donc plus
+                d'accès immédiat.
+            %>
+            <p class="mt-6 font-body-md text-body-md text-on-surface-variant break-words">
+                Après l'inscription, un e-mail de confirmation te sera envoyé : le compte devra être confirmé avant de pouvoir être utilisé.
+            </p>
 
             <div class="mt-6 text-center font-body-md text-body-md text-on-surface-variant">
                 Déjà un compte ? <a href="/login" class="text-primary font-bold hover:underline">Se connecter</a>

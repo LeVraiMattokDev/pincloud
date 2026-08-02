@@ -60,7 +60,7 @@ async function setUser(req, res, next) {
     let user;
     try {
         const result = await query(
-            "SELECT id, email, name, role, active FROM users WHERE id = $1",
+            "SELECT id, email, name, role, active, language FROM users WHERE id = $1",
             [req.session.userId]
         );
         user = result.rows[0];
@@ -88,6 +88,9 @@ async function setUser(req, res, next) {
         email: user.email,
         name: user.name,
         role: user.role,
+        // Exposé pour la résolution de locale (lib/i18n resolveLocale) : la
+        // langue de l'utilisateur connecté prime sur session/cookie.
+        language: user.language,
     };
 
     // Badge support : nombre de tickets actifs du client.

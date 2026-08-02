@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<%= locale %>">
 <head>
     <%- include('partials/head') %>
 </head>
@@ -35,17 +35,22 @@
         <div class="flex flex-col gap-6 z-10 max-w-3xl">
             <div class="inline-flex items-center gap-2 border-border-width-thin border-on-surface px-4 py-2 bg-secondary-container text-on-secondary-container w-fit font-label-sm text-label-sm uppercase mx-auto">
                 <span class="material-symbols-outlined text-[18px]">verified</span>
-                <%= content['home.hero.badge'] %>
+                <%#
+                    Contenu CMS (français en base) traduit à la volée : t() rend
+                    la version anglaise si la clé — le texte français lui-même —
+                    existe dans locales/en, sinon le français d'origine.
+                %>
+                <%= t(content['home.hero.badge']) %>
             </div>
             <h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-surface uppercase">
-                <%- richText(content['home.hero.title']) %>
+                <%- richText(t(content['home.hero.title'])) %>
             </h1>
             <p class="font-body-lg text-body-lg text-on-surface-variant max-w-md mx-auto">
-                <%= content['home.hero.description'] %>
+                <%= t(content['home.hero.description']) %>
             </p>
             <div class="flex flex-col sm:flex-row gap-4 mt-4 justify-center">
-                <a href="/configurer" class="text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= content['home.hero.primary_cta'] %></a>
-                <a href="#features" class="text-center bg-surface-container-lowest text-on-surface font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= content['home.hero.secondary_cta'] %></a>
+                <a href="/configurer" class="text-center bg-primary text-on-primary font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t(content['home.hero.primary_cta']) %></a>
+                <a href="#features" class="text-center bg-surface-container-lowest text-on-surface font-label-sm text-label-sm uppercase px-8 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t(content['home.hero.secondary_cta']) %></a>
             </div>
         </div>
     </header>
@@ -54,8 +59,8 @@
     <section id="features" class="bg-surface-container border-y-border-width-thick border-on-surface py-16 md:py-24">
         <div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop">
             <div class="flex flex-col items-center mb-12 md:mb-16 text-center">
-                <h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4"><%= content['home.features.title'] %></h2>
-                <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl"><%= content['home.features.description'] %></p>
+                <h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface uppercase mb-4"><%= t(content['home.features.title']) %></h2>
+                <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl"><%= t(content['home.features.description']) %></p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter">
                 <% for (let i = 1; i <= 4; i++) { %>
