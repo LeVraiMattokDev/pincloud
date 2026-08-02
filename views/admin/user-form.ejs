@@ -106,6 +106,34 @@
         </div>
     </form>
 </div>
+
+<%#
+    Statut de vérification de l'adresse e-mail. Réservé aux administrateurs
+    (même bloc `user.role === 'admin'`). Depuis que la vérification est
+    obligatoire à l'inscription, c'est la porte de secours quand l'envoi
+    d'e-mails est coupé : l'admin peut valider (ou retirer) la vérification à la
+    main. La bascule bascule simplement email_verified_at.
+%>
+<% if (userEdit) { %>
+    <% const emailVerified = !!userEdit.email_verified_at; %>
+    <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">
+        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Vérification de l'adresse e-mail</h3>
+        <div class="mb-6 p-4 border-border-width-thin border-on-surface flex flex-wrap justify-between items-center gap-3 <%= emailVerified ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container' %>">
+            <span class="font-label-sm text-label-sm uppercase font-bold">Statut</span>
+            <span class="font-label-sm text-label-sm uppercase font-bold"><%= emailVerified ? 'Vérifiée' : 'Non vérifiée' %></span>
+        </div>
+        <p class="font-body-md text-body-md text-on-surface-variant mb-4 break-words">
+            Un compte non vérifié ne peut pas se connecter (les comptes staff et administrateur sont exemptés). Utilise ce contrôle comme porte de secours quand l'envoi d'e-mails est indisponible.
+        </p>
+        <form action="/admin/users/<%= userEdit.id %>/verification" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="action" value="<%= emailVerified ? 'unverify' : 'verify' %>">
+            <button type="submit" class="<%= emailVerified ? 'bg-surface-container-highest text-on-surface' : 'bg-primary text-on-primary' %> font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                <%= emailVerified ? 'Marquer comme non vérifiée' : 'Marquer comme vérifiée' %>
+            </button>
+        </form>
+    </div>
+<% } %>
 <% } else { %>
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mb-gutter">
     <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Informations (lecture seule)</h3>

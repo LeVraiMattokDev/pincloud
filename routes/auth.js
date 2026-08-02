@@ -8,8 +8,76 @@ const { getSetting } = require("../lib/settings");
 const mailer = require("../lib/mailer");
 const verification = require("../lib/verification");
 const twofactor = require("../lib/twofactor");
+const { SUPPORTED_LOCALES, DEFAULT_LOCALE, isSupported } = require("../lib/i18n");
 
 const router = express.Router();
+
+// Normalise une langue reçue d'un formulaire : renvoie une valeur sûre de
+// SUPPORTED_LOCALES, avec repli sur le défaut. Empêche qu'un champ falsifié
+// n'écrive n'importe quoi dans users.language (la contrainte CHECK en base
+// refuserait de toute façon, mais on préfère un repli propre à un 500).
+function normalizeLanguage(value) {
+    return isSupported(value) ? value : DEFAULT_LOCALE;
+}
+
+// Cible de redirection après un changement de langue : on ne suit le Referer
+// que s'il est de MÊME ORIGINE, et on n'en garde que le chemin. Sans ce filtre,
+// /language/:locale?… serait une redirection ouverte (l'attaquant choisit le
+// Referer). En cas de doute, retour à l'accueil.
+function sameSiteRedirect(req) {
+    const referer = req.get("Referer");
+    if (!referer) return "/";
+    try {
+        const url = new URL(referer);
+        if (url.host === req.get("Host")) {
+            return url.pathname + url.search;
+        }
+    } catch (err) {
+        // Referer illisible : on ignore.
+    }
+    return "/";
+}
+
+// GET /language/:locale — bascule de langue (comme la bascule de thème).
+// Volontairement un simple lien GET : fonctionne sans JavaScript et respecte la
+// CSP (aucun script inline). Pose le cookie « locale » (1 an) ET
+// req.session.locale ; si un utilisateur est connecté, met aussi à jour
+// users.language pour que le choix le suive d'un appareil à l'autre.
+router.get("/language/:locale", async (req, res) => {
+    const locale = req.params.locale;
+    if (!isSupported(locale)) {
+        // Langue inconnue : on ne pose rien et on revient à l'accueil.
+        return res.redirect("/");
+    }
+
+    // httpOnly:false assumé : cohérent avec le choix de thème (côté client) et
+    // sans enjeu de sécurité (une préférence de langue n'est pas un secret).
+    res.cookie("locale", locale, {
+        maxAge: 365 * 24 * 60 * 60 * 1000, // 1 an
+        httpOnly: false,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+    });
+
+    if (req.session) req.session.locale = locale;
+
+    if (req.session && req.session.userId) {
+        try {
+            await query("UPDATE users SET language = $1 WHERE id = $2", [locale, req.session.userId]);
+        } catch (err) {
+            console.error("[Langue] Mise à jour de users.language impossible :", err.message);
+        }
+    }
+
+    const target = sameSiteRedirect(req);
+    // On attend la sauvegarde de session pour que req.session.locale soit
+    // persisté avant que la page suivante ne le lise.
+    if (req.session) {
+        return req.session.save(() => res.redirect(target));
+    }
+    return res.redirect(target);
+});
 
 // Hash factice (coût 12, comme les vrais) utilisé quand l'email est inconnu.
 // Sans lui, la réponse est immédiate pour un compte inexistant et ~200 ms plus
@@ -209,7 +277,14 @@ router.post(
             // Adresse non confirmée : accès refusé. Le message n'est affiché
             // qu'après une vérification réussie du mot de passe, il ne révèle
             // donc rien de plus que ce que sait déjà le titulaire du compte.
-            if (!verification.isVerified(user)) {
+            //
+            // Les comptes admin/staff sont exemptés : ils ne passent jamais par
+            // l'inscription publique (ils sont créés par le seed ou depuis
+            // l'admin) et ne reçoivent donc pas d'e-mail de vérification. Sans
+            // cette exemption, un compte interne créé sans email_verified_at
+            // resterait verrouillé hors de son propre panel.
+            const isStaffOrAdmin = user.role === "admin" || user.role === "staff";
+            if (!isStaffOrAdmin && !verification.isVerified(user)) {
                 return res.status(403).render("login", {
                     title: "Connexion",
                     error: UNVERIFIED_LOGIN_MESSAGE,
@@ -235,6 +310,10 @@ router.post(
                 userEmail: user.email,
                 userName: user.name,
                 userRole: user.role,
+                // Pose la locale de session depuis la langue du compte : dès la
+                // première page après connexion, l'interface est dans la bonne
+                // langue même avant que le cookie ne soit relu.
+                locale: normalizeLanguage(user.language),
             }, (sessionErr) => {
                 if (sessionErr) {
                     console.error("Session regenerate error", sessionErr);
@@ -363,6 +442,7 @@ router.post(
                 userEmail: user.email,
                 userName: user.name,
                 userRole: user.role,
+                locale: normalizeLanguage(user.language),
             }, (sessionErr) => {
                 if (sessionErr) {
                     console.error("Session regenerate error", sessionErr);
@@ -456,6 +536,9 @@ router.post(
             phone, address, city, postal_code, country, company, vat_number,
         } = req.body;
 
+        // Langue choisie à l'inscription : normalisée ('fr'/'en', défaut 'fr').
+        const language = normalizeLanguage(req.body.language);
+
         try {
             const existing = await query("SELECT id FROM users WHERE email = $1", [email]);
             if (existing.rows.length > 0) {
@@ -470,52 +553,46 @@ router.post(
             const result = await query(
                 `INSERT INTO users (
                     email, password_hash, name, role, active,
-                    phone, address, city, postal_code, country, company, vat_number
-                ) VALUES ($1, $2, $3, 'client', true, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-                [email, hash, name, phone, address, city, postal_code, country, company || null, vat_number || null]
+                    phone, address, city, postal_code, country, company, vat_number, language
+                ) VALUES ($1, $2, $3, 'client', true, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+                [email, hash, name, phone, address, city, postal_code, country, company || null, vat_number || null, language]
             );
 
             // Le rôle n'est jamais lu depuis req.body : il est figé à 'client'
             // dans la requête INSERT ci-dessus, une escalade par champ caché est
             // donc impossible.
             const userId = result.rows[0].id;
-            const sent = await sendVerificationEmail({ id: userId, email, name });
 
-            if (sent.sent) {
-                // Compte en attente : aucune session n'est ouverte tant que
-                // l'adresse n'est pas confirmée.
-                return res.render("verify-sent", { title: "Confirme ton adresse", email });
+            // VÉRIFICATION TOUJOURS OBLIGATOIRE. Le compte est créé NON vérifié
+            // (email_verified_at reste NULL) et AUCUNE session n'est ouverte,
+            // quel que soit l'état de l'envoi d'e-mails :
+            //   - envoi actif  : le lien de confirmation part maintenant ;
+            //   - envoi coupé  : le compte reste en attente, un administrateur
+            //     pourra le vérifier à la main (fiche utilisateur du panel).
+            // Dans les deux cas la page verify-sent est affichée : on ne
+            // contourne plus jamais la confirmation.
+            const sent = await sendVerificationEmail({ id: userId, email, name });
+            if (!sent.sent) {
+                console.warn(
+                    `[Auth] Compte ${email} créé en attente de vérification : envoi d'e-mail indisponible (${sent.reason}). ` +
+                    "Un administrateur peut le vérifier manuellement depuis /admin, ou active MAIL_ENABLED + SMTP."
+                );
             }
 
-            // NE VERROUILLE PERSONNE (2/2) : si l'envoi d'e-mails est indisponible
-            // (MAIL_ENABLED à false — la valeur par défaut —, SMTP non configuré,
-            // gabarit désactivé, serveur SMTP en panne), exiger une confirmation
-            // rendrait l'inscription impossible pour tout le monde. Le compte est
-            // donc créé déjà vérifié et l'utilisateur connecté comme avant.
-            console.warn(
-                `[Auth] Vérification e-mail contournée pour ${email} : envoi indisponible (${sent.reason}). ` +
-                "Le compte est créé déjà vérifié — active MAIL_ENABLED et la configuration SMTP " +
-                "pour que la confirmation d'adresse s'applique."
-            );
-            await verification.clearVerificationTokens(userId);
-            await verification.markVerified(userId);
-
-            return startSession(req, {
-                userId,
-                userEmail: email,
-                userName: name,
-                userRole: "client",
-            }, (sessionErr) => {
-                if (sessionErr) {
-                    console.error("Session regenerate error", sessionErr);
-                    return res.status(500).render("register", {
-                        title: "Inscription",
-                        error: "Une erreur est survenue lors de l'inscription.",
-                        values: req.body,
-                    });
-                }
-                return res.redirect("/dashboard");
+            // La locale suit le choix d'inscription pour la page verify-sent et
+            // les suivantes, même sans session ouverte (cookie + session.locale).
+            res.cookie("locale", language, {
+                maxAge: 365 * 24 * 60 * 60 * 1000,
+                httpOnly: false,
+                sameSite: "lax",
+                secure: process.env.NODE_ENV === "production",
+                path: "/",
             });
+            req.session.locale = language;
+
+            return req.session.save(() =>
+                res.render("verify-sent", { title: "Confirme ton adresse", email, mailEnabled: sent.sent })
+            );
         } catch (err) {
             console.error("Register error", err);
             return res.status(500).render("register", {
