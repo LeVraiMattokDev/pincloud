@@ -2,8 +2,8 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Contenu du site</h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Modifie les textes affichés sur les pages publiques.</p>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Contenu du site") %></h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Modifie les textes affichés sur les pages publiques.") %></p>
     </div>
 </header>
 
@@ -14,13 +14,13 @@
 
     <% 
     const sections = [
-        { key: 'home.hero', label: 'Hero (accueil)' },
-        { key: 'home.features', label: 'Features (accueil)' },
-        { key: 'home.pricing', label: 'Pricing (accueil)' },
-        { key: 'home.cta', label: 'CTA (accueil)' },
-        { key: 'configurer.header', label: 'Page configurer' },
-        { key: 'configurer.extras', label: 'Extras (configurer)' },
-        { key: 'global.footer', label: 'Footer global' },
+        { key: 'home.hero', label: t('Hero (accueil)') },
+        { key: 'home.features', label: t('Features (accueil)') },
+        { key: 'home.pricing', label: t('Pricing (accueil)') },
+        { key: 'home.cta', label: t('CTA (accueil)') },
+        { key: 'configurer.header', label: t('Page configurer') },
+        { key: 'configurer.extras', label: t('Extras (configurer)') },
+        { key: 'global.footer', label: t('Footer global') },
     ];
     %>
 
@@ -41,7 +41,7 @@
                             <% } else if (block.type === 'html') { %>
                                 <textarea name="content[<%= block.key %>]" rows="5"
                                           class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-mono text-sm focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= block.value %></textarea>
-                                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">HTML autorisé.</p>
+                                <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("HTML autorisé.") %></p>
                             <% } else { %>
                                 <input type="text" name="content[<%= block.key %>]" value="<%= block.value %>"
                                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
@@ -54,6 +54,6 @@
     </div>
 
     <div class="mt-8 flex gap-4">
-        <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Sauvegarder les modifications</button>
+        <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Sauvegarder les modifications") %></button>
     </div>
 </form>

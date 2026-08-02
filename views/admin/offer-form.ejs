@@ -1,8 +1,8 @@
 <% layout('admin/layout') %>
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
-    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= offer ? 'Modifier l\'offre' : 'Nouvelle offre' %></h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis les caractéristiques et le prix de l'offre.</p>
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= offer ? t('Modifier l\'offre') : t('Nouvelle offre') %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Définis les caractéristiques et le prix de l'offre.") %></p>
 </header>
 
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
@@ -18,38 +18,38 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Slug</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Slug") %></label>
                 <input type="text" name="slug" required value="<%= values.slug || '' %>" <%= offer ? 'readonly' : '' %>
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all <%= offer ? 'text-on-surface-variant' : '' %>">
                 <% if (!offer) { %>
-                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Identifiant unique, non modifiable.</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Identifiant unique, non modifiable.") %></p>
                 <% } %>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom") %></label>
                 <input type="text" name="name" required value="<%= values.name || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Catégorie</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Catégorie") %></label>
                 <select name="category_id" required
                         class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                    <option value="">-- Choisir une catégorie --</option>
+                    <option value=""><%= t("-- Choisir une catégorie --") %></option>
                     <% categories.forEach(category => { %>
                         <option value="<%= category.id %>" <%= (values.category_id == category.id) ? 'selected' : '' %>><%= category.name %></option>
                     <% }) %>
                 </select>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Prix (<%= displayCurrency %>)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Prix") %> (<%= displayCurrency %>)</label>
                 <input type="number" name="price" step="0.01" min="0" required value="<%= values.price || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-3">Localisations disponibles</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-3"><%= t("Localisations disponibles") %></label>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 <% locations.forEach(location => { %>
                     <label class="flex items-center gap-3 cursor-pointer p-3 border-border-width-thin border-on-surface bg-surface-container-lowest neo-shadow-sm">
@@ -63,93 +63,93 @@
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">vCPU</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("vCPU") %></label>
                 <input type="number" name="vcpu" min="1" required value="<%= values.vcpu || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">RAM (Go)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("RAM (Go)") %></label>
                 <input type="number" name="ram_gb" min="1" required value="<%= values.ram_gb || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Stockage (Go)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Stockage (Go)") %></label>
                 <input type="number" name="storage_gb" min="1" required value="<%= values.storage_gb || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Bande passante</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Bande passante") %></label>
             <input type="text" name="bandwidth" value="<%= values.bandwidth || '' %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Caractéristiques (une par ligne)</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Caractéristiques (une par ligne)") %></label>
             <textarea name="features" rows="5" required
                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= values.features || '' %></textarea>
         </div>
         <div class="border-t-border-width-thin border-on-surface pt-6">
-            <h3 class="font-headline-md text-headline-md uppercase mb-6">Configuration Pterodactyl</h3>
+            <h3 class="font-headline-md text-headline-md uppercase mb-6"><%= t("Configuration Pterodactyl") %></h3>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nest ID</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nest ID") %></label>
                     <input type="number" name="pterodactyl_nest_id" value="<%= values.pterodactyl_nest_id || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Laisse vide pour utiliser PTERODACTYL_DEFAULT_NEST_ID.</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Laisse vide pour utiliser PTERODACTYL_DEFAULT_NEST_ID.") %></p>
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Egg ID</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Egg ID") %></label>
                     <input type="number" name="pterodactyl_egg_id" value="<%= values.pterodactyl_egg_id || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Laisse vide pour utiliser PTERODACTYL_DEFAULT_EGG_ID.</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Laisse vide pour utiliser PTERODACTYL_DEFAULT_EGG_ID.") %></p>
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Location ID</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Location ID") %></label>
                     <input type="number" name="pterodactyl_location_id" value="<%= values.pterodactyl_location_id || '' %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Laisse vide pour utiliser PTERODACTYL_DEFAULT_LOCATION_ID.</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= t("Laisse vide pour utiliser PTERODACTYL_DEFAULT_LOCATION_ID.") %></p>
                 </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">RAM (Mo)</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("RAM (Mo)") %></label>
                     <input type="number" name="memory_mb" min="0" value="<%= values.memory_mb || 1024 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">CPU (%)</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("CPU (%)") %></label>
                     <input type="number" name="cpu_limit" min="0" value="<%= values.cpu_limit || 100 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Disque (Mo)</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Disque (Mo)") %></label>
                     <input type="number" name="disk_mb" min="0" value="<%= values.disk_mb || 10240 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Swap (Mo)</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Swap (Mo)") %></label>
                     <input type="number" name="swap_mb" min="0" value="<%= values.swap_mb || 0 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">IO</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("IO") %></label>
                     <input type="number" name="io" min="0" value="<%= values.io || 500 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Bases de données</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Bases de données") %></label>
                     <input type="number" name="databases" min="0" value="<%= values.databases || 0 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Sauvegardes</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Sauvegardes") %></label>
                     <input type="number" name="backups" min="0" value="<%= values.backups || 1 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
                 <div>
-                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Allocations</label>
+                    <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Allocations") %></label>
                     <input type="number" name="allocations" min="1" value="<%= values.allocations || 1 %>"
                            class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
                 </div>
@@ -158,11 +158,11 @@
 
         <div class="border-t-border-width-thin border-on-surface pt-6">
             <div class="flex flex-wrap items-center justify-between gap-4 mb-2">
-                <h3 class="font-headline-md text-headline-md uppercase">Eggs disponibles</h3>
+                <h3 class="font-headline-md text-headline-md uppercase"><%= t("Eggs disponibles") %></h3>
                 <button type="button" id="add-egg"
-                        class="bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">+ Ajouter un egg</button>
+                        class="bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("+ Ajouter un egg") %></button>
             </div>
-            <p class="font-label-sm text-label-sm text-on-surface-variant mb-6">Le client pourra choisir l'un de ces eggs lors de la création de son serveur. Le champ « Egg ID » ci-dessus reste l'egg par défaut.</p>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mb-6"><%= t("Le client pourra choisir l'un de ces eggs lors de la création de son serveur. Le champ « Egg ID » ci-dessus reste l'egg par défaut.") %></p>
 
             <%
                 const _pteroConfigured = typeof pteroConfigured !== 'undefined' ? pteroConfigured : false;
@@ -173,7 +173,7 @@
             %>
             <div class="mb-6 border-border-width-thin border-on-surface bg-surface-container-low p-4 neo-shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-4 mb-3">
-                    <h4 class="font-label-sm text-label-sm uppercase text-on-surface-variant">Eggs du serveur Pterodactyl</h4>
+                    <h4 class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Eggs du serveur Pterodactyl") %></h4>
                     <div class="flex flex-wrap items-center gap-3">
                         <% if (_fetchedNests.length > 0) { %>
                             <select id="fetch-eggs-nest"
@@ -184,16 +184,16 @@
                             </select>
                         <% } %>
                         <a href="<%= _fetchEggsUrl %>" id="fetch-eggs-btn"
-                           class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all <%= !_pteroConfigured ? 'opacity-50 cursor-not-allowed pointer-events-none' : '' %>">Récupérer les eggs Pterodactyl</a>
+                           class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all <%= !_pteroConfigured ? 'opacity-50 cursor-not-allowed pointer-events-none' : '' %>"><%= t("Récupérer les eggs Pterodactyl") %></a>
                     </div>
                 </div>
                 <% if (!_pteroConfigured) { %>
-                    <p class="font-label-sm text-label-sm text-on-surface-variant">Pterodactyl n'est pas configuré. Renseigne l'URL et la clé API dans <a href="/admin/settings" class="underline font-bold">les paramètres</a>, ou ajoute les eggs manuellement ci-dessous.</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant"><%= t("Pterodactyl n'est pas configuré. Renseigne l'URL et la clé API dans ") %><a href="/admin/settings" class="underline font-bold"><%= t("les paramètres") %></a><%= t(", ou ajoute les eggs manuellement ci-dessous.") %></p>
                 <% } else if (_fetchedEggs.length > 0) { %>
                     <div id="fetched-eggs" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3"></div>
-                    <p class="font-label-sm text-label-sm text-on-surface-variant">Coche un egg pour l'associer à l'offre, décoche-le pour le retirer, puis enregistre l'offre.</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant"><%= t("Coche un egg pour l'associer à l'offre, décoche-le pour le retirer, puis enregistre l'offre.") %></p>
                 <% } else { %>
-                    <p class="font-label-sm text-label-sm text-on-surface-variant">Clique sur « Récupérer les eggs Pterodactyl » pour lister les eggs disponibles sur le serveur. Attention : les modifications non enregistrées du formulaire seront perdues.</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant"><%= t("Clique sur « Récupérer les eggs Pterodactyl » pour lister les eggs disponibles sur le serveur. Attention : les modifications non enregistrées du formulaire seront perdues.") %></p>
                 <% } %>
             </div>
 
@@ -202,22 +202,22 @@
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ordre d'affichage</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Ordre d'affichage") %></label>
                 <input type="number" name="order_index" value="<%= values.order_index || 0 %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <label class="flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" name="featured" value="1" <%= values.featured ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
-                <span class="font-body-md text-body-md font-bold">Offre populaire</span>
+                <span class="font-body-md text-body-md font-bold"><%= t("Offre populaire") %></span>
             </label>
             <label class="flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" name="active" value="1" <%= values.active !== false ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
-                <span class="font-body-md text-body-md font-bold">Active</span>
+                <span class="font-body-md text-body-md font-bold"><%= t("Active") %></span>
             </label>
         </div>
         <div class="flex gap-4">
-            <a href="/admin/offers" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
-            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Enregistrer</button>
+            <a href="/admin/offers" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Annuler") %></a>
+            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Enregistrer") %></button>
         </div>
     </form>
 </div>
@@ -262,29 +262,29 @@
         if (egg.egg_id != null && egg.egg_id !== '') row.dataset.eggId = String(egg.egg_id);
         row.innerHTML =
             '<div class="flex items-center justify-between gap-4">' +
-                '<span class="font-label-sm text-label-sm uppercase text-on-surface-variant">Egg</span>' +
-                '<button type="button" class="remove-egg bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-3 py-1 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all">Retirer</button>' +
+                '<span class="font-label-sm text-label-sm uppercase text-on-surface-variant"><%= t("Egg") %></span>' +
+                '<button type="button" class="remove-egg bg-error-container text-on-error-container font-label-sm text-label-sm uppercase px-3 py-1 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all"><%= t("Retirer") %></button>' +
             '</div>' +
             '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
                 '<div>' +
-                    '<label class="' + labelClass + '">Nom</label>' +
+                    '<label class="' + labelClass + '"><%= t("Nom") %></label>' +
                     '<input type="text" name="egg_name[]" value="' + escapeHtml(egg.name) + '" class="' + inputClass + '">' +
                 '</div>' +
                 '<div>' +
-                    '<label class="' + labelClass + '">Egg ID Pterodactyl</label>' +
+                    '<label class="' + labelClass + '"><%= t("Egg ID Pterodactyl") %></label>' +
                     '<input type="text" name="egg_id[]" value="' + escapeHtml(egg.egg_id) + '" class="' + inputClass + '">' +
                 '</div>' +
             '</div>' +
             '<div>' +
-                '<label class="' + labelClass + '">Docker image</label>' +
+                '<label class="' + labelClass + '"><%= t("Docker image") %></label>' +
                 '<input type="text" name="egg_docker_image[]" value="' + escapeHtml(egg.docker_image) + '" placeholder="ghcr.io/pterodactyl/yolks:java_17" class="' + inputClass + '">' +
             '</div>' +
             '<div>' +
-                '<label class="' + labelClass + '">Commande de démarrage</label>' +
+                '<label class="' + labelClass + '"><%= t("Commande de démarrage") %></label>' +
                 '<input type="text" name="egg_startup[]" value="' + escapeHtml(egg.startup) + '" placeholder="java -Xms128M -Xmx{{SERVER_MEMORY}}M -jar {{SERVER_JARFILE}}" class="' + inputClass + '">' +
             '</div>' +
             '<div>' +
-                '<label class="' + labelClass + '">Environment (JSON)</label>' +
+                '<label class="' + labelClass + '"><%= t("Environment (JSON)") %></label>' +
                 '<textarea name="egg_environment[]" rows="4" placeholder=\'{"SERVER_JARFILE": "server.jar"}\' class="' + inputClass + ' font-mono">' + escapeHtml(egg.environment) + '</textarea>' +
             '</div>';
         row.querySelector('.remove-egg').addEventListener('click', function () {
@@ -321,7 +321,7 @@
             const label = document.createElement('label');
             label.className = 'flex items-start gap-3 cursor-pointer p-3 border-border-width-thin border-on-surface bg-surface-container-lowest neo-shadow-sm';
             const details = [
-                egg.docker_image ? 'Image : ' + egg.docker_image : null,
+                egg.docker_image ? '<%= t("Image : ") %>' + egg.docker_image : null,
                 egg.description || null,
             ].filter(Boolean).join(' — ');
             label.innerHTML =

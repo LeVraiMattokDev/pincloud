@@ -2,17 +2,17 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
-        <a href="/admin/servers" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors">← Retour aux serveurs</a>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase mt-2">Serveur <%= server.name %></h2>
+        <a href="/admin/servers" class="font-label-sm text-label-sm uppercase text-on-surface-variant hover:text-primary transition-colors"><%= t("← Retour aux serveurs") %></a>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase mt-2"><%= t("Serveur") %> <%= server.name %></h2>
     </div>
     <div class="flex flex-col items-start md:items-end gap-3">
         <span class="inline-block border-border-width-thin border-on-surface px-3 py-2 font-label-sm text-label-sm uppercase
             <%= server.status === 'running' ? 'bg-secondary-container text-on-secondary-container' : server.status === 'suspended' ? 'bg-error-container text-on-error-container' : 'bg-surface-variant text-on-surface' %>">
-            <%= server.status === 'running' ? 'Actif' : server.status === 'suspended' ? 'Suspendu' : server.status %>
+            <%= server.status === 'running' ? t('Actif') : server.status === 'suspended' ? t('Suspendu') : server.status %>
         </span>
         <% if (panelUrl) { %>
             <a href="<%= panelUrl %>" target="_blank" rel="noopener" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
-                Ouvrir dans le panel
+                <%= t("Ouvrir dans le panel") %>
             </a>
         <% } %>
     </div>
@@ -22,38 +22,38 @@
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter mb-gutter">
     <div class="lg:col-span-2 bg-surface border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg">
-        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Informations</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Informations") %></h3>
         <div class="space-y-4 font-body-md text-body-md">
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                <span class="text-on-surface-variant">Client</span>
+                <span class="text-on-surface-variant"><%= t("Client") %></span>
                 <span class="font-bold"><%= server.user_name %> (<%= server.user_email %>)</span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                <span class="text-on-surface-variant">Offre</span>
+                <span class="text-on-surface-variant"><%= t("Offre") %></span>
                 <span class="font-bold"><%= server.offer_name || server.offer_slug %><% if (server.offer_price) { %> — <%= parseFloat(server.offer_price).toFixed(2) %> <%= displayCurrency %><% } %></span>
             </div>
             <% if (server.extras && server.extras.length > 0) { %>
                 <% server.extras.forEach(extra => { %>
                     <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                        <span class="text-on-surface-variant">Option</span>
+                        <span class="text-on-surface-variant"><%= t("Option") %></span>
                         <span><%= extra.name %> — +<%= extra.price.toFixed(2) %> <%= displayCurrency %></span>
                     </div>
                 <% }) %>
             <% } %>
             <div class="flex justify-between border-b-2 border-on-surface pb-2">
-                <span class="text-on-surface-variant font-bold">Total mensuel</span>
-                <span class="font-bold"><%= (server.monthly_total || 0).toFixed(2) %> <%= displayCurrency %>/mois</span>
+                <span class="text-on-surface-variant font-bold"><%= t("Total mensuel") %></span>
+                <span class="font-bold"><%= (server.monthly_total || 0).toFixed(2) %> <%= displayCurrency %><%= t("/mois") %></span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                <span class="text-on-surface-variant">Localisation</span>
+                <span class="text-on-surface-variant"><%= t("Localisation") %></span>
                 <span class="font-bold"><%= server.location_flag ? server.location_flag + ' ' : '' %><%= server.location_name || '—' %></span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                <span class="text-on-surface-variant">Durée de facturation</span>
-                <span class="font-bold"><%= server.months || 1 %> mois</span>
+                <span class="text-on-surface-variant"><%= t("Durée de facturation") %></span>
+                <span class="font-bold"><%= server.months || 1 %> <%= t("mois") %></span>
             </div>
             <%
-                const expiry = server.expiry || { hasExpiry: false, level: 'none', label: 'Sans échéance', dateLabel: '—' };
+                const expiry = server.expiry || { hasExpiry: false, level: 'none', label: t('Sans échéance'), dateLabel: '—' };
                 const expiryColors = {
                     expired: 'bg-error-container text-on-error-container border-error',
                     critical: 'bg-error-container text-on-error-container border-error',
@@ -63,14 +63,14 @@
                 };
             %>
             <div class="flex justify-between items-center border-b border-dashed border-outline-variant pb-2 gap-3">
-                <span class="text-on-surface-variant">Échéance</span>
+                <span class="text-on-surface-variant"><%= t("Échéance") %></span>
                 <span class="flex items-center gap-2 flex-wrap justify-end">
-                    <span class="font-bold"><%= expiry.hasExpiry ? expiry.dateLabel : 'Aucune' %></span>
+                    <span class="font-bold"><%= expiry.hasExpiry ? expiry.dateLabel : t('Aucune') %></span>
                     <span class="inline-block border-border-width-thin <%= expiryColors[expiry.level] || expiryColors.none %> px-2 py-1 font-label-sm text-label-sm uppercase"><%= expiry.label %></span>
                 </span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                <span class="text-on-surface-variant">Adresse IP</span>
+                <span class="text-on-surface-variant"><%= t("Adresse IP") %></span>
                 <span class="font-bold"><%= server.ip_address || '—' %></span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
@@ -78,7 +78,7 @@
                 <span class="font-bold"><%= server.pterodactyl_uuid || '—' %></span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                <span class="text-on-surface-variant">Créé le</span>
+                <span class="text-on-surface-variant"><%= t("Créé le") %></span>
                 <span class="font-bold"><%= new Date(server.created_at).toLocaleDateString('fr-CH') %></span>
             </div>
         </div>
@@ -91,14 +91,14 @@
                     : '';
             %>
             <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
-                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Modifier l'échéance</h4>
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4"><%= t("Modifier l'échéance") %></h4>
 
                 <form action="/admin/servers/<%= server.id %>/expiry" method="POST" class="flex flex-col sm:flex-row gap-4 mb-4">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <input type="datetime-local" name="expires_at" value="<%= expiryInput %>" required
                            class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                     <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                        Fixer la date
+                        <%= t("Fixer la date") %>
                     </button>
                 </form>
 
@@ -108,29 +108,29 @@
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <input type="hidden" name="add_months" value="<%= months %>">
                             <button type="submit" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all">
-                                + <%= months %> mois
+                                + <%= months %> <%= t("mois") %>
                             </button>
                         </form>
                     <% }) %>
                     <% if (expiry.hasExpiry) { %>
-                        <form action="/admin/servers/<%= server.id %>/expiry" method="POST" class="inline" data-confirm="Retirer l'échéance ? Le serveur ne sera plus jamais suspendu ni supprimé automatiquement." data-confirm-variant="primary">
+                        <form action="/admin/servers/<%= server.id %>/expiry" method="POST" class="inline" data-confirm="<%= t('Retirer l\'échéance ? Le serveur ne sera plus jamais suspendu ni supprimé automatiquement.') %>" data-confirm-variant="primary">
                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <input type="hidden" name="clear" value="1">
                             <button type="submit" class="bg-surface-container text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all">
-                                Retirer l'échéance
+                                <%= t("Retirer l'échéance") %>
                             </button>
                         </form>
                     <% } %>
                 </div>
                 <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">
-                    « + N mois » s'ajoute au temps restant. Sans échéance, le serveur n'expire jamais.
-                    À l'échéance le serveur est suspendu, puis supprimé après le délai de rétention défini dans les paramètres.
+                    <%= t("« + N mois » s'ajoute au temps restant. Sans échéance, le serveur n'expire jamais.") %>
+                    <%= t("À l'échéance le serveur est suspendu, puis supprimé après le délai de rétention défini dans les paramètres.") %>
                 </p>
             </div>
 
             <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
-                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Modifier la durée</h4>
-                <form action="/admin/servers/<%= server.id %>/update-period" method="POST" class="flex flex-col sm:flex-row gap-4" data-confirm="Changer la durée ? Une nouvelle facture sera créée et la facture impayée éventuelle annulée." data-confirm-variant="primary">
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4"><%= t("Modifier la durée") %></h4>
+                <form action="/admin/servers/<%= server.id %>/update-period" method="POST" class="flex flex-col sm:flex-row gap-4" data-confirm="<%= t('Changer la durée ? Une nouvelle facture sera créée et la facture impayée éventuelle annulée.') %>" data-confirm-variant="primary">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <select name="months" class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
                         <% (billingPeriods || []).forEach(period => { %>
@@ -140,26 +140,26 @@
                         <% }) %>
                     </select>
                     <button type="submit" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                        Mettre à jour
+                        <%= t("Mettre à jour") %>
                     </button>
                 </form>
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">La facture impayée actuelle sera annulée et remplacée par une nouvelle facture recalculée.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("La facture impayée actuelle sera annulée et remplacée par une nouvelle facture recalculée.") %></p>
             </div>
 
             <%# ---------------- Contrôle du serveur (admin) ---------------- %>
             <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
-                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Alimentation</h4>
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4"><%= t("Alimentation") %></h4>
                 <% if (!pteroConfigured || !server.pterodactyl_uuid) { %>
                     <p class="font-label-sm text-label-sm text-on-surface-variant uppercase mb-4">
-                        Panel Pterodactyl indisponible ou serveur non provisionné : l'alimentation est inactive.
+                        <%= t("Panel Pterodactyl indisponible ou serveur non provisionné : l'alimentation est inactive.") %>
                     </p>
                 <% } %>
                 <%
                     const powerActions = [
-                        ['start', 'play_arrow', 'Démarrer', 'bg-secondary-container text-on-secondary-container border-on-surface', null],
-                        ['restart', 'replay', 'Redémarrer', 'bg-primary text-on-primary border-on-surface', null],
-                        ['stop', 'stop', 'Arrêter', 'bg-surface-container-highest text-on-surface border-on-surface', null],
-                        ['kill', 'bolt', "Forcer l'arrêt", 'bg-error-container text-on-error-container border-error', "Forcer l'arrêt ? Le serveur est tué sans sauvegarder, des données de jeu peuvent être perdues."],
+                        ['start', 'play_arrow', t('Démarrer'), 'bg-secondary-container text-on-secondary-container border-on-surface', null],
+                        ['restart', 'replay', t('Redémarrer'), 'bg-primary text-on-primary border-on-surface', null],
+                        ['stop', 'stop', t('Arrêter'), 'bg-surface-container-highest text-on-surface border-on-surface', null],
+                        ['kill', 'bolt', t("Forcer l'arrêt"), 'bg-error-container text-on-error-container border-error', t("Forcer l'arrêt ? Le serveur est tué sans sauvegarder, des données de jeu peuvent être perdues.")],
                     ];
                     const powerDisabled = !pteroConfigured || !server.pterodactyl_uuid;
                 %>
@@ -180,16 +180,16 @@
             <%# État et limites en direct, quand le panel répond. %>
             <% if (pteroConfigured && (serverStatus || serverLimits)) { %>
                 <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
-                    <h4 class="font-headline-sm text-headline-sm uppercase mb-4">État en direct</h4>
+                    <h4 class="font-headline-sm text-headline-sm uppercase mb-4"><%= t("État en direct") %></h4>
                     <div class="space-y-3 font-body-md text-body-md">
                         <% if (serverStatus) { %>
                             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                                <span class="text-on-surface-variant">État</span>
+                                <span class="text-on-surface-variant"><%= t("État") %></span>
                                 <span class="font-bold uppercase"><%= serverStatus.current_state || '—' %></span>
                             </div>
                             <% const r = serverStatus.resources || {}; %>
                             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                                <span class="text-on-surface-variant">Mémoire utilisée</span>
+                                <span class="text-on-surface-variant"><%= t("Mémoire utilisée") %></span>
                                 <span class="font-bold"><%= r.memory_bytes ? Math.round(r.memory_bytes / (1024 * 1024)) + ' Mo' : '—' %></span>
                             </div>
                             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
@@ -199,15 +199,15 @@
                         <% } %>
                         <% if (serverLimits) { %>
                             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
-                                <span class="text-on-surface-variant">Limites panel</span>
-                                <span class="font-bold"><%= serverLimits.memory_mb %> Mo · <%= serverLimits.cpu_percent %> % · <%= serverLimits.disk_mb %> Mo disque</span>
+                                <span class="text-on-surface-variant"><%= t("Limites panel") %></span>
+                                <span class="font-bold"><%= serverLimits.memory_mb %> Mo · <%= serverLimits.cpu_percent %> % · <%= serverLimits.disk_mb %> Mo <%= t("disque") %></span>
                             </div>
                         <% } %>
                     </div>
                 </div>
             <% } else if (server.pterodactyl_uuid) { %>
                 <p class="mt-8 border-t-border-width-thin border-on-surface pt-6 font-label-sm text-label-sm text-on-surface-variant uppercase">
-                    État en direct indisponible (panel injoignable).
+                    <%= t("État en direct indisponible (panel injoignable).") %>
                 </p>
             <% } %>
 
@@ -215,24 +215,24 @@
             <%
                 const rf = (typeof resourceForm !== 'undefined' && resourceForm && resourceForm.values) ? resourceForm.values : null;
                 const resInputs = [
-                    ['memory_mb', 'RAM (Mo)'],
-                    ['cpu_limit', 'CPU (%)'],
-                    ['disk_mb', 'Disque (Mo)'],
-                    ['swap_mb', 'Swap (Mo)'],
-                    ['io', 'IO'],
-                    ['databases', 'Bases'],
-                    ['backups', 'Sauvegardes'],
-                    ['allocations', 'Allocations'],
+                    ['memory_mb', t('RAM (Mo)')],
+                    ['cpu_limit', t('CPU (%)')],
+                    ['disk_mb', t('Disque (Mo)')],
+                    ['swap_mb', t('Swap (Mo)')],
+                    ['io', t('IO')],
+                    ['databases', t('Bases')],
+                    ['backups', t('Sauvegardes')],
+                    ['allocations', t('Allocations')],
                 ];
                 const resVal = (key) => rf && rf[key] !== undefined ? rf[key] : (server['res_' + key] != null ? server['res_' + key] : '');
             %>
             <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
-                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Modifier les ressources</h4>
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4"><%= t("Modifier les ressources") %></h4>
                 <% if (rf && resourceForm.error) { %>
                     <p class="mb-4 border-border-width-thin border-error bg-error-container text-on-error-container p-3 font-label-sm text-label-sm uppercase"><%= resourceForm.error %></p>
                 <% } %>
                 <form action="/admin/servers/<%= server.id %>/resources" method="POST"
-                      data-confirm="Appliquer ces nouvelles limites au serveur ?" data-confirm-variant="primary">
+                      data-confirm="<%= t('Appliquer ces nouvelles limites au serveur ?') %>" data-confirm-variant="primary">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <% resInputs.forEach(([key, label]) => { %>
@@ -244,23 +244,23 @@
                         <% }) %>
                     </div>
                     <button type="submit" class="mt-4 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                        Enregistrer les ressources
+                        <%= t("Enregistrer les ressources") %>
                     </button>
                 </form>
                 <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
-                    Entiers uniquement. Les valeurs sont enregistrées côté PinCloud et poussées vers le panel quand il est joignable.
+                    <%= t("Entiers uniquement. Les valeurs sont enregistrées côté PinCloud et poussées vers le panel quand il est joignable.") %>
                 </p>
             </div>
 
             <%# Réinstallation : perte totale des données. %>
             <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
-                <h4 class="font-headline-sm text-headline-sm uppercase mb-4">Réinstaller</h4>
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4"><%= t("Réinstaller") %></h4>
                 <form action="/admin/servers/<%= server.id %>/reinstall" method="POST" class="flex flex-col sm:flex-row gap-4"
-                      data-confirm="Réinstaller ce serveur ? TOUTES les données seront définitivement effacées. Cette action est irréversible.">
+                      data-confirm="<%= t('Réinstaller ce serveur ? TOUTES les données seront définitivement effacées. Cette action est irréversible.') %>">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <% if (offerEggs && offerEggs.length > 0) { %>
                         <select name="egg_id" class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                            <option value="">Egg actuel (inchangé)</option>
+                            <option value=""><%= t("Egg actuel (inchangé)") %></option>
                             <% offerEggs.forEach(egg => { %>
                                 <option value="<%= egg.pterodactyl_egg_id %>"><%= egg.name %></option>
                             <% }) %>
@@ -268,11 +268,11 @@
                     <% } %>
                     <button type="submit" <%= (!pteroConfigured || !server.pterodactyl_server_id) ? 'disabled' : '' %>
                             class="bg-error-container text-on-error-container border-error font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick neo-shadow neo-hover neo-active transition-all disabled:opacity-40">
-                        Réinstaller le serveur
+                        <%= t("Réinstaller le serveur") %>
                     </button>
                 </form>
                 <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
-                    Avertissement : la réinstallation efface tous les fichiers du serveur. Aucune récupération possible.
+                    <%= t("Avertissement : la réinstallation efface tous les fichiers du serveur. Aucune récupération possible.") %>
                 </p>
             </div>
 
@@ -281,21 +281,21 @@
                     <form action="/admin/servers/<%= server.id %>/unsuspend" method="POST" class="flex-1">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button type="submit" class="w-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                            Activer le serveur
+                            <%= t("Activer le serveur") %>
                         </button>
                     </form>
                 <% } else { %>
-                    <form action="/admin/servers/<%= server.id %>/suspend" method="POST" class="flex-1" data-confirm="Suspendre ce serveur ?">
+                    <form action="/admin/servers/<%= server.id %>/suspend" method="POST" class="flex-1" data-confirm="<%= t('Suspendre ce serveur ?') %>">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button type="submit" class="w-full bg-surface-container text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                            Suspendre le serveur
+                            <%= t("Suspendre le serveur") %>
                         </button>
                     </form>
                 <% } %>
-                <form action="/admin/servers/<%= server.id %>/delete" method="POST" class="flex-1" data-confirm="Supprimer ce serveur ? Cette action est irréversible.">
+                <form action="/admin/servers/<%= server.id %>/delete" method="POST" class="flex-1" data-confirm="<%= t('Supprimer ce serveur ? Cette action est irréversible.') %>">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="w-full bg-error-container text-on-error-container border-error font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick neo-shadow neo-hover neo-active transition-all">
-                        Supprimer le serveur
+                        <%= t("Supprimer le serveur") %>
                     </button>
                 </form>
             </div>
@@ -303,9 +303,9 @@
     </div>
 
     <div class="bg-surface border-border-width-thick border-on-surface p-6 md:p-8 neo-shadow-lg">
-        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4">Factures</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Factures") %></h3>
         <% if (invoices.length === 0) { %>
-            <p class="font-body-md text-body-md text-on-surface-variant">Aucune facture associée.</p>
+            <p class="font-body-md text-body-md text-on-surface-variant"><%= t("Aucune facture associée.") %></p>
         <% } else { %>
             <div class="space-y-4 font-body-md text-body-md">
                 <% invoices.forEach(inv => { %>
@@ -314,11 +314,11 @@
                             <a href="/admin/invoices/<%= inv.id %>" class="font-bold text-primary hover:underline"><%= inv.invoice_number %></a>
                             <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase
                                 <%= inv.status === 'paid' ? 'bg-secondary-container text-on-secondary-container' : inv.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-error-container text-on-error-container' %>">
-                                <%= inv.status === 'paid' ? 'Payée' : inv.status === 'cancelled' ? 'Annulée' : 'Impayée' %>
+                                <%= inv.status === 'paid' ? t('Payée') : inv.status === 'cancelled' ? t('Annulée') : t('Impayée') %>
                             </span>
                         </div>
                         <div class="mt-2 text-on-surface-variant">
-                            <%= parseFloat(inv.amount).toFixed(2) %> <%= inv.currency %> — échéance <%= new Date(inv.due_date).toLocaleDateString('fr-CH') %>
+                            <%= parseFloat(inv.amount).toFixed(2) %> <%= inv.currency %> — <%= t("échéance") %> <%= new Date(inv.due_date).toLocaleDateString('fr-CH') %>
                         </div>
                     </div>
                 <% }) %>
@@ -327,7 +327,7 @@
 
         <%# Changements de gamme : historique et demande en attente. %>
         <% if (typeof offerChanges !== 'undefined' && offerChanges.length > 0) { %>
-            <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-6 border-b-border-width-thin border-on-surface pb-4">Changements de gamme</h3>
+            <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Changements de gamme") %></h3>
             <div class="space-y-4 font-body-md text-body-md">
                 <% offerChanges.forEach(ch => { %>
                     <div class="border-border-width-thin border-on-surface p-3 bg-surface-container-lowest">
@@ -337,22 +337,22 @@
                             </span>
                             <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase whitespace-nowrap
                                 <%= ch.status === 'applied' ? 'bg-secondary-container text-on-secondary-container' : ch.status === 'cancelled' ? 'bg-surface-variant text-on-surface' : 'bg-tertiary-container text-on-tertiary-container' %>">
-                                <%= ch.status === 'applied' ? 'Appliqué' : ch.status === 'cancelled' ? 'Annulé' : 'En attente' %>
+                                <%= ch.status === 'applied' ? t('Appliqué') : ch.status === 'cancelled' ? t('Annulé') : t('En attente') %>
                             </span>
                         </div>
                         <div class="mt-2 text-on-surface-variant">
-                            <%= ch.kind === 'upgrade' ? 'Montée' : 'Descente' %> —
+                            <%= ch.kind === 'upgrade' ? t('Montée') : t('Descente') %> —
                             <% if (parseFloat(ch.amount) > 0) { %>
                                 <%= parseFloat(ch.amount).toFixed(2) %> <%= ch.currency %>
                                 <% if (ch.invoice_number) { %>
                                     (<a href="/admin/invoices/<%= ch.invoice_id %>" class="text-primary hover:underline"><%= ch.invoice_number %></a>,
-                                    <%= ch.invoice_status === 'paid' ? 'payée' : ch.invoice_status === 'cancelled' ? 'annulée' : 'impayée' %>)
+                                    <%= ch.invoice_status === 'paid' ? t('payée') : ch.invoice_status === 'cancelled' ? t('annulée') : t('impayée') %>)
                                 <% } %>
                             <% } else { %>
-                                gratuit
+                                <%= t("gratuit") %>
                             <% } %>
                             — <%= new Date(ch.created_at).toLocaleDateString('fr-CH') %>
-                            <% if (ch.applied_at) { %>, appliqué le <%= new Date(ch.applied_at).toLocaleDateString('fr-CH') %><% } %>
+                            <% if (ch.applied_at) { %>, <%= t("appliqué le") %> <%= new Date(ch.applied_at).toLocaleDateString('fr-CH') %><% } %>
                         </div>
                     </div>
                 <% }) %>
@@ -361,7 +361,7 @@
 
         <%# Journal d'activité : qui a fait quoi, pour le support. %>
         <% if (typeof activityRows !== 'undefined' && activityRows.length > 0) { %>
-            <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-6 border-b-border-width-thin border-on-surface pb-4">Activité récente</h3>
+            <h3 class="font-headline-md text-headline-md uppercase mt-8 mb-6 border-b-border-width-thin border-on-surface pb-4"><%= t("Activité récente") %></h3>
             <ul class="space-y-2 font-body-md text-body-md">
                 <% activityRows.forEach(a => { %>
                     <li class="border-border-width-thin border-on-surface p-3 bg-surface-container-lowest">
@@ -370,7 +370,7 @@
                             <span class="font-label-sm text-label-sm text-on-surface-variant whitespace-nowrap"><%= new Date(a.created_at).toLocaleString('fr-CH') %></span>
                         </div>
                         <div class="font-label-sm text-label-sm text-on-surface-variant mt-1">
-                            <%= a.actor_name || 'Compte supprimé' %><% if (a.detail) { %> — <%= a.detail %><% } %><% if (a.ip_address) { %> · <%= a.ip_address %><% } %>
+                            <%= a.actor_name || t('Compte supprimé') %><% if (a.detail) { %> — <%= a.detail %><% } %><% if (a.ip_address) { %> · <%= a.ip_address %><% } %>
                         </div>
                     </li>
                 <% }) %>

@@ -1,8 +1,8 @@
 <% layout('admin/layout') %>
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
-    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= option ? 'Modifier l\'option' : 'Nouvelle option' %></h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Définis une ressource supplémentaire (RAM, stockage, CPU, backup, base de données) proposée sous forme de slider et facturée par unité.</p>
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= option ? t('Modifier l\'option') : t('Nouvelle option') %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Définis une ressource supplémentaire (RAM, stockage, CPU, backup, base de données) proposée sous forme de slider et facturée par unité.") %></p>
 </header>
 
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
@@ -16,73 +16,73 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Catégorie</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Catégorie") %></label>
                 <select name="category_id" required class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                    <option value="">— Choisir une catégorie —</option>
+                    <option value=""><%= t("— Choisir une catégorie —") %></option>
                     <% categories.forEach(c => { %>
                         <option value="<%= c.id %>" <%= parseInt(values.category_id, 10) === c.id ? 'selected' : '' %>><%= c.name %></option>
                     <% }) %>
                 </select>
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">L'option s'applique à toutes les offres de la catégorie.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("L'option s'applique à toutes les offres de la catégorie.") %></p>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom</label>
-                <input type="text" name="name" required value="<%= values.name || '' %>" placeholder="ex: +2 Go RAM"
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom") %></label>
+                <input type="text" name="name" required value="<%= values.name || '' %>" placeholder="<%= t('ex: +2 Go RAM') %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Type de ressource</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Type de ressource") %></label>
                 <select name="resource_type" id="resource_type" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
-                    <option value="ram" <%= values.resource_type === 'ram' ? 'selected' : '' %>>RAM (Go)</option>
-                    <option value="storage" <%= values.resource_type === 'storage' ? 'selected' : '' %>>Stockage (Go)</option>
-                    <option value="cpu" <%= values.resource_type === 'cpu' ? 'selected' : '' %>>CPU (%)</option>
-                    <option value="backup" <%= values.resource_type === 'backup' ? 'selected' : '' %>>Slots de backup (nombre)</option>
-                    <option value="database" <%= values.resource_type === 'database' ? 'selected' : '' %>>Slots de base de données (nombre)</option>
+                    <option value="ram" <%= values.resource_type === 'ram' ? 'selected' : '' %>><%= t("RAM (Go)") %></option>
+                    <option value="storage" <%= values.resource_type === 'storage' ? 'selected' : '' %>><%= t("Stockage (Go)") %></option>
+                    <option value="cpu" <%= values.resource_type === 'cpu' ? 'selected' : '' %>><%= t("CPU (%)") %></option>
+                    <option value="backup" <%= values.resource_type === 'backup' ? 'selected' : '' %>><%= t("Slots de backup (nombre)") %></option>
+                    <option value="database" <%= values.resource_type === 'database' ? 'selected' : '' %>><%= t("Slots de base de données (nombre)") %></option>
                 </select>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Prix par unité / mois (<%= displayCurrency %>) <span id="resource-unit" class="text-on-surface-variant"></span></label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Prix par unité / mois") %> (<%= displayCurrency %>) <span id="resource-unit" class="text-on-surface-variant"></span></label>
                 <input type="number" name="price_per_unit" required min="0" step="0.01" value="<%= values.price_per_unit !== undefined && values.price_per_unit !== '' ? values.price_per_unit : '0' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Ex : 2.50 <%= displayCurrency %> par Go de RAM. Le client choisit 4 Go → 10 <%= displayCurrency %>/mois.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("Ex : 2.50 ") %><%= displayCurrency %><%= t(" par Go de RAM. Le client choisit 4 Go → 10 ") %><%= displayCurrency %><%= t("/mois.") %></p>
             </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Min <span class="resource-unit text-on-surface-variant"></span></label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Min") %> <span class="resource-unit text-on-surface-variant"></span></label>
                 <input type="number" name="min_value" required min="0" step="1" value="<%= values.min_value !== undefined && values.min_value !== '' ? values.min_value : '0' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Max <span class="resource-unit text-on-surface-variant"></span></label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Max") %> <span class="resource-unit text-on-surface-variant"></span></label>
                 <input type="number" name="max_value" required min="0" step="1" value="<%= values.max_value !== undefined && values.max_value !== '' ? values.max_value : '0' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Pas (step) <span class="resource-unit text-on-surface-variant"></span></label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Pas (step)") %> <span class="resource-unit text-on-surface-variant"></span></label>
                 <input type="number" name="step_value" required min="1" step="1" value="<%= values.step_value !== undefined && values.step_value !== '' ? values.step_value : '1' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Description</label>
-            <input type="text" name="description" value="<%= values.description || '' %>" placeholder="ex: Mémoire supplémentaire pour ton serveur"
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Description") %></label>
+            <input type="text" name="description" value="<%= values.description || '' %>" placeholder="<%= t('ex: Mémoire supplémentaire pour ton serveur') %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Ordre d'affichage</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Ordre d'affichage") %></label>
             <input type="number" name="order_index" value="<%= values.order_index || 0 %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <label class="flex items-center gap-3 cursor-pointer">
             <input type="checkbox" name="active" value="1" <%= values.active !== false ? 'checked' : '' %> class="w-6 h-6 border-border-width-thin border-on-surface">
-            <span class="font-body-md text-body-md font-bold">Active</span>
+            <span class="font-body-md text-body-md font-bold"><%= t("Active") %></span>
         </label>
         <div class="flex gap-4">
-            <a href="/admin/options" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
-            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Enregistrer</button>
+            <a href="/admin/options" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Annuler") %></a>
+            <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Enregistrer") %></button>
         </div>
     </form>
 </div>

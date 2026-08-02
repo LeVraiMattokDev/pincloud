@@ -2,11 +2,11 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Localisations</h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les localisations disponibles pour le déploiement.</p>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Localisations") %></h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Gère les localisations disponibles pour le déploiement.") %></p>
     </div>
     <a href="/admin/locations/new" class="bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface px-6 py-3 font-label-sm text-label-sm uppercase flex items-center gap-2 neo-shadow neo-hover neo-active transition-all">
-        <span class="material-symbols-outlined">add</span> Ajouter
+        <span class="material-symbols-outlined">add</span> <%= t("Ajouter") %>
     </a>
 </header>
 
@@ -16,11 +16,11 @@
     <table class="w-full text-left whitespace-nowrap">
         <thead>
             <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Nom</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Code</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Ptero Location ID</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">État</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Actions</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Nom") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Code") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell"><%= t("Ptero Location ID") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("État") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right"><%= t("Actions") %></th>
             </tr>
         </thead>
         <tbody class="font-body-md text-body-md">
@@ -31,18 +31,18 @@
                     <td class="p-4 hidden md:table-cell"><%= loc.pterodactyl_location_id || '-' %></td>
                     <td class="p-4">
                         <span class="inline-block border-border-width-thin border-on-surface <%= loc.active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface' %> px-2 py-1 font-label-sm text-label-sm uppercase">
-                            <%= loc.active ? 'Actif' : 'Inactif' %>
+                            <%= loc.active ? t('Actif') : t('Inactif') %>
                         </span>
                     </td>
                     <td class="p-4 text-right">
                         <div class="flex justify-end gap-2">
                             <a href="/admin/locations/<%= loc.id %>/edit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
-                                Modifier
+                                <%= t("Modifier") %>
                             </a>
-                            <form action="/admin/locations/<%= loc.id %>/delete" method="POST" class="inline" data-confirm="Supprimer cette localisation ?">
+                            <form action="/admin/locations/<%= loc.id %>/delete" method="POST" class="inline" data-confirm="<%= t('Supprimer cette localisation ?') %>">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
-                                    Supprimer
+                                    <%= t("Supprimer") %>
                                 </button>
                             </form>
                         </div>

@@ -2,11 +2,11 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Codes promo</h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Gère les codes de réduction applicables au déploiement.</p>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Codes promo") %></h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Gère les codes de réduction applicables au déploiement.") %></p>
     </div>
     <a href="/admin/promo-codes/new" class="bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface px-6 py-3 font-label-sm text-label-sm uppercase flex items-center gap-2 neo-shadow neo-hover neo-active transition-all">
-        <span class="material-symbols-outlined">add</span> Ajouter
+        <span class="material-symbols-outlined">add</span> <%= t("Ajouter") %>
     </a>
 </header>
 
@@ -16,14 +16,14 @@
     <table class="w-full text-left whitespace-nowrap">
         <thead>
             <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Code</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Réduction</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Parrain</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Utilisations</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Validité</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Offre</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">État</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Actions</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Code") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Réduction") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Parrain") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell"><%= t("Utilisations") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell"><%= t("Validité") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell"><%= t("Offre") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("État") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right"><%= t("Actions") %></th>
             </tr>
         </thead>
         <tbody class="font-body-md text-body-md">
@@ -35,14 +35,14 @@
                     </td>
                     <td class="p-4">
                         <% if (pc.owner_user_id) { %>
-                            <a href="/admin/users/<%= pc.owner_user_id %>/edit" class="underline group-hover:text-on-primary"><%= pc.owner_name || 'Compte supprimé' %></a>
+                            <a href="/admin/users/<%= pc.owner_user_id %>/edit" class="underline group-hover:text-on-primary"><%= pc.owner_name || t('Compte supprimé') %></a>
                             <span class="block font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary">
                                 <% if (pc.reward_type === 'percent') { %>
-                                    +<%= parseFloat(pc.reward_value) %> % <%= pc.reward_basis === 'paid' ? 'du payé' : 'du service' %> · <%= parseFloat(pc.earned).toFixed(2) %> <%= displayCurrency %> versés
+                                    +<%= parseFloat(pc.reward_value) %> % <%= pc.reward_basis === 'paid' ? t('du payé') : t('du service') %> · <%= parseFloat(pc.earned).toFixed(2) %> <%= displayCurrency %> <%= t("versés") %>
                                 <% } else if (pc.reward_type === 'fixed') { %>
-                                    +<%= parseFloat(pc.reward_value).toFixed(2) %> <%= displayCurrency %> · <%= parseFloat(pc.earned).toFixed(2) %> <%= displayCurrency %> versés
+                                    +<%= parseFloat(pc.reward_value).toFixed(2) %> <%= displayCurrency %> · <%= parseFloat(pc.earned).toFixed(2) %> <%= displayCurrency %> <%= t("versés") %>
                                 <% } else { %>
-                                    Aucune récompense
+                                    <%= t("Aucune récompense") %>
                                 <% } %>
                             </span>
                         <% } else { %>
@@ -54,30 +54,30 @@
                         <% if (pc.valid_from || pc.valid_to) { %>
                             <%= pc.valid_from ? new Date(pc.valid_from).toLocaleDateString('fr-CH') : '…' %> → <%= pc.valid_to ? new Date(pc.valid_to).toLocaleDateString('fr-CH') : '…' %>
                         <% } else { %>
-                            Illimitée
+                            <%= t("Illimitée") %>
                         <% } %>
                     </td>
-                    <td class="p-4 hidden md:table-cell"><%= pc.applicable_offer_slug || 'Toutes' %></td>
+                    <td class="p-4 hidden md:table-cell"><%= pc.applicable_offer_slug || t('Toutes') %></td>
                     <td class="p-4">
                         <span class="inline-block border-border-width-thin border-on-surface <%= pc.active ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-variant text-on-surface' %> px-2 py-1 font-label-sm text-label-sm uppercase">
-                            <%= pc.active ? 'Actif' : 'Inactif' %>
+                            <%= pc.active ? t('Actif') : t('Inactif') %>
                         </span>
                     </td>
                     <td class="p-4 text-right">
                         <div class="flex justify-end gap-2">
                             <a href="/admin/promo-codes/<%= pc.id %>/edit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
-                                Modifier
+                                <%= t("Modifier") %>
                             </a>
                             <form action="/admin/promo-codes/<%= pc.id %>/toggle" method="POST" class="inline">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
-                                    <%= pc.active ? 'Désactiver' : 'Activer' %>
+                                    <%= pc.active ? t('Désactiver') : t('Activer') %>
                                 </button>
                             </form>
-                            <form action="/admin/promo-codes/<%= pc.id %>/delete" method="POST" class="inline" data-confirm="Supprimer ce code promo ?">
+                            <form action="/admin/promo-codes/<%= pc.id %>/delete" method="POST" class="inline" data-confirm="<%= t('Supprimer ce code promo ?') %>">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
-                                    Supprimer
+                                    <%= t("Supprimer") %>
                                 </button>
                             </form>
                         </div>

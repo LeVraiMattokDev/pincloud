@@ -1,8 +1,8 @@
 <% layout('admin/layout') %>
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
-    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Nouvelle facture</h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Crée une facture personnalisée pour un client.</p>
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Nouvelle facture") %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Crée une facture personnalisée pour un client.") %></p>
 </header>
 
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg">
@@ -15,10 +15,10 @@
     <form action="/admin/invoices" method="POST" class="flex flex-col gap-6">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Client</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Client") %></label>
             <select name="user_id" required
                     class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <option value="">— Choisir un client —</option>
+                <option value=""><%= t("— Choisir un client —") %></option>
                 <% clients.forEach(client => { %>
                     <option value="<%= client.id %>" <%= String(values.user_id || '') === String(client.id) ? 'selected' : '' %>>
                         <%= client.name %> (<%= client.email %>)
@@ -27,37 +27,37 @@
             </select>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Description</label>
-            <input type="text" name="description" required value="<%= values.description || '' %>" placeholder="ex: Prestation de migration"
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Description") %></label>
+            <input type="text" name="description" required value="<%= values.description || '' %>" placeholder="<%= t('ex: Prestation de migration') %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Montant</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Montant") %></label>
                 <input type="number" name="amount" required min="0.01" step="0.01" value="<%= values.amount || '' %>" placeholder="0.00"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Devise") %></label>
                 <input type="text" name="currency" required maxlength="3" value="<%= values.currency || displayCurrency %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md uppercase focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Échéance</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Échéance") %></label>
                 <input type="date" name="due_date" value="<%= values.due_date || '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Lignes de facture (optionnel)</label>
-            <textarea name="items" rows="5" placeholder="Migration serveur : 150&#10;Support prioritaire : 49.90"
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Lignes de facture (optionnel)") %></label>
+            <textarea name="items" rows="5" placeholder="<%- t('Migration serveur : 150&#10;Support prioritaire : 49.90') %>"
                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= values.items || '' %></textarea>
-            <p class="font-label-sm text-label-sm text-on-surface-variant mt-1 uppercase">Un item par ligne, au format « Label : prix ».</p>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-1 uppercase"><%= t("Un item par ligne, au format « Label : prix ».") %></p>
         </div>
         <div class="flex gap-4">
-            <a href="/admin/invoices" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">Annuler</a>
+            <a href="/admin/invoices" class="flex-1 text-center bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Annuler") %></a>
             <button type="submit" class="flex-1 bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-                Créer la facture
+                <%= t("Créer la facture") %>
             </button>
         </div>
     </form>

@@ -2,8 +2,8 @@
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
     <div>
-        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Serveurs</h2>
-        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Tous les serveurs déployés chez les clients.</p>
+        <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Serveurs") %></h2>
+        <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Tous les serveurs déployés chez les clients.") %></p>
     </div>
 </header>
 
@@ -13,22 +13,22 @@
     <table class="w-full text-left whitespace-nowrap">
         <thead>
             <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Serveur</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Client</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Offre</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Localisation</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Serveur") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Client") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Offre") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell"><%= t("Localisation") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Statut") %></th>
                 <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">IP</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Créé le</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Échéance</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Facturation</th>
-                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Action</th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell"><%= t("Créé le") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Échéance") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Facturation") %></th>
+                <th class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right"><%= t("Action") %></th>
             </tr>
         </thead>
         <tbody class="font-body-md text-body-md">
             <% if (servers.length === 0) { %>
                 <tr>
-                    <td colspan="10" class="p-8 text-center text-on-surface-variant">Aucun serveur pour le moment.</td>
+                    <td colspan="10" class="p-8 text-center text-on-surface-variant"><%= t("Aucun serveur pour le moment.") %></td>
                 </tr>
             <% } %>
             <% servers.forEach(s => { %>
@@ -39,11 +39,11 @@
                         <%= s.offer_name || s.offer_slug %>
                         <% if (s.monthly_total) { %>
                             <br><span class="font-label-sm text-label-sm text-on-surface-variant group-hover:text-on-primary">
-                                <%= s.monthly_total.toFixed(2) %> <%= displayCurrency %>/mois<%
+                                <%= s.monthly_total.toFixed(2) %> <%= displayCurrency %><%= t("/mois") %><%
                                     /* Détail base + options : sinon un serveur avec extras
                                        est indiscernable d'un autre au même tarif de base. */
                                 %><% if (s.extras_monthly > 0) { %>
-                                    <br><span class="text-secondary">dont +<%= s.extras_monthly.toFixed(2) %> d'options</span>
+                                    <br><span class="text-secondary"><%= t("dont") %> +<%= s.extras_monthly.toFixed(2) %> <%= t("d'options") %></span>
                                 <% } %>
                             </span>
                         <% } %>
@@ -55,15 +55,15 @@
                         // (notamment « pending », un serveur pas encore provisionné)
                         // tombait sur le statut brut en anglais.
                         const adminStatusLabels = {
-                            running: 'Actif',
-                            online: 'Actif',
-                            offline: 'Hors ligne',
-                            stopped: 'Hors ligne',
-                            suspended: 'Suspendu',
-                            starting: 'Démarrage',
-                            stopping: 'Arrêt en cours',
-                            installing: 'Installation',
-                            pending: 'En préparation',
+                            running: t('Actif'),
+                            online: t('Actif'),
+                            offline: t('Hors ligne'),
+                            stopped: t('Hors ligne'),
+                            suspended: t('Suspendu'),
+                            starting: t('Démarrage'),
+                            stopping: t('Arrêt en cours'),
+                            installing: t('Installation'),
+                            pending: t('En préparation'),
                         };
                     %>
                     <td class="p-4">
@@ -75,7 +75,7 @@
                     <td class="p-4 hidden md:table-cell"><%= s.ip_address || '—' %></td>
                     <td class="p-4 hidden md:table-cell"><%= new Date(s.created_at).toLocaleDateString('fr-CH') %></td>
                     <%
-                        const expiry = s.expiry || { hasExpiry: false, level: 'none', label: 'Sans échéance', dateLabel: '—' };
+                        const expiry = s.expiry || { hasExpiry: false, level: 'none', label: t('Sans échéance'), dateLabel: '—' };
                         const expiryColors = {
                             expired: 'bg-error-container text-on-error-container',
                             critical: 'bg-error-container text-on-error-container',
@@ -91,37 +91,37 @@
                     <td class="p-4">
                         <% if (parseInt(s.unpaid_invoices, 10) > 0) { %>
                             <span class="inline-block border-border-width-thin border-on-surface px-2 py-1 font-label-sm text-label-sm uppercase bg-error-container text-on-error-container">
-                                <%= s.unpaid_invoices %> impayée<%= parseInt(s.unpaid_invoices, 10) > 1 ? 's' : '' %>
+                                <%= s.unpaid_invoices %> <%= t("impayée") %><%= parseInt(s.unpaid_invoices, 10) > 1 ? 's' : '' %>
                             </span>
                         <% } else { %>
-                            <span class="font-label-sm text-label-sm uppercase text-on-surface-variant group-hover:text-on-primary">À jour</span>
+                            <span class="font-label-sm text-label-sm uppercase text-on-surface-variant group-hover:text-on-primary"><%= t("À jour") %></span>
                         <% } %>
                     </td>
                     <td class="p-4 text-right">
                         <div class="flex justify-end gap-2">
                             <a href="/admin/servers/<%= s.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
-                                Voir
+                                <%= t("Voir") %>
                             </a>
                             <% if (user.role === 'admin') { %>
                                 <% if (s.status === 'suspended') { %>
                                     <form action="/admin/servers/<%= s.id %>/unsuspend" method="POST" class="inline">
                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                         <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-secondary-container text-on-secondary-container group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
-                                            Activer
+                                            <%= t("Activer") %>
                                         </button>
                                     </form>
                                 <% } else { %>
-                                    <form action="/admin/servers/<%= s.id %>/suspend" method="POST" class="inline" data-confirm="Suspendre ce serveur ?">
+                                    <form action="/admin/servers/<%= s.id %>/suspend" method="POST" class="inline" data-confirm="<%= t('Suspendre ce serveur ?') %>">
                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                         <button type="submit" class="p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant text-on-surface group-hover:bg-on-primary group-hover:text-primary group-hover:border-on-primary transition-all font-label-sm text-label-sm uppercase">
-                                            Suspendre
+                                            <%= t("Suspendre") %>
                                         </button>
                                     </form>
                                 <% } %>
-                                <form action="/admin/servers/<%= s.id %>/delete" method="POST" class="inline" data-confirm="Supprimer ce serveur ? Cette action est irréversible.">
+                                <form action="/admin/servers/<%= s.id %>/delete" method="POST" class="inline" data-confirm="<%= t('Supprimer ce serveur ? Cette action est irréversible.') %>">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                     <button type="submit" class="p-2 border-border-width-thin border-error bg-error-container text-on-error-container hover:bg-error hover:text-on-error transition-all font-label-sm text-label-sm uppercase">
-                                        Supprimer
+                                        <%= t("Supprimer") %>
                                     </button>
                                 </form>
                             <% } %>

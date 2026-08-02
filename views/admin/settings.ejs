@@ -1,8 +1,8 @@
 <% layout('admin/layout') %>
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
-    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Paramètres</h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Configuration des intégrations Pterodactyl et Stripe. Les valeurs sont stockées en base de données et remplacent le fichier .env.</p>
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Paramètres") %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("Configuration des intégrations Pterodactyl et Stripe. Les valeurs sont stockées en base de données et remplacent le fichier .env.") %></p>
 </header>
 
 <%- include('../partials/flash') %>
@@ -12,182 +12,182 @@
     <form action="/admin/settings" method="POST" class="flex flex-col gap-6">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">URL du panel</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("URL du panel") %></label>
             <input type="url" name="PTERODACTYL_URL" value="<%= values.PTERODACTYL_URL %>" placeholder="https://panel.pincloud.ch"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Clé API (Application)</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Clé API (Application)") %></label>
             <input type="password" name="PTERODACTYL_API_KEY" value="" autocomplete="new-password"
-                   placeholder="<%= secretsSet && secretsSet.PTERODACTYL_API_KEY ? 'Définie — laisser vide pour conserver' : 'ptla_...' %>"
+                   placeholder="<%= secretsSet && secretsSet.PTERODACTYL_API_KEY ? t('Définie — laisser vide pour conserver') : 'ptla_...' %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nest par défaut</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nest par défaut") %></label>
                 <input type="number" name="PTERODACTYL_DEFAULT_NEST_ID" value="<%= values.PTERODACTYL_DEFAULT_NEST_ID %>" min="1"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Egg par défaut</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Egg par défaut") %></label>
                 <input type="number" name="PTERODACTYL_DEFAULT_EGG_ID" value="<%= values.PTERODACTYL_DEFAULT_EGG_ID %>" min="1"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Localisation par défaut</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Localisation par défaut") %></label>
                 <input type="number" name="PTERODACTYL_DEFAULT_LOCATION_ID" value="<%= values.PTERODACTYL_DEFAULT_LOCATION_ID %>" min="1"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
-        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Un champ vide retombe sur la variable d'environnement correspondante du .env.</p>
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase"><%= t("Un champ vide retombe sur la variable d'environnement correspondante du .env.") %></p>
 
-        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Stripe (paiement en ligne)</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Stripe (paiement en ligne)") %></h3>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Clé publique</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Clé publique") %></label>
             <input type="text" name="STRIPE_PUBLISHABLE_KEY" value="<%= values.STRIPE_PUBLISHABLE_KEY %>" placeholder="pk_live_..."
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Clé secrète</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Clé secrète") %></label>
             <input type="password" name="STRIPE_SECRET_KEY" value="" autocomplete="new-password"
-                   placeholder="<%= secretsSet && secretsSet.STRIPE_SECRET_KEY ? 'Définie — laisser vide pour conserver' : 'sk_live_...' %>"
+                   placeholder="<%= secretsSet && secretsSet.STRIPE_SECRET_KEY ? t('Définie — laisser vide pour conserver') : 'sk_live_...' %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Secret du webhook</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Secret du webhook") %></label>
                 <input type="password" name="STRIPE_WEBHOOK_SECRET" value="" autocomplete="new-password"
-                       placeholder="<%= secretsSet && secretsSet.STRIPE_WEBHOOK_SECRET ? 'Défini — laisser vide pour conserver' : 'whsec_...' %>"
+                       placeholder="<%= secretsSet && secretsSet.STRIPE_WEBHOOK_SECRET ? t('Défini — laisser vide pour conserver') : 'whsec_...' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Devise") %></label>
                 <input type="text" name="STRIPE_CURRENCY" value="<%= values.STRIPE_CURRENCY %>" placeholder="<%= (displayCurrency || 'EUR').toLowerCase() %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
-        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">URL du webhook à configurer dans Stripe : /webhooks/stripe (événement checkout.session.completed).</p>
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase"><%= t("URL du webhook à configurer dans Stripe : /webhooks/stripe (événement checkout.session.completed).") %></p>
 
-        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Fin d'abonnement</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Fin d'abonnement") %></h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Suspension après l'échéance (jours)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Suspension après l'échéance (jours)") %></label>
                 <input type="number" name="EXPIRY_SUSPEND_GRACE_DAYS" value="<%= values.EXPIRY_SUSPEND_GRACE_DAYS %>" min="0" placeholder="0"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">0 = suspension dès l'échéance dépassée.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("0 = suspension dès l'échéance dépassée.") %></p>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Suppression après l'échéance (jours)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Suppression après l'échéance (jours)") %></label>
                 <input type="number" name="EXPIRY_DELETE_AFTER_DAYS" value="<%= values.EXPIRY_DELETE_AFTER_DAYS %>" min="0" placeholder="7"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">0 = jamais de suppression automatique. Défaut : 7 jours.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("0 = jamais de suppression automatique. Défaut : 7 jours.") %></p>
             </div>
             <div>
-                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Avertir avant suppression (jours)</label>
+                <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Avertir avant suppression (jours)") %></label>
                 <input type="number" name="EXPIRY_DELETE_WARN_DAYS" value="<%= values.EXPIRY_DELETE_WARN_DAYS %>" min="0" placeholder="3"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Un e-mail part ce nombre de jours avant la destruction. 0 = aucun avertissement. Défaut : 3 jours.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("Un e-mail part ce nombre de jours avant la destruction. 0 = aucun avertissement. Défaut : 3 jours.") %></p>
             </div>
         </div>
-        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">La suppression est définitive : le serveur, ses fichiers et ses sauvegardes sont détruits. L'article 3 bis des CGV annonce 7 jours et un avertissement à 3 jours — si tu changes ces valeurs, mets les CGV à jour.</p>
-        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Vérification toutes les 6 heures. Un serveur sans échéance n'est jamais suspendu ni supprimé automatiquement.</p>
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase"><%= t("La suppression est définitive : le serveur, ses fichiers et ses sauvegardes sont détruits. L'article 3 bis des CGV annonce 7 jours et un avertissement à 3 jours — si tu changes ces valeurs, mets les CGV à jour.") %></p>
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase"><%= t("Vérification toutes les 6 heures. Un serveur sans échéance n'est jamais suspendu ni supprimé automatiquement.") %></p>
 
-        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Sauvegardes automatiques</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Sauvegardes automatiques") %></h3>
         <div>
-            <label for="AUTO_BACKUP_INTERVAL_HOURS" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Intervalle entre deux sauvegardes (heures)</label>
+            <label for="AUTO_BACKUP_INTERVAL_HOURS" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Intervalle entre deux sauvegardes (heures)") %></label>
             <input type="number" id="AUTO_BACKUP_INTERVAL_HOURS" name="AUTO_BACKUP_INTERVAL_HOURS" value="<%= values.AUTO_BACKUP_INTERVAL_HOURS %>" min="0" placeholder="24"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">0 = désactivé. Défaut : 24 heures.</p>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("0 = désactivé. Défaut : 24 heures.") %></p>
         </div>
         <p class="font-label-sm text-label-sm text-on-surface-variant uppercase">
-            Les serveurs suspendus sont exclus. Quand tous les slots d'un serveur sont occupés, la sauvegarde la plus ancienne est supprimée pour laisser la place à la nouvelle — les sauvegardes verrouillées sur le panel ne sont jamais touchées.
+            <%= t("Les serveurs suspendus sont exclus. Quand tous les slots d'un serveur sont occupés, la sauvegarde la plus ancienne est supprimée pour laisser la place à la nouvelle — les sauvegardes verrouillées sur le panel ne sont jamais touchées.") %>
         </p>
 
-        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">E-mails (SMTP)</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("E-mails (SMTP)") %></h3>
         <div>
-            <label for="SMTP_HOST" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Serveur SMTP</label>
+            <label for="SMTP_HOST" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Serveur SMTP") %></label>
             <input type="text" id="SMTP_HOST" name="SMTP_HOST" value="<%= values.SMTP_HOST %>" placeholder="smtp.infomaniak.com"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label for="SMTP_PORT" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Port</label>
+                <label for="SMTP_PORT" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Port") %></label>
                 <input type="number" id="SMTP_PORT" name="SMTP_PORT" value="<%= values.SMTP_PORT %>" min="1" max="65535" placeholder="587"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">587 avec STARTTLS, 465 en TLS direct.</p>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("587 avec STARTTLS, 465 en TLS direct.") %></p>
             </div>
             <div>
-                <label for="SMTP_SECURE" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Connexion TLS directe</label>
+                <label for="SMTP_SECURE" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Connexion TLS directe") %></label>
                 <select id="SMTP_SECURE" name="SMTP_SECURE" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                    <option value="false" <%= values.SMTP_SECURE !== 'true' ? 'selected' : '' %>>Non — STARTTLS (port 587)</option>
-                    <option value="true" <%= values.SMTP_SECURE === 'true' ? 'selected' : '' %>>Oui — TLS implicite (port 465)</option>
+                    <option value="false" <%= values.SMTP_SECURE !== 'true' ? 'selected' : '' %>><%= t("Non — STARTTLS (port 587)") %></option>
+                    <option value="true" <%= values.SMTP_SECURE === 'true' ? 'selected' : '' %>><%= t("Oui — TLS implicite (port 465)") %></option>
                 </select>
             </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label for="SMTP_USER" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Utilisateur</label>
+                <label for="SMTP_USER" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Utilisateur") %></label>
                 <input type="text" id="SMTP_USER" name="SMTP_USER" value="<%= values.SMTP_USER %>" autocomplete="off"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label for="SMTP_PASSWORD" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Mot de passe</label>
+                <label for="SMTP_PASSWORD" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Mot de passe") %></label>
                 <input type="password" id="SMTP_PASSWORD" name="SMTP_PASSWORD" value="" autocomplete="new-password"
-                       placeholder="<%= secretsSet && secretsSet.SMTP_PASSWORD ? 'Défini — laisser vide pour conserver' : '' %>"
+                       placeholder="<%= secretsSet && secretsSet.SMTP_PASSWORD ? t('Défini — laisser vide pour conserver') : '' %>"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-                <label for="MAIL_FROM_NAME" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Nom de l'expéditeur</label>
+                <label for="MAIL_FROM_NAME" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Nom de l'expéditeur") %></label>
                 <input type="text" id="MAIL_FROM_NAME" name="MAIL_FROM_NAME" value="<%= values.MAIL_FROM_NAME %>" placeholder="PinCloud"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
             <div>
-                <label for="MAIL_FROM_EMAIL" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse d'expédition</label>
+                <label for="MAIL_FROM_EMAIL" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Adresse d'expédition") %></label>
                 <input type="email" id="MAIL_FROM_EMAIL" name="MAIL_FROM_EMAIL" value="<%= values.MAIL_FROM_EMAIL %>" placeholder="noreply@pincloud.ch"
                        class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             </div>
         </div>
         <div>
-            <label for="APP_BASE_URL" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Adresse publique de l'application</label>
+            <label for="APP_BASE_URL" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Adresse publique de l'application") %></label>
             <input type="url" id="APP_BASE_URL" name="APP_BASE_URL" value="<%= values.APP_BASE_URL %>" placeholder="https://pincloud.ch"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
             <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
-                Adresse utilisée pour construire les liens des e-mails (exemple : https://pincloud.ch). Sans elle, les liens de vérification d'adresse et de réinitialisation de mot de passe seront erronés.
+                <%= t("Adresse utilisée pour construire les liens des e-mails (exemple : https://pincloud.ch). Sans elle, les liens de vérification d'adresse et de réinitialisation de mot de passe seront erronés.") %>
             </p>
         </div>
         <div>
-            <label for="MAIL_ENABLED" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Envoi des e-mails transactionnels</label>
+            <label for="MAIL_ENABLED" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Envoi des e-mails transactionnels") %></label>
             <select id="MAIL_ENABLED" name="MAIL_ENABLED" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <option value="false" <%= values.MAIL_ENABLED !== 'true' ? 'selected' : '' %>>Désactivé</option>
-                <option value="true" <%= values.MAIL_ENABLED === 'true' ? 'selected' : '' %>>Activé</option>
+                <option value="false" <%= values.MAIL_ENABLED !== 'true' ? 'selected' : '' %>><%= t("Désactivé") %></option>
+                <option value="true" <%= values.MAIL_ENABLED === 'true' ? 'selected' : '' %>><%= t("Activé") %></option>
             </select>
             <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
-                Désactivé, aucun e-mail ne part — y compris la vérification d'adresse, qui est alors contournée pour ne bloquer aucune inscription. Les contenus se modifient dans <a href="/admin/emails" class="text-primary underline">E-mails</a>.
+                <%- t('Désactivé, aucun e-mail ne part — y compris la vérification d\'adresse, qui est alors contournée pour ne bloquer aucune inscription. Les contenus se modifient dans <a href="/admin/emails" class="text-primary underline">E-mails</a>.') %>
             </p>
         </div>
 
-        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Affichage</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Affichage") %></h3>
         <div>
-            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Devise d'affichage</label>
+            <label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Devise d'affichage") %></label>
             <select name="CURRENCY" class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
-                <option value="EUR" <%= values.CURRENCY === 'EUR' ? 'selected' : '' %>>EUR (€) — par défaut</option>
-                <option value="CHF" <%= values.CURRENCY === 'CHF' ? 'selected' : '' %>>CHF (Fr.)</option>
+                <option value="EUR" <%= values.CURRENCY === 'EUR' ? 'selected' : '' %>><%= t("EUR (€) — par défaut") %></option>
+                <option value="CHF" <%= values.CURRENCY === 'CHF' ? 'selected' : '' %>><%= t("CHF (Fr.)") %></option>
             </select>
-            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Devise d'affichage de la boutique. Aucune conversion n'est appliquée : les prix saisis dans les offres et les options sont déjà exprimés dans cette devise.</p>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("Devise d'affichage de la boutique. Aucune conversion n'est appliquée : les prix saisis dans les offres et les options sont déjà exprimés dans cette devise.") %></p>
         </div>
 
-        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4">Paiement par virement</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mt-4 mb-2 border-b-border-width-thin border-on-surface pb-4"><%= t("Paiement par virement") %></h3>
         <div>
-            <label for="BANK_TRANSFER_DETAILS" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Coordonnées de virement</label>
-            <textarea id="BANK_TRANSFER_DETAILS" name="BANK_TRANSFER_DETAILS" rows="4" maxlength="1000" placeholder="Titulaire : PinStudio&#10;IBAN : CH.. .... .... .... ....&#10;BIC : ....&#10;Référence à indiquer : le numéro de facture"
+            <label for="BANK_TRANSFER_DETAILS" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Coordonnées de virement") %></label>
+            <textarea id="BANK_TRANSFER_DETAILS" name="BANK_TRANSFER_DETAILS" rows="4" maxlength="1000" placeholder="<%- t('Titulaire : PinStudio&#10;IBAN : CH.. .... .... .... ....&#10;BIC : ....&#10;Référence à indiquer : le numéro de facture') %>"
                       class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all"><%= values.BANK_TRANSFER_DETAILS %></textarea>
-            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">Affichées sur les factures impayées quand elles sont renseignées. Laisser vide : le site ne propose alors pas le virement en libre-service.</p>
+            <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("Affichées sur les factures impayées quand elles sont renseignées. Laisser vide : le site ne propose alors pas le virement en libre-service.") %></p>
         </div>
 
         <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-4 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
-            Enregistrer
+            <%= t("Enregistrer") %>
         </button>
     </form>
 </div>
@@ -198,17 +198,17 @@
     « Envoi activé », puisqu'il sert justement à valider avant d'activer.
 %>
 <div class="max-w-3xl border-border-width-thick border-on-surface bg-surface p-6 md:p-8 neo-shadow-lg mt-gutter">
-    <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-border-width-thin border-on-surface pb-4">Tester l'envoi</h3>
+    <h3 class="font-headline-md text-headline-md uppercase mb-4 border-b-border-width-thin border-on-surface pb-4"><%= t("Tester l'envoi") %></h3>
     <p class="font-body-md text-body-md text-on-surface-variant mb-4">
-        Enregistre d'abord les paramètres ci-dessus, puis envoie un message de contrôle. Ce test fonctionne même quand l'envoi transactionnel est désactivé.
+        <%= t("Enregistre d'abord les paramètres ci-dessus, puis envoie un message de contrôle. Ce test fonctionne même quand l'envoi transactionnel est désactivé.") %>
     </p>
     <form action="/admin/settings/mail-test" method="POST" class="flex flex-col sm:flex-row gap-3">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <label for="mail-test-to" class="sr-only">Adresse de destination du test</label>
+        <label for="mail-test-to" class="sr-only"><%= t("Adresse de destination du test") %></label>
         <input type="email" id="mail-test-to" name="to" required placeholder="ton@email.ch"
                class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary focus:shadow-[4px_4px_0px_0px_#e9c400] transition-all">
         <button type="submit" class="font-label-sm text-label-sm uppercase px-6 py-3 bg-secondary-container text-on-secondary-container border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all whitespace-nowrap">
-            Envoyer un test
+            <%= t("Envoyer un test") %>
         </button>
     </form>
 </div>

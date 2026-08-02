@@ -1,8 +1,8 @@
 <% layout('admin/layout') %>
 
 <header class="mb-gutter border-b-border-width-thick border-on-surface pb-6">
-    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase">Tickets</h2>
-    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">File de support. Les tickets fermés sont rangés dans leur propre onglet.</p>
+    <h2 class="font-headline-xl text-headline-lg-mobile md:text-headline-xl text-on-surface uppercase"><%= t("Tickets") %></h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= t("File de support. Les tickets fermés sont rangés dans leur propre onglet.") %></p>
 </header>
 
 <%- include('../partials/flash') %>
@@ -22,7 +22,7 @@
     }
 %>
 
-<nav aria-label="Filtres de statut" class="flex flex-wrap gap-2 mb-4">
+<nav aria-label="<%= t('Filtres de statut') %>" class="flex flex-wrap gap-2 mb-4">
     <% Object.keys(views).forEach(key => { %>
         <a href="<%= buildUrl({ vue: key }) %>"
            <%- viewKey === key ? 'aria-current="page"' : '' %>
@@ -39,19 +39,19 @@
         <input type="hidden" name="tri" value="<%= sortKey %>">
         <% if (mineOnly) { %><input type="hidden" name="assigne" value="moi"><% } %>
         <div class="grow min-w-[200px]">
-            <label for="q" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Rechercher</label>
-            <input type="search" id="q" name="q" value="<%= search %>" placeholder="Sujet, client, e-mail ou #id"
+            <label for="q" class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Rechercher") %></label>
+            <input type="search" id="q" name="q" value="<%= search %>" placeholder="<%= t('Sujet, client, e-mail ou #id') %>"
                    class="w-full bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
         </div>
-        <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-5 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">Filtrer</button>
+        <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-5 py-3 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Filtrer") %></button>
         <% if (search) { %>
-            <a href="<%= buildUrl({ q: '' }) %>" class="font-label-sm text-label-sm uppercase px-5 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all">Effacer</a>
+            <a href="<%= buildUrl({ q: '' }) %>" class="font-label-sm text-label-sm uppercase px-5 py-3 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-surface-variant transition-all"><%= t("Effacer") %></a>
         <% } %>
     </form>
 
     <div class="flex flex-wrap items-end gap-3">
         <div>
-            <span class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2">Trier par</span>
+            <span class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-2"><%= t("Trier par") %></span>
             <div class="flex flex-wrap gap-2">
                 <% Object.keys(sorts).forEach(key => { %>
                     <a href="<%= buildUrl({ tri: key }) %>"
@@ -63,38 +63,38 @@
         </div>
         <a href="<%= buildUrl({ assigne: mineOnly ? '' : 'moi' }) %>"
            class="px-4 py-3 font-label-sm text-label-sm uppercase border-border-width-thin border-on-surface transition-all <%= mineOnly ? 'bg-primary text-on-primary neo-shadow-sm' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant' %>">
-            <%= mineOnly ? '✓ ' : '' %>Mes tickets
+            <%= mineOnly ? '✓ ' : '' %><%= t("Mes tickets") %>
         </a>
     </div>
 </div>
 
 <% if (tickets.length === 0) { %>
     <div class="bg-surface-container-lowest border-border-width-thick border-on-surface neo-shadow p-8 text-center">
-        <h3 class="font-headline-md text-headline-md uppercase mb-4">Aucun ticket</h3>
+        <h3 class="font-headline-md text-headline-md uppercase mb-4"><%= t("Aucun ticket") %></h3>
         <p class="font-body-md text-body-md text-on-surface-variant">
             <% if (search || mineOnly) { %>
-                Aucun ticket ne correspond à ce filtre.
-                <a href="/admin/tickets" class="text-primary underline">Réinitialiser</a>
+                <%= t("Aucun ticket ne correspond à ce filtre.") %>
+                <a href="/admin/tickets" class="text-primary underline"><%= t("Réinitialiser") %></a>
             <% } else if (viewKey === 'a-traiter') { %>
-                La file est vide. Rien n'attend l'équipe.
+                <%= t("La file est vide. Rien n'attend l'équipe.") %>
             <% } else { %>
-                Aucun ticket dans cette catégorie.
+                <%= t("Aucun ticket dans cette catégorie.") %>
             <% } %>
         </p>
     </div>
 <% } else { %>
     <div class="bg-surface-container-lowest border-border-width-thick border-on-surface overflow-x-auto neo-shadow">
         <table class="w-full text-left">
-            <caption class="sr-only"><%= views[viewKey].label %> — <%= tickets.length %> ticket(s)</caption>
+            <caption class="sr-only"><%= views[viewKey].label %> — <%= tickets.length %> <%= t("ticket(s)") %></caption>
             <thead>
                 <tr class="border-b-border-width-thick border-on-surface bg-surface-container">
-                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Ticket</th>
-                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Client</th>
-                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Priorité</th>
-                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface">Statut</th>
-                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden lg:table-cell">Assigné à</th>
-                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell">Activité</th>
-                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right">Action</th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Ticket") %></th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Client") %></th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Priorité") %></th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface"><%= t("Statut") %></th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden lg:table-cell"><%= t("Assigné à") %></th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface hidden md:table-cell"><%= t("Activité") %></th>
+                    <th scope="col" class="p-4 font-label-sm text-label-sm uppercase text-on-surface text-right"><%= t("Action") %></th>
                 </tr>
             </thead>
             <tbody class="font-body-md text-body-md">
@@ -108,16 +108,16 @@
                     <tr class="border-b-border-width-thin border-on-surface hover:bg-surface-variant transition-colors align-top">
                         <td class="p-4">
                             <% if (waiting) { %>
-                                <span class="inline-block mb-1 px-2 py-0.5 border-border-width-thin border-on-surface bg-error-container text-on-error-container font-label-sm text-label-sm uppercase">Attend une réponse</span><br>
+                                <span class="inline-block mb-1 px-2 py-0.5 border-border-width-thin border-on-surface bg-error-container text-on-error-container font-label-sm text-label-sm uppercase"><%= t("Attend une réponse") %></span><br>
                             <% } %>
                             <a href="/admin/tickets/<%= ticket.id %>" class="font-bold hover:text-primary hover:underline">#<%= ticket.id %> — <%= ticket.subject %></a>
                             <% if (ticket.last_message) { %>
                                 <div class="font-label-sm text-label-sm text-on-surface-variant mt-1 max-w-[340px]">
-                                    <%= ticketUi.isStaffRole(ticket.last_message_role) ? 'Nous' : 'Client' %> :
+                                    <%= ticketUi.isStaffRole(ticket.last_message_role) ? t('Nous') : t('Client') %> :
                                     <%= ticketUi.excerpt(ticket.last_message, 80) %>
                                 </div>
                             <% } %>
-                            <div class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= ticket.message_count %> message(s)</div>
+                            <div class="font-label-sm text-label-sm text-on-surface-variant mt-1"><%= ticket.message_count %> <%= t("message(s)") %></div>
                         </td>
                         <td class="p-4 whitespace-nowrap">
                             <%= ticket.user_name %><br>
@@ -139,7 +139,7 @@
                         </td>
                         <td class="p-4 text-right">
                             <a href="/admin/tickets/<%= ticket.id %>" class="inline-block p-2 border-border-width-thin border-on-surface bg-surface-container-lowest hover:bg-primary hover:text-on-primary transition-all font-label-sm text-label-sm uppercase whitespace-nowrap">
-                                Ouvrir
+                                <%= t("Ouvrir") %>
                             </a>
                         </td>
                     </tr>
