@@ -11,6 +11,7 @@ const { getSettings, setSetting } = require("../lib/settings");
 const { withExpiry, setServerExpiry, extendServerExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const { applyPaidOfferChange } = require("../lib/offerchange");
 const { transferOwnership } = require("../lib/access");
+const { renderServerPage } = require("./client");
 const activity = require("../lib/activity");
 const ptero = require("../lib/pterodactyl");
 const stripeLib = require("../lib/stripe");
@@ -1020,6 +1021,60 @@ router.get(
                 flash: res.locals.flash,
             });
             delete req.session.flash;
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// GET /admin/servers/:id/user-view : la fiche serveur telle que la voit son
+// propriétaire.
+//
+// Pas une reconstruction « à la manière de » la page client — le vrai rendu,
+// routes/client.js:renderServerPage(), rejoué avec l'identité du propriétaire.
+// Une copie divergerait dès la première évolution de la fiche et donnerait à
+// l'exploitant une vue fausse, ce qui est pire que pas de vue du tout.
+//
+// Deux substitutions le temps du rendu :
+//   - `viewerId` = le propriétaire, donc les mêmes droits, onglets et blocs ;
+//   - res.locals.user = le propriétaire, pour que la barre de navigation porte
+//     son nom et son rôle comme sur son écran.
+// La session, elle, reste celle de l'admin : rien n'est signé ni agi en son
+// nom. La page est rendue inerte côté vue (voir views/server.ejs), et de toute
+// façon les actions client passent par getServerAccess(), qui refuserait
+// l'admin — mais un écran plein de boutons qui échouent est un piège, donc on
+// les neutralise plutôt que de compter là-dessus.
+router.get(
+    "/servers/:id/user-view",
+    ...validateId("/admin/servers"),
+    async (req, res, next) => {
+        try {
+            const result = await query(
+                `SELECT s.id, u.id AS owner_id, u.email, u.name, u.role, u.active, u.language
+                 FROM servers s JOIN users u ON u.id = s.user_id
+                 WHERE s.id = $1`,
+                [req.params.id]
+            );
+            if (result.rows.length === 0) {
+                req.session.flash = { type: "error", message: "Serveur introuvable." };
+                return res.redirect("/admin/servers");
+            }
+
+            const owner = result.rows[0];
+            res.locals.user = {
+                id: owner.owner_id,
+                email: owner.email,
+                name: owner.name,
+                role: owner.role,
+                active: owner.active,
+                language: owner.language,
+            };
+            await renderServerPage(req, res, {
+                viewerId: owner.owner_id,
+                adminPreview: true,
+                // Repères affichés par le bandeau de la vue.
+                previewOwner: { id: owner.owner_id, name: owner.name, email: owner.email },
+            });
         } catch (err) {
             next(err);
         }

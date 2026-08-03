@@ -10,11 +10,16 @@
             <%= server.status === 'running' ? 'bg-secondary-container text-on-secondary-container' : server.status === 'suspended' ? 'bg-error-container text-on-error-container' : 'bg-surface-variant text-on-surface' %>">
             <%= server.status === 'running' ? t('Actif') : server.status === 'suspended' ? t('Suspendu') : server.status %>
         </span>
-        <% if (panelUrl) { %>
-            <a href="<%= panelUrl %>" target="_blank" rel="noopener" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
-                <%= t("Ouvrir dans le panel") %>
+        <div class="flex flex-wrap gap-2 justify-end">
+            <a href="/admin/servers/<%= server.id %>/user-view" class="inline-block bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
+                <%= t("Vue utilisateur") %>
             </a>
-        <% } %>
+            <% if (panelUrl) { %>
+                <a href="<%= panelUrl %>" target="_blank" rel="noopener" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
+                    <%= t("Ouvrir dans le panel") %>
+                </a>
+            <% } %>
+        </div>
     </div>
 </header>
 

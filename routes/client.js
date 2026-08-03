@@ -1374,21 +1374,23 @@ router.get("/deploy/cancel", async (req, res, next) => {
     }
 });
 
-// GET /servers/:id
-router.get(
-    "/servers/:id",
-    [param("id").isInt().withMessage("ID invalide.")],
-    async (req, res, next) => {
-        const errors = validationResult(req);
-        if (!errors.isEmpty()) {
-            req.session.flash = { type: "error", message: errors.array()[0].msg };
-            return res.redirect("/dashboard");
-        }
-
-        try {
+// Rendu de la fiche serveur telle que la voit UN utilisateur donné.
+//
+// `viewerId` est l'identité dont on calcule les droits : la session en usage
+// normal, le propriétaire du serveur quand l'administration ouvre la « Vue
+// utilisateur » (GET /admin/servers/:id/user-view). Le reste de la page dérive
+// déjà de server.user_id — facture, moyen de paiement, crédit, accès SFTP —,
+// donc rejouer le même code avec l'identité du propriétaire suffit à obtenir
+// exactement son écran, sans dupliquer 250 lignes de chargement qui
+// divergeraient à la première évolution.
+//
+// `adminPreview` ne change AUCUNE donnée : il ne fait que passer le drapeau à
+// la vue (bandeau + contenu inerte) et neutraliser les affichages à usage
+// unique de la session — voir plus bas.
+async function renderServerPage(req, res, { viewerId, adminPreview = false, previewOwner = null }) {
             // Fiche accessible au propriétaire comme aux collaborateurs ; c'est
             // le rôle qui décide de ce que la vue propose.
-            const access = await getServerAccess(req.params.id, req.session.userId);
+            const access = await getServerAccess(req.params.id, viewerId);
             if (!access) {
                 return res.status(404).render("error", {
                     title: "Serveur non trouvé",
@@ -1552,8 +1554,13 @@ router.get(
             // Motif « flash » : le mot de passe SFTP en clair n'est gardé que le
             // temps d'une redirection et disparaît dès qu'il a été affiché une
             // fois. Il n'est stocké nulle part ailleurs en clair.
-            const sftpPassword = req.session.sftpPassword || null;
-            delete req.session.sftpPassword;
+            //
+            // En « Vue utilisateur » on n'y touche pas : la session est celle de
+            // l'ADMIN, pas du propriétaire. Le lire brûlerait l'affichage unique
+            // d'un mot de passe que l'admin vient de générer pour son propre
+            // serveur, et l'afficherait ici sur la fiche de quelqu'un d'autre.
+            const sftpPassword = adminPreview ? null : (req.session.sftpPassword || null);
+            if (!adminPreview) delete req.session.sftpPassword;
 
             // ---------------------- COLLABORATEURS ----------------------
             // listCollaborators ne filtre pas sur le propriétaire : c'est ici
@@ -1649,9 +1656,32 @@ router.get(
                 // Identifiants de la base tout juste créée : affichés une seule
                 // fois puis retirés de la session. Le mot de passe n'est jamais
                 // stocké de notre côté, le panel ne le renvoie qu'à la création.
-                newDatabase: req.session.newDatabase || null,
+                // Même raison qu'au-dessus de ne pas y toucher en « Vue
+                // utilisateur » : la session est celle de l'admin.
+                newDatabase: adminPreview ? null : (req.session.newDatabase || null),
+                // Lus par la vue pour poser le bandeau et rendre le contenu
+                // inerte. Passés dans les données de rendu et non via
+                // res.locals : ejs-mate n'expose pas res.locals sous `locals`,
+                // et la vue lirait undefined.
+                adminPreview,
+                previewOwner,
             });
-            delete req.session.newDatabase;
+            if (!adminPreview) delete req.session.newDatabase;
+}
+
+// GET /servers/:id
+router.get(
+    "/servers/:id",
+    [param("id").isInt().withMessage("ID invalide.")],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect("/dashboard");
+        }
+
+        try {
+            await renderServerPage(req, res, { viewerId: req.session.userId });
         } catch (err) {
             next(err);
         }
@@ -3337,4 +3367,8 @@ router.get(
 );
 
 module.exports = router;
+// Exposé pour la « Vue utilisateur » de l'administration
+// (GET /admin/servers/:id/user-view, routes/admin.js) : elle rejoue ce rendu
+// avec l'identité du propriétaire au lieu de reconstruire la page.
+module.exports.renderServerPage = renderServerPage;
 
