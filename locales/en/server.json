@@ -40,6 +40,8 @@
     "Mo": "MB",
     "Disque": "Disk",
     "Connexion…": "Connecting…",
+    "Désactivée en vue utilisateur": "Disabled in customer view",
+    "Console en direct désactivée en vue utilisateur.": "Live console disabled in customer view.",
     "La console n'a pas pu être initialisée": "The console could not be initialised",
     "Mémoire": "Memory",
     "Réseau": "Network",

@@ -359,7 +359,7 @@
                                     <h2 class="font-headline-md text-headline-md uppercase"><%= t("Console") %></h2>
                                     <span id="console-state" class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
                                         <span id="console-dot" class="w-3 h-3 bg-outline"></span>
-                                        <span id="console-state-text"><%= t("Connexion…") %></span>
+                                        <span id="console-state-text"><%= preview ? t("Désactivée en vue utilisateur") : t("Connexion…") %></span>
                                     </span>
                                 </div>
 
@@ -404,7 +404,7 @@
 
                                 <!-- Sortie : fond sombre volontaire, c'est un terminal -->
                                 <div id="console-output" role="log" aria-live="polite" aria-label="<%= t("Sortie de la console") %>"
-                                     class="brutal-border-thick bg-[#1b1b1b] text-[#f1f1f1] font-label-sm text-[13px] leading-relaxed p-4 h-80 overflow-y-auto whitespace-pre-wrap break-words"></div>
+                                     class="brutal-border-thick bg-[#1b1b1b] text-[#f1f1f1] font-label-sm text-[13px] leading-relaxed p-4 h-80 overflow-y-auto whitespace-pre-wrap break-words"><% if (preview) { %><%= t("Console en direct désactivée en vue utilisateur.") %><% } %></div>
 
                                 <form id="console-form" class="mt-4 flex flex-col sm:flex-row gap-3" autocomplete="off">
                                     <label for="console-input" class="sr-only"><%= t("Commande à envoyer au serveur") %></label>
@@ -1353,7 +1353,16 @@
 
     <script src="/js/scripts.js"></script>
     <script src="/js/server-tabs.js"></script>
-    <% if (consoleEnabled) { %>
+    <%#
+        En « Vue utilisateur », console.js ne doit pas se charger : il demande un
+        jeton via GET /servers/:id/console-token avec la session du NAVIGATEUR —
+        celle de l'admin, que getServerAccess() refuse (c'est voulu, rien ne doit
+        agir en son nom). Le chargeant quand même, la page affichait « Serveur
+        introuvable » dans la console et écrasait l'état du serveur rendu côté
+        serveur par « État inconnu » : la vue semblait cassée alors que seul le
+        flux temps réel est hors de portée de l'aperçu.
+    %>
+    <% if (consoleEnabled && !preview) { %>
     
     <%# Libellés de la console, construits par /js/console.js côté navigateur. %>
     <script type="application/json" id="console-i18n">
