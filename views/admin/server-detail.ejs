@@ -26,7 +26,7 @@
         <div class="space-y-4 font-body-md text-body-md">
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                 <span class="text-on-surface-variant"><%= t("Client") %></span>
-                <span class="font-bold"><%= server.user_name %> (<%= server.user_email %>)</span>
+                <span class="font-bold"><a href="/admin/users/<%= server.user_id %>/edit" class="underline hover:text-primary transition-colors"><%= server.user_name %> (<%= server.user_email %>)</a></span>
             </div>
             <div class="flex justify-between border-b border-dashed border-outline-variant pb-2">
                 <span class="text-on-surface-variant"><%= t("Offre") %></span>
@@ -144,6 +144,30 @@
                     </button>
                 </form>
                 <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase"><%= t("La facture impayée actuelle sera annulée et remplacée par une nouvelle facture recalculée.") %></p>
+            </div>
+
+            <%# ---------------- Transfert de propriété (admin) ---------------- %>
+            <div class="mt-8 border-t-border-width-thin border-on-surface pt-6">
+                <h4 class="font-headline-sm text-headline-sm uppercase mb-4"><%= t("Changer de propriétaire") %></h4>
+                <form action="/admin/servers/<%= server.id %>/owner" method="POST" class="flex flex-col sm:flex-row gap-4"
+                      data-confirm="<%= t('Transférer ce serveur ? L\'ancien propriétaire perdra tout accès et ses factures impayées suivront le serveur.') %>">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <select name="user_id" required
+                            class="flex-1 bg-surface-container-lowest border-border-width-thin border-on-surface p-3 font-body-md text-body-md focus:outline-none focus:border-primary">
+                        <% (ownerCandidates || []).forEach(candidate => { %>
+                            <option value="<%= candidate.id %>" <%= candidate.id === server.user_id ? 'selected' : '' %>>
+                                <%= candidate.name %> — <%= candidate.email %><% if (candidate.role !== 'client') { %> [<%= candidate.role %>]<% } %><% if (candidate.id === server.user_id) { %> — <%= t("propriétaire actuel") %><% } %>
+                            </option>
+                        <% }) %>
+                    </select>
+                    <button type="submit" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        <%= t("Transférer") %>
+                    </button>
+                </form>
+                <p class="font-label-sm text-label-sm text-on-surface-variant mt-2 uppercase">
+                    <%= t("Les factures impayées de ce serveur suivent le nouveau propriétaire ; les factures déjà payées restent au nom de l'ancien.") %>
+                    <%= t("Le serveur est aussi réattribué sur le panel Pterodactyl. L'ancien propriétaire perd tout accès et n'est pas conservé comme collaborateur.") %>
+                </p>
             </div>
 
             <%# ---------------- Contrôle du serveur (admin) ---------------- %>

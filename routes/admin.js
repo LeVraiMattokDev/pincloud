@@ -10,6 +10,7 @@ const { generateInvoicePdf, getInvoiceTemplate, saveInvoiceTemplate, buildInvoic
 const { getSettings, setSetting } = require("../lib/settings");
 const { withExpiry, setServerExpiry, extendServerExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const { applyPaidOfferChange } = require("../lib/offerchange");
+const { transferOwnership } = require("../lib/access");
 const activity = require("../lib/activity");
 const ptero = require("../lib/pterodactyl");
 const stripeLib = require("../lib/stripe");
@@ -901,7 +902,7 @@ router.get(
         }
 
         try {
-            const [serverResult, invoicesResult, periodsResult, offerChangesResult, activityRows, eggsResult] = await Promise.all([
+            const [serverResult, invoicesResult, periodsResult, offerChangesResult, activityRows, eggsResult, ownerCandidatesResult] = await Promise.all([
                 query(
                     // Ressources effectives = valeur propre au serveur si réglée,
                     // sinon héritée de l'offre (COALESCE). Les colonnes de l'offre
@@ -956,6 +957,10 @@ router.get(
                      ORDER BY oe.order_index, oe.name`,
                     [req.params.id]
                 ),
+                // Cibles possibles d'un transfert de propriété. Tous les comptes
+                // actifs, pas seulement les clients : un serveur de test peut
+                // légitimement appartenir à un compte staff ou admin.
+                query("SELECT id, name, email, role FROM users WHERE active = true ORDER BY name"),
             ]);
 
             if (serverResult.rows.length === 0) {
@@ -1004,6 +1009,7 @@ router.get(
                 activityLabel: activity.actionLabel,
                 billingPeriods: periodsResult.rows,
                 offerEggs: eggsResult.rows,
+                ownerCandidates: ownerCandidatesResult.rows,
                 pteroConfigured,
                 serverStatus,
                 serverLimits,
@@ -1470,6 +1476,117 @@ router.post(
                 detail: `RAM ${parsed.memory_mb} Mo, CPU ${parsed.cpu_limit} %, disque ${parsed.disk_mb} Mo`,
             });
             req.session.flash = { type: panelWarning ? "error" : "success", message: `Ressources mises à jour.${panelWarning}` };
+            res.redirect(redirectBack);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
+// Compte Pterodactyl d'un client, créé à la volée s'il n'en a pas encore.
+// Même logique que le déploiement (lib/deploy.js) : un client qui n'a jamais
+// eu de serveur n'a pas de compte panel, et il en faut un pour lui attribuer
+// celui qu'on lui transfère. Le mot de passe généré est stocké haché — comme
+// ailleurs dans le dépôt, il n'est jamais réaffiché.
+async function ensurePteroAccount(user) {
+    if (user.pterodactyl_id && user.pterodactyl_password) {
+        return { id: user.pterodactyl_id, created: false };
+    }
+    const pteroUser = await ptero.getOrCreateUser(user);
+    const generated = pteroUser._generatedPassword;
+    const passwordHash = generated ? await bcrypt.hash(generated, 12) : null;
+    await query(
+        "UPDATE users SET pterodactyl_id = $1, pterodactyl_password = $2 WHERE id = $3",
+        [pteroUser.id, passwordHash, user.id]
+    );
+    return { id: pteroUser.id, created: Boolean(generated) };
+}
+
+// POST /admin/servers/:id/owner : transfère le serveur à un autre compte.
+//
+// Deux mondes à tenir alignés : notre base (propriété, factures impayées,
+// collaborateurs) et le panel Pterodactyl (compte auquel le serveur est
+// rattaché). La base fait foi et passe en premier, dans une transaction ; le
+// panel suit en meilleur effort. Si le panel refuse, le transfert reste acquis
+// côté PinCloud et l'admin est prévenu explicitement — l'inverse (panel changé,
+// base inchangée) serait bien pire : le client verrait le serveur disparaître
+// de son espace tout en continuant à le payer.
+router.post(
+    "/servers/:id/owner",
+    requireAdmin,
+    [
+        param("id").isInt({ min: 1 }).withMessage("ID invalide."),
+        body("user_id").isInt({ min: 1 }).withMessage("Nouveau propriétaire invalide."),
+    ],
+    async (req, res, next) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            req.session.flash = { type: "error", message: errors.array()[0].msg };
+            return res.redirect(`/admin/servers/${req.params.id}`);
+        }
+
+        const redirectBack = `/admin/servers/${req.params.id}`;
+        try {
+            const result = await transferOwnership(req.params.id, req.body.user_id);
+
+            if (!result.ok) {
+                const messages = {
+                    unknown_server: "Serveur introuvable.",
+                    unknown_user: "Compte destinataire introuvable ou désactivé.",
+                    already_owner: "Ce compte est déjà propriétaire du serveur.",
+                    bad_input: "Requête invalide.",
+                };
+                req.session.flash = { type: "error", message: messages[result.reason] || "Transfert impossible." };
+                return res.redirect(result.reason === "unknown_server" ? "/admin/servers" : redirectBack);
+            }
+
+            const { server, previousOwner, newOwner, movedInvoices, wasCollaborator } = result;
+            const from = previousOwner ? `${previousOwner.name} (${previousOwner.email})` : "compte supprimé";
+
+            // Le panel n'est réaligné que si le serveur y est provisionné. Un
+            // serveur en attente de déploiement n'a pas encore de fiche panel :
+            // il partira au bon compte au moment du déploiement, qui relit
+            // servers.user_id.
+            let panelWarning = "";
+            // ensureConfig() avant isConfigured() : sur un processus fraîchement
+            // démarré la config vient de la table settings, pas de l'env, et le
+            // test sortirait faux — le transfert paraîtrait complet alors que le
+            // panel n'aurait rien reçu.
+            await ptero.ensureConfig();
+            if (server.pterodactyl_server_id && ptero.isConfigured()) {
+                try {
+                    const ownerRow = await query("SELECT * FROM users WHERE id = $1", [newOwner.id]);
+                    const pteroAccount = await ensurePteroAccount(ownerRow.rows[0]);
+                    await ptero.updateServerOwner(server.pterodactyl_server_id, pteroAccount.id);
+                } catch (e) {
+                    console.error("Pterodactyl updateServerOwner error", e);
+                    panelWarning =
+                        " Attention : le panel n'a pas confirmé le changement de propriétaire —" +
+                        " l'ancien compte y garde l'accès au serveur, à corriger à la main.";
+                }
+            }
+
+            await activity.log({
+                req,
+                serverId: server.id,
+                serverName: server.name,
+                action: "admin.server.owner_changed",
+                detail: `Propriétaire : ${from} → ${newOwner.name} (${newOwner.email})`,
+            });
+
+            const details = [];
+            if (movedInvoices > 0) {
+                details.push(`${movedInvoices} facture${movedInvoices > 1 ? "s" : ""} impayée${movedInvoices > 1 ? "s" : ""} transférée${movedInvoices > 1 ? "s" : ""}`);
+            }
+            if (wasCollaborator) details.push("retiré de la liste des collaborateurs");
+
+            req.session.flash = {
+                type: panelWarning ? "error" : "success",
+                message:
+                    `Serveur transféré à ${newOwner.name} (${newOwner.email}).` +
+                    (details.length ? ` ${details.join(", ")}.` : "") +
+                    panelWarning,
+            };
             res.redirect(redirectBack);
         } catch (err) {
             next(err);

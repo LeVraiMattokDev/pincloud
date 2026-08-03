@@ -156,6 +156,10 @@ node db/run-sql.js db/add-server-expiry.sql
 Accessible uniquement aux utilisateurs avec `role = 'admin'` :
 - `/admin` : dashboard avec statistiques
 - `/admin/users` : gestion des utilisateurs
+- `/admin/servers` : fiche serveur — échéance, durée, ressources, alimentation,
+  suspension, et **transfert de propriété** (le serveur change de compte côté
+  PinCloud et côté Pterodactyl ; les factures impayées suivent, les factures
+  déjà payées restent au nom de l'ancien propriétaire)
 - `/admin/offers` : gestion des offres (CRUD) avec ressources Pterodactyl
 - `/admin/content` : édition des textes du site
 

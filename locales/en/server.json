@@ -243,5 +243,6 @@
     "Suspension (admin)": "Suspension (admin)",
     "Réactivation (admin)": "Reactivation (admin)",
     "Réinstallation (admin)": "Reinstallation (admin)",
-    "Ressources modifiées (admin)": "Resources changed (admin)"
+    "Ressources modifiées (admin)": "Resources changed (admin)",
+    "Propriétaire modifié (admin)": "Owner changed (admin)"
 }
