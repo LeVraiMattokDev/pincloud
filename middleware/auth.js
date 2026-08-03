@@ -49,9 +49,20 @@ function requireGuest(req, res, next) {
 async function setUser(req, res, next) {
     res.locals.openTicketsCount = 0;
     res.locals.user = null;
+    // Vrai quand un admin navigue avec l'identité d'un client (« Vue
+    // utilisateur », routes/admin.js:startUserView). Lu par partials/nav pour
+    // afficher le bandeau de retour — les vues n'ont pas besoin d'en savoir plus.
+    res.locals.userView = false;
 
     if (!req.session || !req.session.userId) {
         return next();
+    }
+
+    // Reliquat d'une bascule qui pointe sur la session courante (le compte
+    // visé a été désactivé pendant la vue, puis l'admin s'est reconnecté) :
+    // ce n'est plus une vue utilisateur, on nettoie.
+    if (req.session.impersonatorId === req.session.userId) {
+        delete req.session.impersonatorId;
     }
 
     // Le rôle et l'état du compte sont relus en base à chaque requête. Sinon ils
@@ -69,6 +80,19 @@ async function setUser(req, res, next) {
     }
 
     if (!user || !user.active) {
+        // Le compte qui vient de mourir était consulté en « Vue utilisateur »
+        // (désactivé ou supprimé pendant la bascule) : la session revient à
+        // l'admin au lieu de le déconnecter, lui, pour la faute d'un autre.
+        if (req.session.impersonatorId) {
+            req.session.userId = req.session.impersonatorId;
+            delete req.session.impersonatorId;
+            delete req.session.userEmail;
+            delete req.session.userName;
+            delete req.session.userRole;
+            req.session.flash = { type: "error", message: "Le compte consulté n'est plus actif : la vue utilisateur a été fermée." };
+            return res.redirect("/admin/users");
+        }
+
         // On vide l'identité sans détruire la session : les garde-fous en aval
         // (requireAuth, garde de l'API) produisent la bonne réponse et le token
         // CSRF de la requête en cours reste valide.
@@ -92,6 +116,8 @@ async function setUser(req, res, next) {
         // langue de l'utilisateur connecté prime sur session/cookie.
         language: user.language,
     };
+
+    res.locals.userView = Boolean(req.session.impersonatorId);
 
     // Badge support : nombre de tickets actifs du client.
     //

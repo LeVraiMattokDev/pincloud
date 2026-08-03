@@ -11,9 +11,16 @@
             <%= server.status === 'running' ? t('Actif') : server.status === 'suspended' ? t('Suspendu') : server.status %>
         </span>
         <div class="flex flex-wrap gap-2 justify-end">
-            <a href="/admin/servers/<%= server.id %>/user-view" class="inline-block bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
-                <%= t("Vue utilisateur") %>
-            </a>
+            <%# POST : la bascule change la session. Caché au staff, à qui le
+                routeur admin refuse toute écriture sur /servers. %>
+            <% if (user.role === 'admin') { %>
+                <form method="POST" action="/admin/servers/<%= server.id %>/user-view">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        <%= t("Vue utilisateur") %>
+                    </button>
+                </form>
+            <% } %>
             <% if (panelUrl) { %>
                 <a href="<%= panelUrl %>" target="_blank" rel="noopener" class="inline-block bg-primary text-on-primary font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow neo-hover neo-active transition-all">
                     <%= t("Ouvrir dans le panel") %>

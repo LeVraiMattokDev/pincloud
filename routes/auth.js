@@ -886,6 +886,35 @@ router.post("/reinitialiser/:token", requireGuest, tokenLimiter, async (req, res
     }
 });
 
+// POST /user-view/stop : fin de la « Vue utilisateur » (routes/admin.js,
+// startUserView) — la session redevient celle de l'admin qui l'avait ouverte.
+//
+// Hors de /admin à dessein : tant que la bascule est active, la session porte
+// le rôle du CLIENT et le routeur admin refuserait la requête — le retour doit
+// rester possible précisément parce qu'on n'est plus admin.
+router.post("/user-view/stop", (req, res) => {
+    if (!req.session || !req.session.impersonatorId) {
+        return res.redirect("/dashboard");
+    }
+
+    const viewedId = req.session.userId;
+    req.session.userId = req.session.impersonatorId;
+    delete req.session.impersonatorId;
+    // Champs dérivés de l'identité : setUser les reconstruira depuis la base à
+    // la prochaine requête, on ne laisse pas traîner ceux du client.
+    delete req.session.userEmail;
+    delete req.session.userName;
+    delete req.session.userRole;
+    // Affichages à usage unique nés pendant la bascule (mot de passe SFTP,
+    // identifiants de base fraîchement créés) : ils appartiennent à la visite
+    // du compte client, pas à la session admin qui reprend la main.
+    delete req.session.sftpPassword;
+    delete req.session.newDatabase;
+    delete req.session.flash;
+
+    return res.redirect(`/admin/users/${viewedId}/edit`);
+});
+
 // POST /logout
 router.post("/logout", (req, res) => {
     // Options identiques à celles du cookie de session : sans path/sameSite

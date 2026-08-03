@@ -6,7 +6,19 @@
         <p class="font-body-lg text-body-lg text-on-surface-variant mt-2"><%= userEdit ? t('Modifie les informations et les accès du compte.') : t('Crée un compte client, staff ou administrateur.') %></p>
     </div>
     <% if (userEdit && user.role === 'admin') { %>
-        <a href="/admin/invoices/new?user_id=<%= userEdit.id %>" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Créer une facture") %></a>
+        <div class="flex flex-wrap gap-2">
+            <%# La bascule n'a de sens que vers un compte client : startUserView
+                (routes/admin.js) refuse staff et admin, autant ne rien proposer. %>
+            <% if (userEdit.role === 'client') { %>
+                <form method="POST" action="/admin/users/<%= userEdit.id %>/user-view">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all">
+                        <%= t("Vue utilisateur") %>
+                    </button>
+                </form>
+            <% } %>
+            <a href="/admin/invoices/new?user_id=<%= userEdit.id %>" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all"><%= t("Créer une facture") %></a>
+        </div>
     <% } %>
 </header>
 

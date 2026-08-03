@@ -28,19 +28,6 @@
 </head>
 <body class="bg-background text-on-surface font-body-md antialiased pt-[72px] md:pt-[88px]">
 
-    <%
-        // « Vue utilisateur » de l'administration : la page est rendue avec
-        // l'identité du propriétaire, mais la session reste celle de l'admin.
-        // Tout le contenu passe donc en `inert` — aucun clic, aucune soumission,
-        // aucun focus — pour qu'un bouton pris pour argent comptant ne parte pas
-        // agir au nom de l'admin. Le bandeau, lui, vit HORS du conteneur inerte,
-        // sinon on ne pourrait plus en sortir.
-        const preview = typeof adminPreview !== 'undefined' && adminPreview;
-        const owner = typeof previewOwner !== 'undefined' ? previewOwner : null;
-    %>
-
-    <div<% if (preview) { %> inert<% } %>>
-
     <%- include('partials/nav', { active: 'dashboard' }) %>
 
     <main id="contenu" tabindex="-1" class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12">
@@ -359,7 +346,7 @@
                                     <h2 class="font-headline-md text-headline-md uppercase"><%= t("Console") %></h2>
                                     <span id="console-state" class="inline-flex items-center gap-2 font-label-sm text-label-sm uppercase border-2 border-on-surface bg-surface-variant px-3 py-2">
                                         <span id="console-dot" class="w-3 h-3 bg-outline"></span>
-                                        <span id="console-state-text"><%= preview ? t("Désactivée en vue utilisateur") : t("Connexion…") %></span>
+                                        <span id="console-state-text"><%= t("Connexion…") %></span>
                                     </span>
                                 </div>
 
@@ -404,7 +391,7 @@
 
                                 <!-- Sortie : fond sombre volontaire, c'est un terminal -->
                                 <div id="console-output" role="log" aria-live="polite" aria-label="<%= t("Sortie de la console") %>"
-                                     class="brutal-border-thick bg-[#1b1b1b] text-[#f1f1f1] font-label-sm text-[13px] leading-relaxed p-4 h-80 overflow-y-auto whitespace-pre-wrap break-words"><% if (preview) { %><%= t("Console en direct désactivée en vue utilisateur.") %><% } %></div>
+                                     class="brutal-border-thick bg-[#1b1b1b] text-[#f1f1f1] font-label-sm text-[13px] leading-relaxed p-4 h-80 overflow-y-auto whitespace-pre-wrap break-words"></div>
 
                                 <form id="console-form" class="mt-4 flex flex-col sm:flex-row gap-3" autocomplete="off">
                                     <label for="console-input" class="sr-only"><%= t("Commande à envoyer au serveur") %></label>
@@ -1327,42 +1314,9 @@
 
     <%- include('partials/footer', { content: {} }) %>
 
-    </div><%# fin du conteneur inerte de la « Vue utilisateur » %>
-
-    <% if (preview) { %>
-        <%#
-            Bandeau ancré en bas plutôt qu'en haut : la barre de navigation est
-            en position fixe et un bandeau supérieur l'aurait recouverte ou
-            aurait décalé toute la page — ce qui aurait faussé précisément ce
-            que cette vue sert à montrer.
-        %>
-        <div class="fixed bottom-0 left-0 right-0 z-[80] bg-primary text-on-primary border-t-border-width-thick border-on-surface px-margin-mobile md:px-margin-desktop py-3
-                    flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <p class="font-label-sm text-label-sm uppercase">
-                <span class="material-symbols-outlined align-middle text-base" aria-hidden="true">visibility</span>
-                <%= t("Vue utilisateur — lecture seule") %><% if (owner) { %> · <%= owner.name %> (<%= owner.email %>)<% } %>
-            </p>
-            <a href="/admin/servers/<%= server.id %>"
-               class="self-start sm:self-auto bg-surface text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all whitespace-nowrap">
-                <%= t("← Retour à la fiche admin") %>
-            </a>
-        </div>
-        <%# Le bandeau masque le bas de page : on rend la hauteur au défilement. %>
-        <div class="h-24" aria-hidden="true"></div>
-    <% } %>
-
     <script src="/js/scripts.js"></script>
     <script src="/js/server-tabs.js"></script>
-    <%#
-        En « Vue utilisateur », console.js ne doit pas se charger : il demande un
-        jeton via GET /servers/:id/console-token avec la session du NAVIGATEUR —
-        celle de l'admin, que getServerAccess() refuse (c'est voulu, rien ne doit
-        agir en son nom). Le chargeant quand même, la page affichait « Serveur
-        introuvable » dans la console et écrasait l'état du serveur rendu côté
-        serveur par « État inconnu » : la vue semblait cassée alors que seul le
-        flux temps réel est hors de portée de l'aperçu.
-    %>
-    <% if (consoleEnabled && !preview) { %>
+    <% if (consoleEnabled) { %>
     
     <%# Libellés de la console, construits par /js/console.js côté navigateur. %>
     <script type="application/json" id="console-i18n">

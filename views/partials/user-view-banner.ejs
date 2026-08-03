@@ -1,0 +1,25 @@
+<%#
+    Bandeau « Vue utilisateur » : un admin navigue avec l'identité d'un client
+    (res.locals.userView, posé par middleware/auth.js:setUser). Ancré en bas —
+    les barres de navigation sont fixes en haut ou sur le côté, un bandeau
+    supérieur les aurait recouvertes ou aurait décalé la page. Inclus par
+    partials/nav (toutes les pages clientes classiques) ET par dashboard.ejs,
+    qui construit sa propre navigation : le rappel doit suivre l'admin partout,
+    avec le retour à un clic.
+%>
+<% if (typeof userView !== 'undefined' && userView && user) { %>
+    <div class="fixed bottom-0 left-0 right-0 z-[80] bg-primary text-on-primary border-t-border-width-thick border-on-surface px-margin-mobile md:px-margin-desktop py-3
+                flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <p class="font-label-sm text-label-sm uppercase">
+            <span class="material-symbols-outlined align-middle text-base" aria-hidden="true">visibility</span>
+            <%= t("Vue utilisateur") %> · <%= user.name %> (<%= user.email %>)
+        </p>
+        <form method="POST" action="/user-view/stop" class="self-start sm:self-auto">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit"
+                    class="bg-surface text-on-surface font-label-sm text-label-sm uppercase px-4 py-2 border-border-width-thin border-on-surface neo-shadow-sm neo-hover neo-active transition-all whitespace-nowrap">
+                <%= t("← Revenir à mon compte") %>
+            </button>
+        </form>
+    </div>
+<% } %>

@@ -11,7 +11,6 @@ const { getSettings, setSetting } = require("../lib/settings");
 const { withExpiry, setServerExpiry, extendServerExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const { applyPaidOfferChange } = require("../lib/offerchange");
 const { transferOwnership } = require("../lib/access");
-const { renderServerPage } = require("./client");
 const activity = require("../lib/activity");
 const ptero = require("../lib/pterodactyl");
 const stripeLib = require("../lib/stripe");
@@ -1027,30 +1026,59 @@ router.get(
     }
 );
 
-// GET /admin/servers/:id/user-view : la fiche serveur telle que la voit son
-// propriétaire.
+// « Vue utilisateur » : la session BASCULE sur le compte du client.
 //
-// Pas une reconstruction « à la manière de » la page client — le vrai rendu,
-// routes/client.js:renderServerPage(), rejoué avec l'identité du propriétaire.
-// Une copie divergerait dès la première évolution de la fiche et donnerait à
-// l'exploitant une vue fausse, ce qui est pire que pas de vue du tout.
+// req.session.userId devient celui du client et impersonatorId retient qui est
+// réellement aux commandes, pour le retour (POST /user-view/stop, routes/auth.js).
+// setUser (middleware/auth.js) relit rôle et état en base à chaque requête :
+// dès la redirection, navigation, droits et actions sont exactement ceux du
+// client — voir ET agir, là où l'ancien aperçu inerte ne permettait ni l'un ni
+// l'autre au-delà d'une seule page figée.
 //
-// Deux substitutions le temps du rendu :
-//   - `viewerId` = le propriétaire, donc les mêmes droits, onglets et blocs ;
-//   - res.locals.user = le propriétaire, pour que la barre de navigation porte
-//     son nom et son rôle comme sur son écran.
-// La session, elle, reste celle de l'admin : rien n'est signé ni agi en son
-// nom. La page est rendue inerte côté vue (voir views/server.ejs), et de toute
-// façon les actions client passent par getServerAccess(), qui refuserait
-// l'admin — mais un écran plein de boutons qui échouent est un piège, donc on
-// les neutralise plutôt que de compter là-dessus.
-router.get(
+// Réservée aux comptes clients : basculer sur un compte staff ou admin
+// reviendrait à exercer des droits d'administration sous une autre identité,
+// en contournant sa 2FA. Un compte désactivé est refusé aussi : setUser
+// couperait la session à la première requête, l'admin se retrouverait
+// simplement déconnecté sans comprendre pourquoi.
+//
+// L'entrée est un POST (avec CSRF) : elle change l'état de la session, et le
+// garde staff en tête de routeur ne laisse passer que les admins en écriture.
+async function startUserView(req, res, target, { backTo, goTo }) {
+    if (!target) {
+        req.session.flash = { type: "error", message: "Utilisateur introuvable." };
+        return res.redirect(backTo);
+    }
+    // L'admin est lui-même le compte visé (serveur de test à son nom) : sa
+    // propre session voit déjà exactement cette page-là, autant y aller.
+    if (target.id === req.session.userId) {
+        return res.redirect(goTo);
+    }
+    if (target.role !== "client") {
+        req.session.flash = { type: "error", message: "La vue utilisateur est réservée aux comptes clients." };
+        return res.redirect(backTo);
+    }
+    if (!target.active) {
+        req.session.flash = { type: "error", message: "Ce compte est désactivé : réactive-le avant d'ouvrir sa vue utilisateur." };
+        return res.redirect(backTo);
+    }
+
+    // Consigné AVANT la bascule : l'acteur du journal doit être l'admin.
+    activity.log({ req, action: "admin.user_view", detail: `Vue utilisateur ouverte sur ${target.email}` });
+
+    req.session.impersonatorId = req.session.userId;
+    req.session.userId = target.id;
+    return res.redirect(goTo);
+}
+
+// POST /admin/servers/:id/user-view : bascule sur le compte du propriétaire et
+// ouvre SA fiche serveur.
+router.post(
     "/servers/:id/user-view",
     ...validateId("/admin/servers"),
     async (req, res, next) => {
         try {
             const result = await query(
-                `SELECT s.id, u.id AS owner_id, u.email, u.name, u.role, u.active, u.language
+                `SELECT u.id, u.email, u.name, u.role, u.active
                  FROM servers s JOIN users u ON u.id = s.user_id
                  WHERE s.id = $1`,
                 [req.params.id]
@@ -1059,21 +1087,30 @@ router.get(
                 req.session.flash = { type: "error", message: "Serveur introuvable." };
                 return res.redirect("/admin/servers");
             }
+            await startUserView(req, res, result.rows[0], {
+                backTo: `/admin/servers/${req.params.id}`,
+                goTo: `/servers/${req.params.id}`,
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+);
 
-            const owner = result.rows[0];
-            res.locals.user = {
-                id: owner.owner_id,
-                email: owner.email,
-                name: owner.name,
-                role: owner.role,
-                active: owner.active,
-                language: owner.language,
-            };
-            await renderServerPage(req, res, {
-                viewerId: owner.owner_id,
-                adminPreview: true,
-                // Repères affichés par le bandeau de la vue.
-                previewOwner: { id: owner.owner_id, name: owner.name, email: owner.email },
+// POST /admin/users/:id/user-view : bascule sur le compte depuis sa fiche, et
+// ouvre son tableau de bord.
+router.post(
+    "/users/:id/user-view",
+    ...validateId("/admin/users", "Utilisateur introuvable."),
+    async (req, res, next) => {
+        try {
+            const result = await query(
+                "SELECT id, email, name, role, active FROM users WHERE id = $1",
+                [req.params.id]
+            );
+            await startUserView(req, res, result.rows[0] || null, {
+                backTo: `/admin/users/${req.params.id}/edit`,
+                goTo: "/dashboard",
             });
         } catch (err) {
             next(err);
