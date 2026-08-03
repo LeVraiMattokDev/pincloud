@@ -92,6 +92,7 @@
     "Transférer": "Transfer",
     "Les factures impayées de ce serveur suivent le nouveau propriétaire ; les factures déjà payées restent au nom de l'ancien.": "Unpaid invoices for this server follow the new owner; invoices already paid stay in the previous owner's name.",
     "Le serveur est aussi réattribué sur le panel Pterodactyl. L'ancien propriétaire perd tout accès et n'est pas conservé comme collaborateur.": "The server is also reassigned on the Pterodactyl panel. The previous owner loses all access and is not kept as a collaborator.",
+    "Le mot de passe SFTP appartient au compte du client, pas au serveur : chacun garde le sien, et un nouveau compte panel doit le générer depuis sa fiche serveur.": "The SFTP password belongs to the customer's account, not to the server: each keeps their own, and a brand-new panel account must generate one from its server page.",
     "Alimentation": "Power",
     "Panel Pterodactyl indisponible ou serveur non provisionné : l'alimentation est inactive.": "Pterodactyl panel unavailable or server not provisioned: power controls are inactive.",
     "Démarrer": "Start",

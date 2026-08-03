@@ -1486,8 +1486,17 @@ router.post(
 // Compte Pterodactyl d'un client, créé à la volée s'il n'en a pas encore.
 // Même logique que le déploiement (lib/deploy.js) : un client qui n'a jamais
 // eu de serveur n'a pas de compte panel, et il en faut un pour lui attribuer
-// celui qu'on lui transfère. Le mot de passe généré est stocké haché — comme
-// ailleurs dans le dépôt, il n'est jamais réaffiché.
+// celui qu'on lui transfère.
+//
+// ATTENTION au mot de passe généré ici : c'est celui du compte panel, donc
+// AUSSI le mot de passe SFTP du client (routes/client.js le régénère via
+// ptero.updateUserPassword, et servers.ejs l'affiche sous « Accès SFTP »).
+// Au déploiement il est renvoyé à l'appelant et montré une fois au client ;
+// ici il n'a personne à qui être montré — un admin ne doit pas voir le mot de
+// passe du compte d'un client, qui vaut pour TOUS ses serveurs. On n'en garde
+// donc que le hash et on signale `created` : l'appelant doit dire au nouveau
+// propriétaire de générer le sien depuis la section « Accès SFTP » de sa fiche
+// serveur, sinon il hérite d'un compte dont personne ne connaît le mot de passe.
 async function ensurePteroAccount(user) {
     if (user.pterodactyl_id && user.pterodactyl_password) {
         return { id: user.pterodactyl_id, created: false };
@@ -1548,6 +1557,7 @@ router.post(
             // il partira au bon compte au moment du déploiement, qui relit
             // servers.user_id.
             let panelWarning = "";
+            let sftpNotice = "";
             // ensureConfig() avant isConfigured() : sur un processus fraîchement
             // démarré la config vient de la table settings, pas de l'env, et le
             // test sortirait faux — le transfert paraîtrait complet alors que le
@@ -1557,6 +1567,16 @@ router.post(
                 try {
                     const ownerRow = await query("SELECT * FROM users WHERE id = $1", [newOwner.id]);
                     const pteroAccount = await ensurePteroAccount(ownerRow.rows[0]);
+                    if (pteroAccount.created) {
+                        // Compte panel tout neuf : son mot de passe est aussi le
+                        // mot de passe SFTP, et il n'a été montré à personne.
+                        // Sans cette consigne le client ne peut pas se connecter
+                        // en SFTP et ne sait pas pourquoi.
+                        sftpNotice =
+                            ` ${newOwner.name} n'avait pas encore de compte sur le panel : il vient d'être créé.` +
+                            " Demande-lui de générer son mot de passe SFTP depuis « Accès SFTP » sur sa fiche serveur" +
+                            " — c'est le mot de passe de son compte panel, il n'est affiché à personne d'autre.";
+                    }
                     await ptero.updateServerOwner(server.pterodactyl_server_id, pteroAccount.id);
                 } catch (e) {
                     console.error("Pterodactyl updateServerOwner error", e);
@@ -1585,6 +1605,7 @@ router.post(
                 message:
                     `Serveur transféré à ${newOwner.name} (${newOwner.email}).` +
                     (details.length ? ` ${details.join(", ")}.` : "") +
+                    sftpNotice +
                     panelWarning,
             };
             res.redirect(redirectBack);
