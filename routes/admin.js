@@ -1552,10 +1552,11 @@ router.post(
             const { server, previousOwner, newOwner, movedInvoices, wasCollaborator } = result;
             const from = previousOwner ? `${previousOwner.name} (${previousOwner.email})` : "compte supprimé";
 
-            // Le panel n'est réaligné que si le serveur y est provisionné. Un
-            // serveur en attente de déploiement n'a pas encore de fiche panel :
-            // il partira au bon compte au moment du déploiement, qui relit
-            // servers.user_id.
+            // Réalignement du panel. Les cas où il n'a PAS lieu sont annoncés
+            // aussi clairement que les échecs : un « transfert réussi » tout vert
+            // alors que le serveur appartient toujours à l'ancien compte côté
+            // Pterodactyl est le pire des retours — l'exploitant croit l'opération
+            // finie et découvre le problème par le client.
             let panelWarning = "";
             let sftpNotice = "";
             // ensureConfig() avant isConfigured() : sur un processus fraîchement
@@ -1563,7 +1564,16 @@ router.post(
             // test sortirait faux — le transfert paraîtrait complet alors que le
             // panel n'aurait rien reçu.
             await ptero.ensureConfig();
-            if (server.pterodactyl_server_id && ptero.isConfigured()) {
+
+            if (!ptero.isConfigured()) {
+                panelWarning =
+                    " Le panel Pterodactyl n'est pas configuré : rien n'a été réattribué côté panel," +
+                    " et aucun compte panel n'a été créé pour le nouveau propriétaire.";
+            } else if (!server.pterodactyl_server_id) {
+                panelWarning =
+                    " Ce serveur n'est pas provisionné sur le panel (aucun ID Pterodactyl) :" +
+                    " il n'y a rien à réattribuer côté panel.";
+            } else {
                 try {
                     const ownerRow = await query("SELECT * FROM users WHERE id = $1", [newOwner.id]);
                     const pteroAccount = await ensurePteroAccount(ownerRow.rows[0]);
@@ -1581,8 +1591,8 @@ router.post(
                 } catch (e) {
                     console.error("Pterodactyl updateServerOwner error", e);
                     panelWarning =
-                        " Attention : le panel n'a pas confirmé le changement de propriétaire —" +
-                        " l'ancien compte y garde l'accès au serveur, à corriger à la main.";
+                        " Attention : le panel n'a pas confirmé le changement de propriétaire" +
+                        ` (${e.message}) — l'ancien compte y garde l'accès au serveur, à corriger à la main.`;
                 }
             }
 
