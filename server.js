@@ -24,6 +24,7 @@ const { checkUnpaidInvoices, checkExpiredServers } = require("./lib/maintenance"
 const ptero = require("./lib/pterodactyl");
 const { runAutoBackups } = require("./lib/autobackup");
 const { runMigrations } = require("./lib/migrate");
+const panelpassword = require("./lib/panelpassword");
 const { ensureTemplates } = require("./lib/mailer");
 const monitoring = require("./lib/monitoring");
 const { runAutoRenewals } = require("./lib/autorenew");
@@ -352,6 +353,27 @@ app.listen(PORT, async () => {
     try {
         const count = await runMigrations();
         console.log(`[Migration] Schéma à jour (${count} migration(s) vérifiée(s)).`);
+
+        // Le mot de passe SFTP est celui du compte panel du client, créé
+        // aléatoirement au déploiement et jamais communiqué : personne ne
+        // pouvait s'en servir. Il est désormais aligné sur le mot de passe
+        // PinCloud, mais seulement quand le client le saisit — le clair
+        // n'existe nulle part en base, aucune reprise groupée n'est possible.
+        // On annonce donc ce qu'il reste à converger plutôt que de laisser
+        // croire que le redémarrage a tout réglé.
+        try {
+            const pending = await panelpassword.countUnsyncedOwners();
+            if (pending > 0) {
+                console.log(
+                    `[SFTP] ${pending} client(s) avec serveur n'ont pas encore de mot de passe panel utilisable. ` +
+                    "Chacun sera aligné automatiquement à sa prochaine connexion."
+                );
+            } else {
+                console.log("[SFTP] Tous les clients avec serveur ont un mot de passe panel aligné.");
+            }
+        } catch (err) {
+            console.error("[SFTP] État de l'alignement des mots de passe panel indisponible :", err.message);
+        }
     } catch (err) {
         console.error("[Migration] ÉCHEC de la mise à jour du schéma :", err.message);
         console.error("[Migration] La gestion des échéances sera indisponible. Applique la migration à la main :");

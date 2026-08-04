@@ -24,6 +24,7 @@ const {
 } = require("../lib/credits");
 const { savePaymentMethod, removePaymentMethod, getPaymentMethodOf, getLeadDays } = require("../lib/autorenew");
 const twofactor = require("../lib/twofactor");
+const panelpassword = require("../lib/panelpassword");
 const ticketsLib = require("../lib/tickets");
 const { withExpiry, renewServerFromInvoice } = require("../lib/expiry");
 const {
@@ -952,6 +953,13 @@ router.post(
 
             const hash = await bcrypt.hash(new_password, 12);
             await query("UPDATE users SET password_hash = $1 WHERE id = $2", [hash, req.session.userId]);
+
+            // Le compte du panel de jeu suit : c'est le même mot de passe qui
+            // sert au SFTP. Le laisser en arrière ferait diverger les deux et
+            // rendrait le SFTP à nouveau inaccessible. Détaché, comme à la
+            // connexion : le panel ne doit pas pouvoir retarder la réponse.
+            panelpassword.syncPanelPassword(user, new_password);
+
             return rotateSession(req, "Mot de passe mis à jour.", (sessionErr) => {
                 if (sessionErr) return next(sessionErr);
                 res.redirect("/profile");
@@ -1513,20 +1521,27 @@ router.get(
             // L'hôte et le port du nœud ne sont connus que du panel, et
             // l'identifiant SFTP s'écrit « <utilisateur panel>.<identifiant> ».
             // Le compte panel concerné est celui du propriétaire du serveur :
-            // c'est lui qui porte l'accès SFTP (d'où la régénération du mot de
-            // passe réservée au propriétaire).
+            // c'est lui qui porte l'accès SFTP.
+            //
+            // Le nom d'utilisateur est LU sur le panel, jamais déduit de
+            // l'email. La déduction ne vaut que pour les comptes que nous avons
+            // créés nous-mêmes : un compte préexistant, renommé, ou dont le nom
+            // a été suffixé pour éviter une collision (deux clients « jean@ »
+            // chez deux fournisseurs) affichait un identifiant faux, et le
+            // client se voyait refuser l'authentification sans savoir pourquoi.
             let sftp = null;
             let sftpError = null;
             if (ptero.isConfigured() && server.pterodactyl_uuid) {
                 try {
-                    const ownerResult = await query("SELECT email FROM users WHERE id = $1", [server.user_id]);
-                    const ownerEmail = ownerResult.rows[0] ? ownerResult.rows[0].email : null;
+                    const ownerResult = await query("SELECT pterodactyl_id FROM users WHERE id = $1", [server.user_id]);
+                    const ownerPteroId = ownerResult.rows[0] ? ownerResult.rows[0].pterodactyl_id : null;
                     const details = await ptero.getServerDetails(server.pterodactyl_uuid);
-                    if (details && details.sftp && details.identifier && ownerEmail) {
+                    const panelAccount = ownerPteroId ? await ptero.getUser(ownerPteroId) : null;
+                    if (details && details.sftp && details.identifier && panelAccount) {
                         sftp = {
                             host: details.sftp.ip,
                             port: details.sftp.port,
-                            username: `${pteroUsernameFromEmail(ownerEmail)}.${details.identifier}`,
+                            username: `${panelAccount.username}.${details.identifier}`,
                         };
                     } else {
                         // Serveur encore en installation : le panel n'expose pas
@@ -2093,13 +2108,6 @@ async function loadServerContext(req, res, options = {}) {
     }
 
     return { id, server: access.server, role: access.role, isOwner, perms: access.perms, access };
-}
-
-// Nom d'utilisateur SFTP d'un compte panel : Pterodactyl le dérive de la partie
-// locale de l'email, exactement comme createUser() le fait à la création du
-// compte. Le suffixe est l'identifiant court du serveur.
-function pteroUsernameFromEmail(email) {
-    return String(email || "").split("@")[0].replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
 }
 
 // GET /servers/:id/console-token

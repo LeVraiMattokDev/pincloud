@@ -8,6 +8,7 @@ const { getSetting } = require("../lib/settings");
 const mailer = require("../lib/mailer");
 const verification = require("../lib/verification");
 const twofactor = require("../lib/twofactor");
+const panelpassword = require("../lib/panelpassword");
 const { SUPPORTED_LOCALES, DEFAULT_LOCALE, isSupported } = require("../lib/i18n");
 
 const router = express.Router();
@@ -291,6 +292,20 @@ router.post(
                     values: req.body,
                 });
             }
+
+            // Le mot de passe vient d'être prouvé, et c'est le seul instant où
+            // il existe en clair : on en profite pour aligner dessus le compte
+            // du panel de jeu, dont il est aussi le mot de passe SFTP. Sans
+            // cela le client n'en connaît aucun qui fonctionne (voir
+            // lib/panelpassword.js).
+            //
+            // Volontairement PAS attendu : un panel qui absorbe les paquets au
+            // lieu de refuser la connexion ferait patienter 30 s (le délai
+            // d'expiration d'axios) avant d'ouvrir une session qui, elle, n'a
+            // aucun besoin de lui. La fonction ne lève jamais et journalise
+            // ses propres échecs ; le compte non aligné sera repris à la
+            // connexion suivante.
+            panelpassword.syncPanelPassword(user, password);
 
             // Double authentification : le mot de passe est validé, mais la
             // session n'est PAS ouverte. On ne mémorise qu'une intention de
@@ -861,6 +876,14 @@ router.post("/reinitialiser/:token", requireGuest, tokenLimiter, async (req, res
         if (!consumed.ok) return expiredLink(consumed.reason);
 
         await query("UPDATE users SET password_hash = $2 WHERE id = $1", [consumed.userId, hash]);
+
+        // Le compte du panel de jeu suit : c'est le même mot de passe qui sert
+        // au SFTP. Sans cette ligne, un client qui réinitialise garde l'ancien
+        // accès SFTP et ne comprend pas pourquoi son nouveau mot de passe est
+        // refusé par FileZilla. Détaché, comme à la connexion : le panel ne
+        // doit pas pouvoir retarder la réponse.
+        const fullUser = await query("SELECT * FROM users WHERE id = $1", [consumed.userId]);
+        panelpassword.syncPanelPassword(fullUser.rows[0], req.body.password);
 
         // Un mot de passe change parce qu'on soupçonne qu'il a fuité : toutes les
         // sessions ouvertes du compte sont révoquées, sinon l'intrus garde son

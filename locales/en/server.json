@@ -141,7 +141,7 @@
     "Port": "Port",
     "Utilisateur": "User",
     "Les informations de connexion SFTP ne sont pas encore disponibles pour ce serveur.": "The SFTP connection details are not available yet for this server.",
-    "Le mot de passe est celui de ton compte : le même pour tous tes serveurs.": "The password is your account's: the same one for all your servers.",
+    "Le mot de passe est celui de ton compte PinCloud, le même que pour te connecter au site.": "The password is your PinCloud account password, the same one you use to sign in to the site.",
     "Collaborateurs": "Collaborators",
     "Collaborateurs indisponibles :": "Collaborators unavailable:",
     "Choisis les domaines que chaque collaborateur peut gérer : console et alimentation, fichiers et SFTP, sauvegardes (création, téléchargement, restauration), tâches planifiées. Restent réservés au propriétaire : la facturation, le renouvellement, le changement d'offre, la réinstallation, la résiliation, la suppression d'une sauvegarde, les bases de données et la gestion des collaborateurs.": "Choose the areas each collaborator can manage: console and power, files and SFTP, backups (creation, download, restore), scheduled tasks. Reserved for the owner: billing, renewal, plan changes, reinstallation, cancellation, deleting a backup, databases and collaborator management.",
