@@ -865,23 +865,6 @@
                                     </div>
                                 <% } %>
 
-                                <%#
-                                    Le mot de passe n'existe qu'à cet instant : il est envoyé au
-                                    panel puis oublié. Il n'est jamais relu depuis la base.
-                                %>
-                                <% if (sftpPassword) { %>
-                                    <div class="mb-6 p-4 border-border-width-thick border-primary bg-primary-container text-on-primary-container neo-shadow">
-                                        <div class="font-label-sm text-label-sm uppercase mb-3 flex items-center gap-2">
-                                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">password</span>
-                                            <%= t("Nouveau mot de passe SFTP") %>
-                                        </div>
-                                        <p class="select-all break-all bg-surface text-on-surface border-2 border-on-surface p-3 font-label-sm text-[16px] mb-3"><%= sftpPassword %></p>
-                                        <p class="font-body-md text-body-md">
-                                            <%- t("<strong>Copie-le maintenant.</strong> C'est la seule et unique fois qu'il s'affiche : il ne sera plus jamais visible, ni ici ni ailleurs. Si tu le perds, il faudra en régénérer un nouveau.") %>
-                                        </p>
-                                    </div>
-                                <% } %>
-
                                 <% if (sftp) { %>
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                                         <div class="border-2 border-on-surface bg-surface-container-lowest px-3 py-2">
@@ -903,15 +886,15 @@
                                     </div>
                                 <% } %>
 
-                                <form action="/servers/<%= server.id %>/sftp/password" method="POST"
-                                      data-confirm="<%= t("Régénérer le mot de passe SFTP ? L'ancien mot de passe cessera immédiatement de fonctionner : tous les clients FTP et scripts qui l'utilisent seront déconnectés tant qu'ils n'auront pas le nouveau.") %>">
-                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                    <button type="submit" class="bg-primary text-on-primary font-label-sm text-label-sm uppercase px-6 py-3 border-border-width-thick border-on-surface neo-shadow neo-hover neo-active transition-all flex items-center gap-2">
-                                        <span class="material-symbols-outlined">autorenew</span> <%= t("Régénérer le mot de passe SFTP") %>
-                                    </button>
-                                </form>
+                                <%#
+                                    Pas de bouton de régénération ici : le mot de passe SFTP est
+                                    celui du compte, le même pour tous les serveurs de son
+                                    propriétaire. Le proposer sur la fiche d'UN serveur le faisait
+                                    passer pour un identifiant propre à celui-ci, alors qu'un clic
+                                    coupait l'accès à tous les autres.
+                                %>
                                 <p class="font-body-md text-body-md text-on-surface-variant mt-4">
-                                    <%= t("Le mot de passe SFTP n'est pas conservé en clair chez nous : il ne peut donc pas être réaffiché, seulement remplacé par un nouveau.") %>
+                                    <%= t("Le mot de passe est celui de ton compte : le même pour tous tes serveurs.") %>
                                 </p>
                             </section>
 

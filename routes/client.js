@@ -171,16 +171,6 @@ const backupLimiter = clientLimiter({
     redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}#sauvegardes`,
 });
 
-// Régénérer le mot de passe SFTP écrit dans le panel et invalide l'accès
-// précédent : c'est une action rare, on la borne largement en dessous de ce
-// qu'un usage légitime demande.
-const sftpPasswordLimiter = clientLimiter({
-    windowMs: 60 * 60 * 1000,
-    max: 5,
-    message: "Trop de régénérations du mot de passe SFTP. Réessaie dans une heure.",
-    redirectTo: (req) => `/servers/${encodeURIComponent(req.params.id)}#sftp`,
-});
-
 // Ajouts et retraits de collaborateurs : chaque ajout crée un sous-utilisateur
 // sur le panel (et déclenche un email de sa part), d'où une limite par heure.
 const collaboratorLimiter = clientLimiter({
@@ -1549,12 +1539,6 @@ router.get(
                 }
             }
 
-            // Motif « flash » : le mot de passe SFTP en clair n'est gardé que le
-            // temps d'une redirection et disparaît dès qu'il a été affiché une
-            // fois. Il n'est stocké nulle part ailleurs en clair.
-            const sftpPassword = req.session.sftpPassword || null;
-            delete req.session.sftpPassword;
-
             // ---------------------- COLLABORATEURS ----------------------
             // listCollaborators ne filtre pas sur le propriétaire : c'est ici
             // qu'on décide de ne pas exposer la liste des invités (donc leurs
@@ -1633,7 +1617,6 @@ router.get(
                 serverRole: access.role,
                 sftp,
                 sftpError,
-                sftpPassword,
                 collaborators,
                 collaboratorsError,
                 // La console n'a de sens que si le serveur est réellement lié au panel.
@@ -2690,73 +2673,13 @@ router.get("/servers/:id/files/upload-url", uploadUrlLimiter, async (req, res) =
 });
 
 // ---------------------- ACCÈS SFTP ----------------------
-
-// POST /servers/:id/sftp/password : régénère le mot de passe SFTP.
-// Propriétaire seul : le SFTP s'appuie sur le compte panel du propriétaire du
-// serveur, compte qui lui sert aussi pour tous ses autres serveurs. Un
-// collaborateur qui pourrait le réinitialiser couperait l'accès du
-// propriétaire partout d'un coup.
-router.post(
-    "/servers/:id/sftp/password",
-    sftpPasswordLimiter,
-    [param("id").isInt().withMessage("ID invalide.")],
-    async (req, res, next) => {
-        const errors = validationResult(req);
-        if (!errors.isEmpty()) {
-            req.session.flash = { type: "error", message: errors.array()[0].msg };
-            return res.redirect("/dashboard");
-        }
-
-        // requireUuid = false : le mot de passe appartient au compte panel, pas
-        // au serveur ; il peut être régénéré avant même le provisionnement.
-        const context = await loadServerContext(req, res, {
-            ownerOnly: true,
-            requireUuid: false,
-            redirectTo: `/servers/${encodeURIComponent(req.params.id)}#sftp`,
-        });
-        if (!context) return;
-        const back = `/servers/${context.id}#sftp`;
-
-        try {
-            const userResult = await query("SELECT * FROM users WHERE id = $1", [req.session.userId]);
-            const user = userResult.rows[0];
-            if (!user || !user.pterodactyl_id) {
-                req.session.flash = {
-                    type: "error",
-                    message:
-                        "Ton compte n'a pas encore d'accès au panel de jeu : il est créé au premier déploiement. " +
-                        "Contacte le support si ton serveur est déjà en ligne.",
-                };
-                return res.redirect(back);
-            }
-
-            const password = ptero.generateSftpPassword();
-            await ptero.updateUserPassword(user.pterodactyl_id, user, password);
-
-            // Le mot de passe en clair n'est jamais écrit en base : on n'en garde
-            // qu'un hash bcrypt au même coût que lib/deploy.js.
-            const passwordHash = await bcrypt.hash(password, 12);
-            await query("UPDATE users SET pterodactyl_password = $1 WHERE id = $2", [passwordHash, user.id]);
-
-            // Affichage unique : la session ne le porte que jusqu'au prochain
-            // rendu de la fiche serveur, qui l'efface en le lisant.
-            req.session.sftpPassword = password;
-            await activity.log({ req, serverId: context.server.id, serverName: context.server.name, action: "server.sftp_password_reset" });
-            req.session.flash = {
-                type: "success",
-                message: "Nouveau mot de passe SFTP généré. Note-le maintenant, il ne sera plus affiché.",
-            };
-            return res.redirect(back);
-        } catch (err) {
-            console.error("SFTP password error", err.message);
-            req.session.flash = {
-                type: "error",
-                message: "Impossible de régénérer le mot de passe SFTP : " + err.message,
-            };
-            return res.redirect(back);
-        }
-    }
-);
+//
+// Il n'y a pas de route de régénération du mot de passe SFTP : ce mot de passe
+// est celui du COMPTE, pas du serveur. Le proposer depuis la fiche d'un serveur
+// laissait croire à un identifiant propre à celui-ci alors qu'un clic changeait
+// l'accès de tous les autres. La fiche n'expose donc plus que les coordonnées
+// de connexion (hôte, port, utilisateur), qui elles sont bien propres au
+// serveur.
 
 // ---------------------- COLLABORATEURS ----------------------
 

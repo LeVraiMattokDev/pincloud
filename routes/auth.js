@@ -905,10 +905,9 @@ router.post("/user-view/stop", (req, res) => {
     delete req.session.userEmail;
     delete req.session.userName;
     delete req.session.userRole;
-    // Affichages à usage unique nés pendant la bascule (mot de passe SFTP,
-    // identifiants de base fraîchement créés) : ils appartiennent à la visite
-    // du compte client, pas à la session admin qui reprend la main.
-    delete req.session.sftpPassword;
+    // Affichages à usage unique nés pendant la bascule (identifiants de base
+    // fraîchement créés) : ils appartiennent à la visite du compte client, pas
+    // à la session admin qui reprend la main.
     delete req.session.newDatabase;
     delete req.session.flash;
 

@@ -1581,14 +1581,11 @@ router.post(
 // celui qu'on lui transfère.
 //
 // ATTENTION au mot de passe généré ici : c'est celui du compte panel, donc
-// AUSSI le mot de passe SFTP du client (routes/client.js le régénère via
-// ptero.updateUserPassword, et servers.ejs l'affiche sous « Accès SFTP »).
-// Au déploiement il est renvoyé à l'appelant et montré une fois au client ;
-// ici il n'a personne à qui être montré — un admin ne doit pas voir le mot de
-// passe du compte d'un client, qui vaut pour TOUS ses serveurs. On n'en garde
-// donc que le hash et on signale `created` : l'appelant doit dire au nouveau
-// propriétaire de générer le sien depuis la section « Accès SFTP » de sa fiche
-// serveur, sinon il hérite d'un compte dont personne ne connaît le mot de passe.
+// AUSSI le mot de passe SFTP du client, valable pour TOUS ses serveurs. Un
+// admin ne doit pas le voir, et ici il n'a de toute façon personne à qui être
+// montré. On n'en garde donc que le hash et on signale `created` à l'appelant,
+// pour qu'il sache que le nouveau propriétaire hérite d'un compte dont
+// personne ne connaît le mot de passe.
 async function ensurePteroAccount(user) {
     if (user.pterodactyl_id && user.pterodactyl_password) {
         return { id: user.pterodactyl_id, created: false };
@@ -1672,12 +1669,12 @@ router.post(
                     if (pteroAccount.created) {
                         // Compte panel tout neuf : son mot de passe est aussi le
                         // mot de passe SFTP, et il n'a été montré à personne.
-                        // Sans cette consigne le client ne peut pas se connecter
-                        // en SFTP et ne sait pas pourquoi.
+                        // Le signaler ici est le seul moyen que l'exploitant le
+                        // sache avant que le client ne bute sur un SFTP muet.
                         sftpNotice =
                             ` ${newOwner.name} n'avait pas encore de compte sur le panel : il vient d'être créé.` +
-                            " Demande-lui de générer son mot de passe SFTP depuis « Accès SFTP » sur sa fiche serveur" +
-                            " — c'est le mot de passe de son compte panel, il n'est affiché à personne d'autre.";
+                            " Son mot de passe SFTP, qui est celui de ce compte, n'est connu de personne :" +
+                            " il faudra le lui fournir s'il doit se connecter en SFTP.";
                     }
                     await ptero.updateServerOwner(server.pterodactyl_server_id, pteroAccount.id);
                 } catch (e) {
